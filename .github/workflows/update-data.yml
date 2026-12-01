@@ -1,0 +1,71 @@
+name: Veriyi güncelle ve yayınla
+
+on:
+  schedule:
+    - cron: "25 */3 * * *"        # her 3 saatte bir bakar; yeni ECMWF çalıştırması yoksa hiçbir şey yayınlamaz
+  workflow_dispatch:               # Actions sekmesinden elle başlatma
+  push:
+    branches: [main]
+    paths: ["scripts/**", ".github/workflows/**"]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      changed: ${{ steps.build.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Bağımlılıkları kur
+        run: |
+          pip install numpy eccodes
+          python -m eccodes selfcheck || { sudo apt-get update && sudo apt-get install -y libeccodes-dev && python -m eccodes selfcheck; }
+
+      - name: GRIB2 indir ve işle
+        id: build
+        env:
+          DEPLOYED_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/manifest.json
+        run: |
+          FORCE=""
+          if [ "${{ github.event_name }}" != "schedule" ]; then FORCE="--force"; fi
+          python scripts/build_grib.py --out site --deployed-url "$DEPLOYED_URL" $FORCE
+
+      - uses: actions/configure-pages@v5
+        if: steps.build.outputs.changed == 'true'
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.build.outputs.changed == 'true'
+        with:
+          path: site
+
+      - name: Zamanlanmış işi canlı tut (60 gün kuralı)
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow enable update-data.yml || true
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
