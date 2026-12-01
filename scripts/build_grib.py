@@ -26,6 +26,7 @@ import concurrent.futures as cf
 import datetime as dt
 import json
 import os
+import shutil
 import sys
 import tempfile
 import time
@@ -40,10 +41,13 @@ import numpy as np
 # ---------------------------------------------------------------------------
 # 00/12 UTC oper çalıştırması: 0-144 sa her 3 sa, 150-360 sa her 6 sa (ECMWF belgesi)
 STEPS_ALL = list(range(0, 145, 3)) + list(range(150, 361, 6))
-SFC_PARAMS = ["2t", "10u", "10v", "10fg", "tp", "sf", "mucape"]
+# 10fg: 0-90 ve 150+ saat; 93-144. saatlerde ECMWF aynı alanı 10fg3 (son 3 saatin en büyük hamlesi) adıyla yayınlar
+SFC_PARAMS = ["2t", "10u", "10v", "10fg", "10fg3", "10fg6", "tp", "sf", "mucape"]
 WAVE_PARAMS = ["swh", "mwp", "mwd"]
 WANTED = set(SFC_PARAMS + WAVE_PARAMS)
-SHORT_ALIASES = {"fg10": "10fg"}            # eccodes sürümüne göre kısa ad farkı
+SHORT_ALIASES = {                           # eccodes sürümüne göre kısa ad farkı; hamle alanlarının hepsi "10fg" olur
+    "fg10": "10fg", "10fg3": "10fg", "fg310": "10fg", "10fg6": "10fg", "fg610": "10fg",
+}
 
 SOURCES = {                                  # ecmwf-opendata 'source' adlarıyla aynı
     "aws": "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com",
@@ -256,6 +260,13 @@ def process(messages, out, base, near_until, far, source_label, now):
     for need in ("10u", "10v"):
         if need not in acc:
             raise SystemExit(f"GRIB içinde {need} yok.")
+    gust0 = acc.get("10fg")
+    if gust0 and 0 in gust0 and not (np.isfinite(gust0[0]).any() and np.nanmax(gust0[0]) > 0):
+        later = [t for t in gust0 if t > 0]
+        if later:
+            gust0[0] = gust0[min(later)]                 # T+0'da "önceki adımdan beri maks. hamle" tanımsız: ilk aralığı kullan
+        else:
+            del gust0[0]
     log(f"Alanlar: { {k: len(v) for k, v in acc.items()} }")
 
     rain = rate_from_accum(acc.get("tp"), 1000.0)    # m -> mm
@@ -435,9 +446,17 @@ def deployed_run(url):
         return None
 
 
+APP_DIR = Path(__file__).resolve().parent.parent / "app"
+
+
 def write_site_extras(out, manifest):
-    """Pages için .nojekyll ve basit bir karşılama sayfası."""
+    """Pages için .nojekyll; app/ klasörü varsa harita uygulaması (app/index.html) siteye kopyalanır,
+    yoksa basit bir karşılama sayfası yazılır."""
     (out / ".nojekyll").write_text("")
+    if (APP_DIR / "index.html").is_file():
+        shutil.copytree(APP_DIR, out, dirs_exist_ok=True)
+        log("Uygulama (app/) siteye kopyalandı.")
+        return
     page = (
         '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
         "<title>GakMaps veri</title>"
