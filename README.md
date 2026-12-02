@@ -1,11 +1,12 @@
 # GakMaps veri hattı (ücretsiz)
 
-ECMWF'nin ücretsiz açık verisini (GRIB2) her 3 saatte bir kontrol eder, yeni tahmin çıktıysa indirir, GakMaps'in
-okuduğu JSON ızgaralarına çevirir ve `gakmap.online` üzerinde yayınlar. Hiçbir adımı para gerektirmez:
+Üç ücretsiz küresel modelin açık verisini (GRIB2) her 3 saatte bir kontrol eder, yeni tahmin çıktıysa indirir,
+GakMaps'in okuduğu JSON ızgaralarına çevirir ve `gakmap.online` üzerinde yayınlar. Hiçbir adımı para gerektirmez
+(Open-Meteo gibi üçüncü taraf bir API'ye de bağımlı değil):
 
 | Parça | Ne kullanıyor | Maliyet |
 |---|---|---|
-| Veri | ECMWF open data (CC-BY-4.0), anahtar/kayıt yok | 0 |
+| Veri | ECMWF IFS open data (CC-BY-4.0), NOAA GFS 0.25° (kamu malı), DWD ICON global 13 km (CC-BY-4.0); anahtar/kayıt yok | 0 |
 | İşleme | GitHub Actions, **herkese açık** depoda sınırsız | 0 |
 | Yayın | GitHub Pages + özel alan adı | 0 |
 
@@ -15,7 +16,11 @@ Yalnızca alan adı ücreti (zaten aldın) var.
 
 - 0–144 saat arası 3 saatlik, 150–360 saat (15 gün) arası 6 saatlik adımlar
 - Alanlar: sıcaklık, rüzgâr (u/v), ani rüzgâr, yağış (mm/sa), kar (cm/sa), CAPE, dalga yüksekliği/periyodu/yönü
-- Yakın adımlar 0,5°, uzak adımlar 1° ızgara. Toplam yaklaşık 370 MB (Pages sınırı 1 GB).
+- Yakın adımlar 0,5°, uzak adımlar 1° ızgara. ECMWF ≈ 400 MB, GFS ≈ 190 MB, ICON ≈ 160 MB; toplam ≈ 750 MB (Pages sınırı 1 GB).
+- **Üç model, üç klasör:** ECMWF sitenin köküne (`manifest.json`, `steps/…`), NOAA GFS `gfs/` altına, DWD ICON `icon/`
+  altına yazılır; üçünün şeması aynıdır. GFS/ICON'da yakın adımlar (≤72 sa) 0,5°, sonrası 1°; GFS 15 gün, ICON 5–7,5 gün
+  (06/18 UTC çalıştırmaları 120 sa, 00/12 UTC 180 sa). Dalga verisi yalnızca ECMWF'dedir.
+- GFS/ICON isteğe bağlıdır: biri indirilemezse ECMWF yine yayınlanır, uygulama o modeli gizler; sonraki çalışmada yeniden denenir.
 - `world_grib_grid.json` her zaman "şu an"a en yakın adımdır (tek dosya yedeği).
 - `manifest.json` çalıştırma (run) zamanını ve bütün adımların listesini verir (`steps/s000.json`, `s003.json` …).
 - `app/index.html` (GakMaps uygulaması) her yayında sitenin köküne kopyalanır: uygulama ve veri **aynı adresten** sunulur
@@ -44,7 +49,9 @@ Sonrası otomatik: her 3 saatte bir bakar, yeni ECMWF çalıştırması (00/12 U
 ```
 app/index.html                    GakMaps uygulaması (tek dosya, Leaflet)
 scripts/build_grib.py             ECMWF GRIB2 → JSON ızgaralar + manifest + site
-tests/test_pipeline.py            sentetik veriyle mantık testleri (gerçek eccodes gerekmez)
+scripts/build_extra.py            NOAA GFS + DWD ICON → aynı şemada JSON ızgaralar (gfs/, icon/) ve --plan (yeni run var mı?)
+tests/test_pipeline.py            sentetik veriyle ECMWF mantık testleri (gerçek eccodes gerekmez)
+tests/test_extra.py               sahte sunucu + sahte eccodes ile GFS/ICON testleri
 .github/workflows/update-data.yml her 3 saatte kontrol; app/ veya scripts/ değişince de çalışır
 supabase/functions/gak-ai/        Kitos yapay zekâ vekili (Supabase Edge Function; anahtar sunucuda kalır)
 ```
@@ -71,6 +78,9 @@ python -m eccodes selfcheck
 python scripts/build_grib.py --out site --local ./grib      # ./grib içindeki *.grib2 dosyalarını işler
 python scripts/build_grib.py --out site --max-step 24       # indirip hızlı deneme
 python tests/test_pipeline.py                               # sentetik veriyle mantık testi
+python tests/test_extra.py                                  # GFS/ICON mantık testi
+python scripts/build_extra.py --model gfs --out site/gfs --max-step 12    # GFS'i indirip hızlı deneme
+python scripts/build_extra.py --model icon --out site/icon --max-step 12  # ICON'u indirip hızlı deneme
 ```
 
 Hata alırsan çıktının sonundaki "Alanlar: {...}" satırı hangi alanların bulunduğunu gösterir.
@@ -84,10 +94,12 @@ Hata alırsan çıktının sonundaki "Alanlar: {...}" satırı hangi alanların 
   (bant genişliği sınırsız, tek dosya ≤ 25 MB, ≤ 20.000 dosya; bizde en büyük dosya ~6 MB, toplam 87 dosya).
 - **Ticari kullanım:** GitHub Pages ticari/e-ticaret siteleri için tasarlanmamıştır. Reklam/abonelik gelirine geçersen
   Cloudflare Pages'e taşı.
-- **Atıf (zorunlu):** ECMWF verisi CC-BY-4.0. Uygulamada görünür bir yere
-  "Contains modified ECMWF open data (CC BY 4.0)" yaz. Metin her JSON'da `attribution` alanında hazır.
+- **Atıf (zorunlu):** ECMWF ve DWD verisi CC-BY-4.0. Uygulamada görünür bir yere
+  "Contains modified ECMWF open data (CC BY 4.0)" ve "Quelle: Deutscher Wetterdienst" yaz; NOAA GFS kamu malıdır (atıf nezaket).
+  Metinler her JSON'da `attribution` alanında hazır.
 - **Veri saklama:** ECMWF yalnızca son ~4 günü tutar; hat her zaman en son tam çalıştırmayı alır.
-- **Boyut koruması:** Çıktı 700 MB'ı aşarsa betik hata verir. `--grid 1.0` veya `--max-step` ile küçültürsün.
+- **Boyut koruması:** ECMWF çıktısı 700 MB'ı, tüm site 850 MB'ı aşarsa betik ilgili modeli yayınlamaz (iş akışı 950 MB'da durur).
+  `--grid 1.0`, `--near-until` veya `--max-step` ile küçültürsün.
 
 ## JSON şeması (kısaca)
 
