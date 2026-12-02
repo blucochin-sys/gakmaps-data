@@ -2700,7 +2700,7 @@ function renderFavsView() {
     <div class="msecT">Kayıtlı konumlar</div>
     ${favs.length ? favs.map((f, i) => `<div class="mrow"><button data-act="favgo" data-i="${i}" style="flex:1;text-align:left"><b>${esc(f.n)}</b><small>${f.lat.toFixed(2)}, ${f.lon.toFixed(2)}</small></button><button data-act="favdel" data-i="${i}" title="Sil" style="color:var(--red);font-size:18px">×</button></div>`).join('') : '<div class="mnote">Henüz favori yok. Aramadan bir yer seç ya da haritayı kaydırıp ekle.</div>'}`;
 }
-/* ---------------- v11d: nokta serileri (anlık + 15 günlük tahmin) — kendi hattımızdan, dış servis yok ----------------
+/* ---------------- v11e: nokta serileri (anlık + 15 günlük tahmin) — kendi hattımızdan, dış servis yok ----------------
    Hat (scripts/build_series.py) her model için 2° düğüm / 20° döşeme serileri üretir: series/<model>/index.json + <tx>_<ty>.bin.
    Uygulama yalnızca seçili konumun döşemesini (≈100–200 kB) okur, dört düğümden çift doğrusal enterpolasyon yapar ve
    sıcaklık, rüzgâr (hız ve yön) ve hamleyi haritadaki yerel ızgaraya göre düzeltir (seçili zamanda grafik ile üstteki değerler birebir tutar). */
@@ -2789,10 +2789,10 @@ function seriesDerive(idx, vals, ref) {
   }
   let dT = 0, kW = 1, kG = 1, dA = 0;
   if (ref && ref.i >= 0 && ref.i < T) {
-    if (Number.isFinite(ref.temp) && Number.isFinite(temp[ref.i])) dT = clamp(ref.temp - temp[ref.i], -10, 10);
-    if (Number.isFinite(ref.wind) && ref.wind >= 2 && wind[ref.i] >= 7) kW = clamp(ref.wind / wind[ref.i], 0.7, 1.4);
+    if (Number.isFinite(ref.temp) && Number.isFinite(temp[ref.i])) dT = clamp(ref.temp - temp[ref.i], -15, 15);
+    if (Number.isFinite(ref.wind) && ref.wind >= 1.5 && wind[ref.i] >= 4) kW = clamp(ref.wind / wind[ref.i], 0.5, 2);
     kG = kW;                                                                  // hamle için ayrı oran bulunamazsa rüzgârınkini kullan
-    if (Number.isFinite(ref.gust) && ref.gust >= 3 && gust[ref.i] >= 10) kG = clamp(ref.gust / gust[ref.i], 0.7, 1.4);
+    if (Number.isFinite(ref.gust) && ref.gust >= 3 && gust[ref.i] >= 6) kG = clamp(ref.gust / gust[ref.i], 0.5, 2);
     if (Number.isFinite(ref.dir) && ref.wind >= 2 && Number.isFinite(dir[ref.i])) dA = clamp(((ref.dir - dir[ref.i] + 540) % 360) - 180, -45, 45);   // yön farkı (±45°)
   }
   for (let i = 0; i < T; i++) {
