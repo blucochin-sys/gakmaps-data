@@ -504,7 +504,7 @@ html,body,.leaflet-container{background:#0a1220}
   </div>
   <div id="attrib">
     <span id="attribData">Hava verisi yükleniyor…</span>
-    <span id="attribCred">GakMaps · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
+    <span id="attribCred">GakMaps v11i · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
   </div>
 </div>
 
@@ -2534,25 +2534,26 @@ function drawWindParticles() {
       let v = V[i] * w00 + V[i + 1] * w01 + V[j] * w10 + V[j + 1] * w11;
       let speed = Math.sqrt(u * u + v * v);
       if (!(speed === speed)) return null;
-      if (G) { const g = G[i] * w00 + G[i + 1] * w01 + G[j] * w10 + G[j + 1] * w11; if (g === g && speed > .01) { u *= g / speed; v *= g / speed; speed = g; } }
+      /* v11i: ani rüzgâr katmanında da çizgiler gerçek rüzgârla akar (Windy gibi); hamle değeri sakin yerlerde bile yüksek olduğundan hayalet izler yaratıyordu */
       return [u, v, speed];
     };
-    const weak = new Path2D(), mid = new Path2D(), strong = new Path2D();
+    const faint = new Path2D(), weak = new Path2D(), mid = new Path2D(), strong = new Path2D();
     for (let k = 0; k < windParticles.length; k++) {
       const p = windParticles[k];
       let f = sample(p.x, p.y), tries = 0;
       while (!f && tries++ < 4) { seedParticle(p, w, h); f = sample(p.x, p.y); }
       if (!f) { p.age = PARTICLE_AGE; continue; }
       const speed = f[2];
-      const step = Math.min((0.2 + speed * 0.026) * zg, 4.0) * dt;
+      const step = Math.min((0.04 + speed * 0.03) * zg, 4.0) * dt;   // v11i: çizgi boyu rüzgârla orantılı (Windy gibi)
       const inv = speed > .01 ? step / speed : 0;
       const nx = p.x + f[0] * inv, ny = p.y - f[1] * inv;
-      const path = speed < 16 ? weak : speed < 42 ? mid : strong;
-      path.moveTo(p.x, p.y); path.lineTo(nx, ny);
+      const path = speed < 3 ? null : speed < 9 ? faint : speed < 18 ? weak : speed < 42 ? mid : strong;   // v11i: <3 km/sa = iz çizme
+      if (path) { path.moveTo(p.x, p.y); path.lineTo(nx, ny); }
       p.x = nx; p.y = ny; p.age += dt;
       if (p.age > PARTICLE_AGE || nx < -6 || nx > w + 6 || ny < -6 || ny > h + 6) seedParticle(p, w, h);
     }
     ctx.lineCap = 'round';
+    ctx.lineWidth = .7; ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.stroke(faint);
     ctx.lineWidth = .8; ctx.strokeStyle = 'rgba(255,255,255,.34)'; ctx.stroke(weak);
     ctx.lineWidth = .95; ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.stroke(mid);
     ctx.lineWidth = 1.15; ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.stroke(strong);
