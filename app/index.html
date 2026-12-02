@@ -652,10 +652,7 @@ async function loadDetailedTurkeyBoundaries() {
   TURKEY_GEOJSON = geo;
   TURKEY_POLYGONS_CACHE = null;
   if (turkeyBoundaryLayer && map?.hasLayer(turkeyBoundaryLayer)) map.removeLayer(turkeyBoundaryLayer);
-  turkeyBoundaryLayer = L.geoJSON(TURKEY_GEOJSON, {
-    pane: 'turkeyBoundaryPane', interactive: false, smoothFactor: 1.6,
-    style: provinceStyle()
-  }).addTo(map);
+  turkeyBoundaryLayer = makeTurkeyBoundary(TURKEY_GEOJSON).addTo(map);
   map.attributionControl.addAttribution('İl sınırları © OpenStreetMap contributors · ODbL');
   if (forecastLayer && map.hasLayer(forecastLayer)) forecastLayer.redraw();
   showMapStatus('81 il sınırı yüklendi.', false);
@@ -704,17 +701,38 @@ function focusTurkey() {
     map.flyToBounds([[35.6, 25.6], [42.3, 44.9]], { paddingTopLeft: [26, 82], paddingBottomRight: [70, 116], duration: 1.1, maxZoom: 7 });
   } catch (_) {}
 }
-function provinceStyle() {
-  let z = 6;
+function mapZoomNow(d) {
+  let z = d;
   try { const zz = Number(map && map.getZoom()); if (Number.isFinite(zz)) z = zz; } catch (_) {}
+  return z;
+}
+function provinceStyle() {                                   // ince açık çizgi (halkanın üstünde)
+  const z = mapZoomNow(6);
   return {
-    color: '#2b3850', fill: false, fillOpacity: 0, lineCap: 'round', lineJoin: 'round', smoothFactor: 1.6,
-    weight: z < 5.5 ? 0.35 : z < 7 ? 0.5 : z < 9 ? 0.65 : 0.85,
-    opacity: z < 4.5 ? 0 : z < 5.5 ? 0.35 : 0.55
+    color: '#eef4ff', fill: false, fillOpacity: 0, lineCap: 'round', lineJoin: 'round', smoothFactor: 1.6,
+    weight: z < 5.5 ? 0.4 : z < 7 ? 0.55 : z < 9 ? 0.7 : 0.9,
+    opacity: z < 4.5 ? 0 : z < 5.5 ? 0.3 : z < 7 ? 0.42 : 0.55
   };
 }
+function provinceHaloStyle() {                               // koyu halka: açık renklerde de çizgiyi okutur
+  const z = mapZoomNow(6);
+  return {
+    color: '#060b16', fill: false, fillOpacity: 0, lineCap: 'round', lineJoin: 'round', smoothFactor: 1.6,
+    weight: z < 5.5 ? 1.1 : z < 7 ? 1.4 : z < 9 ? 1.7 : 2.0,
+    opacity: z < 4.5 ? 0 : z < 5.5 ? 0.14 : z < 7 ? 0.2 : 0.26
+  };
+}
+function makeTurkeyBoundary(geo) {
+  const base = { pane: 'turkeyBoundaryPane', interactive: false, smoothFactor: 1.6 };
+  const halo = L.geoJSON(geo, { ...base, style: provinceHaloStyle() });
+  const line = L.geoJSON(geo, { ...base, style: provinceStyle() });
+  const group = L.layerGroup([halo, line]);
+  group._halo = halo; group._line = line;
+  return group;
+}
 function applyBoundaryStyles() {
-  try { if (turkeyBoundaryLayer) turkeyBoundaryLayer.setStyle(provinceStyle()); } catch (_) {}
+  try { if (turkeyBoundaryLayer && turkeyBoundaryLayer._line) { turkeyBoundaryLayer._halo.setStyle(provinceHaloStyle()); turkeyBoundaryLayer._line.setStyle(provinceStyle()); } } catch (_) {}
+  try { applyWorldBorderStyles(); } catch (_) {}
 }
 function surfaceNeeded() { return state.layer !== 'radar' || state.radarUnavailable; }
 let denseMoveTimer = null;
@@ -852,12 +870,7 @@ function initMap() {
   activateBaseSource(0);
 
   // Türkiye'yi başlangıçta olabildiğince geniş ama arayüz kontrollerine taşmadan göster.
-  turkeyBoundaryLayer = L.geoJSON(TURKEY_GEOJSON, {
-    pane: 'turkeyBoundaryPane',
-    interactive: false,
-    smoothFactor: 1.6,
-    style: provinceStyle()
-  }).addTo(map);
+  turkeyBoundaryLayer = makeTurkeyBoundary(TURKEY_GEOJSON).addTo(map);
 
   L.control.zoom({ position: 'bottomright' }).addTo(map);
   map.on('moveend', onMapViewChanged);
@@ -1468,6 +1481,11 @@ function buildGribGrid(raw) {
     }
     if (Number.isFinite(t2m[i])) valid++;
   }
+  if (swh) {                                                                // kıyı şeridindeki boş deniz hücreleri komşu deniz değerleriyle dolsun (kıyı vektörle kesilir)
+    const reach = Math.max(2, Math.round(1.6 / Math.max(latStep, lonStep)));
+    dilateNaN(wave, rows, cols, reach, !!raw.global);
+    if (period) dilateNaN(period, rows, cols, reach, !!raw.global);
+  }
   if (valid < count * 0.5) throw new Error(`GRIB'de yeterli geçerli nokta yok (${valid}/${count})`);
   const layersIn = Array.isArray(raw.layers) ? raw.layers : [];
   raw.supports = Array.from(new Set([...(Array.isArray(raw.supports) ? raw.supports : []), ...layersIn, 'temp', 'wind', 'wave']));
@@ -1695,6 +1713,138 @@ function useLocalGrib() {
   }
 }
 
+/* ---------------- v10: okunur sınırlar, vektör kıyı (dalga), kıyı doldurma ---------------- */
+function worldBorderStyles() {
+  const z = mapZoomNow(3);
+  const k = z < 2.5 ? 0 : z < 4.5 ? 1 : z < 6.5 ? 2 : 3;
+  return {
+    halo: { color: '#060b16', weight: [1.6, 2.0, 2.4, 2.8][k], opacity: [.30, .34, .38, .42][k] },
+    line: { color: '#f2f7ff', weight: [.55, .75, .95, 1.15][k], opacity: [.50, .60, .72, .82][k] }
+  };
+}
+function makeWorldBorderGroup(geo) {
+  const st = worldBorderStyles();
+  const base = { pane: 'worldBoundaryPane', interactive: false, smoothFactor: 1.4 };
+  const common = { fill: false, fillOpacity: 0, lineCap: 'round', lineJoin: 'round' };
+  const halo = L.geoJSON(geo, { ...base, style: { ...common, ...st.halo } });
+  const line = L.geoJSON(geo, { ...base, style: { ...common, ...st.line } });
+  const group = L.layerGroup([halo, line]);
+  group._halo = halo; group._line = line;
+  return group;
+}
+function applyWorldBorderStyles() {
+  const g = worldBoundaryLayer;
+  if (!g || !g._halo) return;
+  const st = worldBorderStyles();
+  g._halo.setStyle(st.halo); g._line.setStyle(st.line);
+}
+
+/* Kıyı poligonları (Natural Earth ülke şekilleri): [0,1] Mercator koordinatında saklanır. */
+let LAND = null;
+function mercNorm(lon, lat) {
+  const s = Math.sin(clamp(lat, -85.05112878, 85.05112878) * Math.PI / 180);
+  return [(lon + 180) / 360, .5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)];
+}
+function buildLandPolys(geo) {
+  const polys = [];
+  const addPoly = (rings) => {
+    const outRings = [];
+    let minX = 1, maxX = 0, minY = 1, maxY = 0;
+    for (let ri = 0; ri < rings.length; ri++) {
+      const ring = rings[ri], m = ring.length;
+      if (m < 3) continue;
+      const xs = new Float64Array(m), ys = new Float64Array(m);
+      for (let i = 0; i < m; i++) {
+        const p = mercNorm(ring[i][0], ring[i][1]);
+        xs[i] = p[0]; ys[i] = p[1];
+        if (ri === 0) { if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0]; if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1]; }
+      }
+      outRings.push({ xs, ys });
+    }
+    if (outRings.length) polys.push({ minX, maxX, minY, maxY, rings: outRings });
+  };
+  for (const f of geo.features || []) {
+    const g = f && f.geometry;
+    if (!g) continue;
+    if (g.type === 'Polygon') addPoly(g.coordinates);
+    else if (g.type === 'MultiPolygon') for (const p of g.coordinates) addPoly(p);
+  }
+  if (polys.length < 50) return;
+  LAND = { polys };
+  try { if (forecastLayer && map?.hasLayer(forecastLayer) && state.layer === 'wave') forecastLayer.redraw(); } catch (_) {}
+}
+/* Çizilmiş dalga karosunun kara kısmını siler (vektör, kenar yumuşatmalı). */
+function clipLandFromTile(ctx, coords) {
+  const T = TILE_PX, nT = Math.pow(2, coords.z), n = nT * T;
+  const tx = (((coords.x % nT) + nT) % nT) * T, ty = coords.y * T;
+  const x0 = tx / n, x1 = (tx + T) / n, y0 = ty / n, y1 = (ty + T) / n, pad = 3 / n;
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.fillStyle = '#000';
+  for (const poly of LAND.polys) {
+    if (poly.maxX < x0 - pad || poly.minX > x1 + pad || poly.maxY < y0 - pad || poly.minY > y1 + pad) continue;
+    ctx.beginPath();
+    for (const ring of poly.rings) {
+      const xs = ring.xs, ys = ring.ys, m = xs.length;
+      let lx = xs[0] * n - tx, ly = ys[0] * n - ty;
+      ctx.moveTo(lx, ly);
+      for (let i = 1; i < m; i++) {
+        const px = xs[i] * n - tx, py = ys[i] * n - ty;
+        if (i < m - 1 && Math.abs(px - lx) < .4 && Math.abs(py - ly) < .4) continue;   // aşırı sık noktaları atla
+        ctx.lineTo(px, py); lx = px; ly = py;
+      }
+      ctx.closePath();
+    }
+    ctx.fill('evenodd');
+  }
+  ctx.restore();
+}
+/* Nokta karada mı? Vektör kıyı varsa kesin sonuç (true/false), yoksa null. */
+function pointOnLandVec(lat, lon) {
+  if (!LAND) return null;
+  const p = mercNorm(normLon(lon), lat), x = p[0], y = p[1];
+  for (const poly of LAND.polys) {
+    if (x < poly.minX || x > poly.maxX || y < poly.minY || y > poly.maxY) continue;
+    let ins = false;
+    for (const ring of poly.rings) {
+      const xs = ring.xs, ys = ring.ys;
+      for (let i = 0, j = xs.length - 1; i < xs.length; j = i++) {
+        if ((ys[i] > y) !== (ys[j] > y) && x < (xs[j] - xs[i]) * (y - ys[i]) / (ys[j] - ys[i]) + xs[i]) ins = !ins;
+      }
+    }
+    if (ins) return true;
+  }
+  return false;
+}
+/* Kıyıdaki boş (NaN) deniz hücrelerini komşu geçerli değerlerin ortalamasıyla doldurur. */
+function dilateNaN(arr, rows, cols, passes, wrap) {
+  const nxt = new Float32Array(arr.length);
+  for (let p = 0; p < passes; p++) {
+    nxt.set(arr);
+    let changed = false;
+    for (let r = 0; r < rows; r++) {
+      const ra = r > 0 ? r - 1 : r, rb = r < rows - 1 ? r + 1 : r;
+      for (let c = 0; c < cols; c++) {
+        const i = r * cols + c;
+        if (arr[i] === arr[i]) continue;
+        const cl = c > 0 ? c - 1 : (wrap ? cols - 2 : 0), cr = c < cols - 1 ? c + 1 : (wrap ? 1 : cols - 1);
+        let sum = 0, k = 0, v;
+        v = arr[ra * cols + cl]; if (v === v) { sum += v; k++; }
+        v = arr[ra * cols + c];  if (v === v) { sum += v; k++; }
+        v = arr[ra * cols + cr]; if (v === v) { sum += v; k++; }
+        v = arr[r * cols + cl];  if (v === v) { sum += v; k++; }
+        v = arr[r * cols + cr];  if (v === v) { sum += v; k++; }
+        v = arr[rb * cols + cl]; if (v === v) { sum += v; k++; }
+        v = arr[rb * cols + c];  if (v === v) { sum += v; k++; }
+        v = arr[rb * cols + cr]; if (v === v) { sum += v; k++; }
+        if (k) { nxt[i] = sum / k; changed = true; }
+      }
+    }
+    if (!changed) break;
+    arr.set(nxt);
+  }
+}
+
 /* ---------------- Dünya ülke sınırları (internet varsa; yoksa sessizce atlanır) ---------------- */
 let worldBoundaryLayer = null;
 const WORLD_BOUNDARY_URLS = [
@@ -1709,12 +1859,10 @@ async function loadWorldBoundaries() {
       const geo = await response.json();
       if (geo?.type !== 'FeatureCollection' || !Array.isArray(geo.features) || geo.features.length < 100) throw new Error('GeoJSON geçersiz');
       if (!WORLD_COUNTRIES.length) buildCountryList(geo);
-      const layer = L.geoJSON(geo, {
-        pane: 'worldBoundaryPane', interactive: false, smoothFactor: 1.8,
-        style: { color: '#4a5870', weight: 0.5, opacity: 0.55, fill: false, fillOpacity: 0, lineCap: 'round', lineJoin: 'round' }
-      }).addTo(map);
+      const layer = makeWorldBorderGroup(geo).addTo(map);
       if (worldBoundaryLayer && map.hasLayer(worldBoundaryLayer)) map.removeLayer(worldBoundaryLayer);
       worldBoundaryLayer = layer;
+      try { buildLandPolys(geo); } catch (e) { console.warn('Kıyı poligonları hazırlanamadı:', e?.message || e); }
     } catch (error) {
       console.warn('Dünya sınırları alınamadı:', url, error?.message || error);
     }
@@ -2542,7 +2690,8 @@ function drawForecastTile(canvas, coords, layerKey) {
   const n = Math.pow(2, coords.z) * T;
   const rows = grid.rows, cols = grid.cols, latStep = grid.spec.latStep, lonStep = grid.spec.lonStep;
   const minLat = grid.minLat, minLon = grid.minLon, wrap = !!grid.wrapLon, merc = !!grid.merc, minM = grid.minM;
-  const mask = layerKey === 'wave' && LSM ? LSM : null;
+  const vecLand = layerKey === 'wave' && LAND;                              // vektör kıyı varsa 0,25° kare maskeyi kullanma
+  const mask = (layerKey === 'wave' && !vecLand && LSM) ? LSM : null;
   let anyCol = false, anyRow = false, rMin = rows, rMax = -1;
   for (let px = 0; px < T; px++) {
     const lon = (coords.x * T + px + .5) / n * 360 - 180;
@@ -2605,7 +2754,7 @@ function drawForecastTile(canvas, coords, layerKey) {
       out32[rowOut + px] = color; painted = true;
     }
   }
-  if (painted) ctx.putImageData(image, 0, 0);
+  if (painted) { ctx.putImageData(image, 0, 0); if (vecLand) clipLandFromTile(ctx, coords); }
 }
 /* Model ağı henüz yokken şehir tahminlerinden kaba (33×33) geçici görünüm. */
 function drawFallbackTile(ctx, coords, layerKey) {
@@ -2786,7 +2935,7 @@ function renderMarkersBase() {
   const needsSurface = state.layer !== 'radar' || state.radarUnavailable;
   if (needsSurface) {
     if (!forecastLayer) forecastLayer = new ForecastSurfaceGrid({
-      pane: 'weatherPane', tileSize: 256, opacity: 1, maxNativeZoom: 8, updateWhenIdle: true, updateWhenZooming: false, keepBuffer: 1
+      pane: 'weatherPane', tileSize: 256, opacity: 1, maxNativeZoom: 11, updateWhenIdle: true, updateWhenZooming: false, keepBuffer: 1
     });
     if (!map.hasLayer(forecastLayer)) forecastLayer.addTo(map);
     else forecastLayer.redraw();
@@ -3181,6 +3330,11 @@ async function fetchPointValue(lat, lon, layer) {
 }
 function localLayerValue(lat, lon, key) {
   try {
+    if (key === 'wave' && state.model === 'grib') {                                        // GRIB: değer yoğun ızgaradan, karada gösterme
+      const vl = pointOnLandVec(lat, lon);
+      if (vl === true || (vl === null && isLandAt(lat, lon))) return null;
+      return interpolateDenseValue(lat, lon, 'wave');
+    }
     if (key === 'wave') { const g = getWaveGridForKey(waveGridKey()); return g ? interpolateDenseValue(lat, lon, 'wave', g) : null; }
     return interpolateDenseValue(lat, lon, key);
   } catch (_) { return null; }
