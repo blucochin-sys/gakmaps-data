@@ -504,7 +504,7 @@ html,body,.leaflet-container{background:#0a1220}
   </div>
   <div id="attrib">
     <span id="attribData">Hava verisi yükleniyor…</span>
-    <span id="attribCred">GakMaps v11i · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
+    <span id="attribCred">GakMaps v11j · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
   </div>
 </div>
 
@@ -904,7 +904,7 @@ function syncRelief() {
   const want = settings.relief !== false && (window.__baseIdx === 0 || window.__baseIdx == null);
   if (want && !reliefLayer) {
     reliefLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}',
-      { pane: 'reliefPane', className: 'relief-tiles', maxZoom: 19, maxNativeZoom: 13, opacity: .45, keepBuffer: 1, updateWhenIdle: true, attribution: 'Relief &copy; Esri' }).addTo(map);
+      { pane: 'reliefPane', className: 'relief-tiles', maxZoom: 19, maxNativeZoom: 13, opacity: .3, keepBuffer: 1, updateWhenIdle: true, attribution: 'Relief &copy; Esri' }).addTo(map);
   } else if (!want && reliefLayer) { try { map.removeLayer(reliefLayer); } catch (_) {} reliefLayer = null; }
 }
 
@@ -1480,9 +1480,9 @@ function worldBorderStyles() {
   const f = 1 - smooth01(7.0, 9.4, z);                                  // vektör sınır kaba: yakın zumda altlığın doğru konumlu sınırı kalır
   const fc = 1 - smooth01(6.0, 8.0, z);
   return {
-    halo: { color: '#060b16', weight: [1.6, 2.0, 2.4, 2.8][k], opacity: [.30, .34, .38, .42][k] * f },
-    line: { color: '#f2f7ff', weight: [.5, .65, .85, 1.0][k], opacity: [.36, .44, .54, .62][k] * f },
-    coast: { color: '#e6efff', weight: [.5, .6, .7, .8][k], opacity: [.20, .26, .32, .36][k] * fc }
+    halo: { color: '#05080f', weight: [.7, .9, 1.1, 1.3][k], opacity: [.55, .6, .65, .7][k] * f },
+    line: { color: '#f2f7ff', weight: [.35, .45, .6, .8][k], opacity: [.22, .28, .34, .4][k] * f },
+    coast: { color: '#04070d', weight: [1.15, 1.3, 1.5, 1.7][k], opacity: [.88, .9, .92, .94][k] * fc }
   };
 }
 function makeWorldBorderGroup(geo) {
@@ -1729,8 +1729,8 @@ function smooth01(a, b, v) { const t = clamp((v - a) / (b - a), 0, 1); return t 
 function layerAlpha(key, v) {
   if (key === 'rain') return v < .04 ? 0 : smooth01(.04, .3, v) * .52 + clamp(v / 8, 0, 1) * .34;   // yumuşak kenar, keskin çekirdek
   if (key === 'temp') return .84;
-  if (key === 'wind') return clamp(.60 + v / 100 * .26, .60, .86);
-  if (key === 'gust') return clamp(.60 + v / 120 * .26, .60, .86);
+  if (key === 'wind') return clamp(.82 + v / 100 * .12, .82, .95);   // v11j: canlı, opak renk (Windy gibi)
+  if (key === 'gust') return clamp(.82 + v / 120 * .12, .82, .95);
   if (key === 'wave') return v < .03 ? 0 : clamp(.55 + v / 8 * .35, .5, .92);
   return smooth01(.1, .22, v) * clamp(.4 + v * .5, .4, .9);                                          // storm / snow / lightning
 }
@@ -1788,8 +1788,8 @@ function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
 const RASTER_RAMPS = {
   temp: [[-40,150,90,200],[-25,90,70,205],[-15,65,90,225],[0,60,175,245],[8,40,205,170],[16,95,215,95],[23,250,220,45],[30,247,124,34],[40,220,45,55],[48,150,20,60]],
   rain: [[.1,70,120,235],[.5,45,150,255],[1,35,195,225],[2,60,200,110],[4,232,226,60],[7,250,150,40],[12,236,60,46],[20,205,50,170],[35,150,50,205]],
-  wind: [[0,86,100,182],[8,58,116,186],[16,54,158,172],[26,70,168,104],[36,126,180,68],[46,210,186,64],[58,236,134,58],[72,214,70,92],[90,176,66,168],[115,128,88,206],[150,210,200,244]],
-  gust: [[0,86,100,182],[8,58,116,186],[16,54,158,172],[26,70,168,104],[36,126,180,68],[46,210,186,64],[58,236,134,58],[72,214,70,92],[90,176,66,168],[115,128,88,206],[150,210,200,244]],
+  wind: [[0,64,96,210],[8,45,126,214],[16,40,176,176],[26,60,196,96],[36,140,208,60],[46,244,206,50],[58,255,140,40],[72,238,60,90],[90,200,50,190],[115,140,70,230],[150,225,210,255]],
+  gust: [[0,64,96,210],[8,45,126,214],[16,40,176,176],[26,60,196,96],[36,140,208,60],[46,244,206,50],[58,255,140,40],[72,238,60,90],[90,200,50,190],[115,140,70,230],[150,225,210,255]],
   storm: [[.12,48,95,190],[.28,28,175,225],[.45,35,200,130],[.62,240,224,54],[.8,255,134,35],[1,236,38,51]],
   lightning: [[.12,70,60,150],[.3,120,90,220],[.5,200,120,255],[.7,255,200,60],[1,255,255,200]],
   wave: [[0,40,70,170],[.5,38,145,255],[1,32,210,185],[2,210,230,60],[3.5,255,145,28],[6,238,47,38],[9,166,48,200]],
@@ -1825,7 +1825,7 @@ function cubicNaN(p0, p1, p2, p3, t) {
   if (p2 === p2) return t >= .5 ? p2 : NaN;
   return NaN;
 }
-const LAND_VEIL = { wind: .32, gust: .32 };                               // kara üstünde kaplamanın silinen oranı (yakınlaştıkça 0'a iner)
+const LAND_VEIL = { wind: .08, gust: .08 };                               // kara üstünde kaplamanın silinen oranı (yakınlaştıkça 0'a iner)
 function landVeilAlpha(key, z) {
   const a = LAND_VEIL[key];
   if (!a || !LAND || settings.relief === false) return 0;
@@ -1967,7 +1967,7 @@ function renderMarkersBase() {
   const needsSurface = state.layer !== 'radar' || state.radarUnavailable;
   if (needsSurface) {
     if (!forecastLayer) forecastLayer = new ForecastSurfaceGrid({
-      pane: 'weatherPane', tileSize: 256, opacity: .84, maxNativeZoom: 11, updateWhenIdle: true, updateWhenZooming: false, keepBuffer: 1
+      pane: 'weatherPane', tileSize: 256, opacity: 1, maxNativeZoom: 11, updateWhenIdle: true, updateWhenZooming: false, keepBuffer: 1
     });
     if (!map.hasLayer(forecastLayer)) forecastLayer.addTo(map);
     else forecastLayer.redraw();
