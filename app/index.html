@@ -216,7 +216,7 @@ a{color:inherit}
 /* ===== v3: menü + yeni kenar çubuğu ===== */
 #sidebar{right:6px;padding:8px;max-height:calc(100vh - var(--topbar-h) - var(--bottombar-h) - 30px);overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
 #sidebar::-webkit-scrollbar{display:none}
-#menuScrim{position:fixed;inset:0;z-index:1190;display:none}
+#menuScrim{position:fixed;top:0;left:0;right:0;bottom:var(--bottombar-h);z-index:1190;display:none}
 #menuScrim.on{display:block}
 #menuPanel{position:fixed;top:calc(var(--topbar-h) + 14px);right:80px;width:272px;max-height:calc(100vh - var(--topbar-h) - var(--bottombar-h) - 30px);
   overflow-y:auto;z-index:1200;background:var(--panel2);border:1px solid var(--bd2);border-radius:16px;padding:10px;display:none;
@@ -347,6 +347,7 @@ details.pol div p{margin:6px 0}
 .wxs{margin-top:2px}
 .wxro{font-size:12px;line-height:1.4;padding:2px 3px 6px;min-height:34px;color:var(--tx)}
 .wxro b{font-weight:800}
+.wxro .nw{white-space:nowrap}
 .wxro small{color:var(--mu);font-weight:500;font-size:10.5px}
 .wxcw{touch-action:pan-y;cursor:crosshair;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid var(--bd);padding:4px 2px 2px;user-select:none;-webkit-user-select:none}
 .wxc{display:block;width:100%;height:auto;overflow:visible}
@@ -2699,14 +2700,17 @@ function renderFavsView() {
     <div class="msecT">Kayıtlı konumlar</div>
     ${favs.length ? favs.map((f, i) => `<div class="mrow"><button data-act="favgo" data-i="${i}" style="flex:1;text-align:left"><b>${esc(f.n)}</b><small>${f.lat.toFixed(2)}, ${f.lon.toFixed(2)}</small></button><button data-act="favdel" data-i="${i}" title="Sil" style="color:var(--red);font-size:18px">×</button></div>`).join('') : '<div class="mnote">Henüz favori yok. Aramadan bir yer seç ya da haritayı kaydırıp ekle.</div>'}`;
 }
-/* ---------------- v11c: nokta serileri (anlık + 15 günlük tahmin) — kendi hattımızdan, dış servis yok ----------------
+/* ---------------- v11d: nokta serileri (anlık + 15 günlük tahmin) — kendi hattımızdan, dış servis yok ----------------
    Hat (scripts/build_series.py) her model için 2° düğüm / 20° döşeme serileri üretir: series/<model>/index.json + <tx>_<ty>.bin.
    Uygulama yalnızca seçili konumun döşemesini (≈100–200 kB) okur, dört düğümden çift doğrusal enterpolasyon yapar ve
-   sıcaklık/rüzgârı haritadaki yerel ızgaraya göre düzeltir (seçili zamanda grafik ile üstteki değerler birebir tutar). */
+   sıcaklık, rüzgâr (hız ve yön) ve hamleyi haritadaki yerel ızgaraya göre düzeltir (seçili zamanda grafik ile üstteki değerler birebir tutar). */
 const SERIES_TILE_MAX = 10, TSI_MS = 3 * 3600e3;
 const seriesIdxCache = {}, seriesTileCache = new Map();
-let seriesToken = 0;
-const TR_DAY = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+let seriesToken = 0, wxLast = null;                                          // wxLast: son çizilen seri paneli (yeniden çizimde "yükleniyor" titremesini önler)
+const wxKey = loc => `${state.gset}|${loc.lat.toFixed(3)},${loc.lon.toFixed(3)}`;
+const seriesHasCache = loc => !!(wxLast && wxLast.key === wxKey(loc));
+const seriesCachedHtml = loc => seriesHasCache(loc) ? wxLast.html : '<div class="mnote">Tahmin serisi yükleniyor…</div>';
+const TR_DAY =['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 const TR_MON = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 const WIND_UNIT_F = { 'km/h': 1, 'm/s': 1 / 3.6, kn: 1 / 1.852, mph: 1 / 1.609344, Bft: 1 };   // km/sa → birim (Bft doğrusal değil: eksen km/sa, etiket Bft)
 function tsiDate(ms) { return new Date(ms + TSI_MS); }                      // getUTC* ile okununca TSİ duvar saati
@@ -2783,12 +2787,19 @@ function seriesDerive(idx, vals, ref) {
       sacc[i] = Number.isFinite(vals.snow?.[i]) ? vals.snow[i] * h : 0;
     }
   }
-  let dT = 0, kW = 1;
+  let dT = 0, kW = 1, kG = 1, dA = 0;
   if (ref && ref.i >= 0 && ref.i < T) {
     if (Number.isFinite(ref.temp) && Number.isFinite(temp[ref.i])) dT = clamp(ref.temp - temp[ref.i], -10, 10);
     if (Number.isFinite(ref.wind) && ref.wind >= 2 && wind[ref.i] >= 7) kW = clamp(ref.wind / wind[ref.i], 0.7, 1.4);
+    kG = kW;                                                                  // hamle için ayrı oran bulunamazsa rüzgârınkini kullan
+    if (Number.isFinite(ref.gust) && ref.gust >= 3 && gust[ref.i] >= 10) kG = clamp(ref.gust / gust[ref.i], 0.7, 1.4);
+    if (Number.isFinite(ref.dir) && ref.wind >= 2 && Number.isFinite(dir[ref.i])) dA = clamp(((ref.dir - dir[ref.i] + 540) % 360) - 180, -45, 45);   // yön farkı (±45°)
   }
-  for (let i = 0; i < T; i++) { temp[i] += dT; wind[i] *= kW; gust[i] *= kW; }
+  for (let i = 0; i < T; i++) {
+    temp[i] += dT; wind[i] *= kW; gust[i] *= kG;
+    if (Number.isFinite(gust[i]) && gust[i] < wind[i]) gust[i] = wind[i];      // hamle ortalama rüzgârdan küçük olamaz
+    if (Number.isFinite(dir[i])) dir[i] = (dir[i] + dA + 360) % 360;
+  }
   const days = new Map(), get = k => { let d = days.get(k); if (!d) days.set(k, d = { key: k, t0: Infinity, tmin: Infinity, tmax: -Infinity, wmax: 0, gmax: 0, rain: 0, snow: 0, n: 0 }); return d; };
   for (let i = 0; i < T; i++) {
     const d = get(tsiDayKey(times[i]));
@@ -2804,7 +2815,7 @@ function seriesDerive(idx, vals, ref) {
   const firstKey = tsiDayKey(times[i0]);
   return {
     T: T - i0, times: times.slice(i0), temp: temp.slice(i0), wind: wind.slice(i0), dir: dir.slice(i0), gust: gust.slice(i0),
-    rate: rate.slice(i0), acc: acc.slice(i0), sacc: sacc.slice(i0), dT, kW, refI: ref && ref.i >= i0 && ref.i < T ? ref.i - i0 : -1,
+    rate: rate.slice(i0), acc: acc.slice(i0), sacc: sacc.slice(i0), dT, kW, kG, dA, refI: ref && ref.i >= i0 && ref.i < T ? ref.i - i0 : -1,
     days: [...days.values()].filter(d => d.n >= 2 && d.key >= firstKey).sort((a, b) => a.key - b.key),
   };
 }
@@ -2915,7 +2926,7 @@ function seriesReadout(data, i) {
   let pTxt = null;                                                              // ilk noktanın önceki aralığı yok: yağış bilgisi yazılmaz
   if (i > 0) pTxt = (mm > .04 || cm > .04) ? (cm > .5 * mm ? `${String(parseFloat(cm.toFixed(1))).replace('.', ',')} cm kar` : formatUnitValue('rain', mm, U.rain, true)) + ` / ${h} sa` : 'yağış yok';
   const dTxt = Number.isFinite(data.dir[i]) ? ' ' + ['K', 'KKD', 'KD', 'DKD', 'D', 'DGD', 'GD', 'GGD', 'G', 'GGB', 'GB', 'BGB', 'B', 'BKB', 'KB', 'KKB'][Math.round(data.dir[i] / 22.5) % 16] : '';
-  return `<b>${esc(tsiLabel(data.times[i], true))}</b> <small>TSİ</small> · ${esc(tTxt)} · ${esc(wTxt)}${esc(dTxt)}${gTxt ? ` <small>(hamle ${esc(gTxt)})</small>` : ''}${pTxt ? ' · ' + esc(pTxt) : ''}`;
+  return `<b>${esc(tsiLabel(data.times[i], true))}</b> <small>TSİ</small> · <span class="nw">${esc(tTxt)}</span> · <span class="nw">${esc(wTxt)}${esc(dTxt)}${gTxt ? ` <small>(hamle ${esc(gTxt)})</small>` : ''}</span>${pTxt ? ` · <span class="nw">${esc(pTxt)}</span>` : ''}`;
 }
 function seriesDaysHtml(data) {
   const days = data.days;
@@ -2937,7 +2948,7 @@ function seriesDaysHtml(data) {
 }
 function seriesHtml(data, set, idx) {
   const label = MODEL_LABEL[set] || set, run = gribTimeText(idx.run);
-  const corr = (Math.abs(data.dT) > .05 || Math.abs(data.kW - 1) > .01) ? ' Sıcaklık ve rüzgâr, haritadaki yerel ızgaraya göre düzeltilmiştir.' : '';
+  const corr = (Math.abs(data.dT) > .05 || Math.abs(data.kW - 1) > .01 || Math.abs(data.kG - 1) > .01 || Math.abs(data.dA) > .5) ? ' Sıcaklık, rüzgâr ve hamle, haritadaki yerel ızgaraya göre düzeltilmiştir.' : '';
   let di = data.refI;
   if (di < 0) { const now = Date.now(); di = 0; for (let i = 0; i < data.T; i++) if (Math.abs(data.times[i] - now) < Math.abs(data.times[di] - now)) di = i; }
   return `<div class="wxro" id="wxRo">${seriesReadout(data, di)}</div>
@@ -2976,12 +2987,14 @@ async function loadWeatherSeries(loc, g, meta) {
     let ref = null;
     if (set === state.gset && g && meta && meta.validTime) {                      // yalnız haritadaki modelle aynıysa yerel ızgaraya göre düzelt
       const val = k => { try { const v = interpolateDenseValue(loc.lat, loc.lon, k, g); return Number.isFinite(v) ? v : NaN; } catch (_) { return NaN; } };
-      ref = { i: idx.valid.indexOf(meta.validTime), temp: val('temp'), wind: val('wind') };
+      ref = { i: idx.valid.indexOf(meta.validTime), temp: val('temp'), wind: val('wind'), gust: val('gust'), dir: val('direction') };
     }
     const data = seriesDerive(idx, vals, ref), b = box();
     if (!b) return;
-    if (!data.days.length) { b.innerHTML = '<div class="mnote">Bu konum için tahmin serisinde veri yok.</div>'; return; }
-    b.innerHTML = seriesHtml(data, set, idx);
+    if (!data.days.length) { wxLast = null; b.innerHTML = '<div class="mnote">Bu konum için tahmin serisinde veri yok.</div>'; return; }
+    const html = seriesHtml(data, set, idx);
+    wxLast = { key: wxKey(loc), html };
+    b.innerHTML = html;
     seriesBind(b, data);
   } catch (e) {
     console.warn('Tahmin serisi alınamadı:', e?.message || e);
@@ -2991,7 +3004,7 @@ async function loadWeatherSeries(loc, g, meta) {
 function renderWeatherView() {
   const sub = $('mSub'), loc = menuLocation(), favs = getFavs();
   const isFav = favs.some(f => Math.abs(f.lat - loc.lat) < .02 && Math.abs(f.lon - loc.lon) < .02);
-  const g = getCurrentDenseGrid(), meta = localGribMeta || {};
+  const g = getCurrentDenseGrid(), meta = localGribMeta || {}, scBox = $('menuPanel'), keepTop = scBox ? scBox.scrollTop : 0;
   const T = v => formatUnitValue('temp', v, settings.temp, false) + '°', W = v => formatUnitValue('wind', v, settings.wind, true);
   const val = k => { try { const v = g ? interpolateDenseValue(loc.lat, loc.lon, k, g) : null; return Number.isFinite(v) ? v : null; } catch (_) { return null; } };
   const t = val('temp'), wind = val('wind'), gust = val('gust'), rain = val('rain'), dir = val('direction');
@@ -3006,8 +3019,9 @@ function renderWeatherView() {
     ${chips}
     <div class="wxbig"><div class="t">${t == null ? '—' : T(t)}</div><div class="d"><b>${esc(loc.n)}</b>${esc(label)} · ${esc(when || '—')} (TSİ)<br>2 m sıcaklık</div></div>
     <div class="wxgrid">${tile('Rüzgâr', wind == null ? '—' : esc(W(wind)) + dirTxt)}${tile('Hamle', gust == null ? '—' : esc(W(gust)))}${tile('Yağış', rainTxt)}${tile('Model', esc(label))}</div>
-    <div class="wxs" id="wxSeries"><div class="mnote">Tahmin serisi yükleniyor…</div></div>
+    <div class="wxs" id="wxSeries">${seriesCachedHtml(loc)}</div>
     <div class="mnote">Üstteki değerler seçili modelin ızgarasından, haritada gösterilen zaman için okunur. Zamanı alttaki çubuktan değiştir; modeli ECMWF / GFS / ICON düğmelerinden seç.</div>`;
+  if (scBox && keepTop && seriesHasCache(loc)) scBox.scrollTop = keepTop;       // yeniden çizimde kaydırma konumu korunur
   loadWeatherSeries(loc, g, meta);
 }
 function handleMenuAct(act, el) {
