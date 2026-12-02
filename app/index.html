@@ -344,6 +344,37 @@ details.pol div p{margin:6px 0}
 .wxgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
 .wxgrid div{background:rgba(255,255,255,.05);border:1px solid var(--bd);border-radius:10px;padding:7px 4px;text-align:center;font-size:12px;font-weight:700}
 .wxgrid small{display:block;color:var(--mu);font-size:9.5px;font-weight:500;margin-bottom:2px}
+.wxs{margin-top:2px}
+.wxro{font-size:12px;line-height:1.4;padding:2px 3px 6px;min-height:34px;color:var(--tx)}
+.wxro b{font-weight:800}
+.wxro small{color:var(--mu);font-weight:500;font-size:10.5px}
+.wxcw{touch-action:pan-y;cursor:crosshair;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid var(--bd);padding:4px 2px 2px;user-select:none;-webkit-user-select:none}
+.wxc{display:block;width:100%;height:auto;overflow:visible}
+.wxc text{fill:var(--mu);font-size:8.5px;font-weight:600;font-family:inherit}
+.wxc .gl{stroke:rgba(255,255,255,.07);stroke-width:1}
+.wxc .dl{stroke:rgba(255,255,255,.13);stroke-width:1;stroke-dasharray:2 3}
+.wxc .wxcur{stroke:#fff;stroke-width:1;opacity:.6}
+.wxc .wxsel{stroke:var(--cy);stroke-width:1;opacity:.55}
+.wxleg{font-size:10px;color:var(--mu);padding:6px 3px 0;line-height:1.7}
+.wxleg i{display:inline-block;width:14px;height:6px;border-radius:3px;margin:0 4px 1px 8px;vertical-align:middle}
+.wxleg i:first-child{margin-left:0}
+.wxleg i.b{background:#38bdf8}
+.wxleg i.s{background:#dff3ff}
+.wxleg i.g{height:0;background:none;border-top:2px dashed #c4b5fd;border-radius:0}
+.wxdays{display:flex;flex-direction:column;gap:4px}
+.wxdays .more{display:none}
+.wxdays.all .more{display:grid}
+.wxd{display:grid;grid-template-columns:50px 1fr 66px 64px;gap:6px;align-items:center;padding:7px 9px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--bd);font-size:12px}
+.wxd .dn b{display:block;font-size:12.5px}
+.wxd .dn small{color:var(--mu);font-size:10px}
+.wxd .dt{display:flex;align-items:center;gap:6px;font-weight:700}
+.wxd .dt span{min-width:26px;text-align:center}
+.wxd .bar{position:relative;flex:1;height:6px;border-radius:4px;background:rgba(255,255,255,.09)}
+.wxd .bar i{position:absolute;top:0;bottom:0;border-radius:4px}
+.wxd .dp{font-size:11px;text-align:center;font-weight:700}
+.wxd .dw{font-size:11px;text-align:right;color:var(--mu);font-weight:700}
+.wxd .dim{color:var(--mu2)}
+.wxmore{display:block;width:100%;margin:6px 0 2px;padding:8px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid var(--bd);font-size:12px;font-weight:700;color:var(--cy)}
 .wxhours{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}
 .wxhours div{flex:none;min-width:52px;text-align:center;background:rgba(255,255,255,.05);border:1px solid var(--bd);border-radius:10px;padding:6px 4px;font-size:12px;font-weight:700}
 .wxhours small{display:block;color:var(--mu);font-size:10px;font-weight:500}
@@ -438,7 +469,7 @@ html,body,.leaflet-container{background:#0a1220}
 <div id="menuPanel" role="dialog" aria-label="Menü">
   <div class="mhead"><button class="mback" id="menuBack" aria-label="Geri" style="display:none">‹</button><span id="menuTitle">Menü</span><button id="menuClose" aria-label="Menüyü kapat">×</button></div>
   <div id="mHome">
-    <button class="mitem" data-act="weather"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 17.5h10.6a3.7 3.7 0 0 0 .2-7.4A5.8 5.8 0 0 0 6 11.2a3.2 3.2 0 0 0 .5 6.3Z"/><path d="M9 4.6A4.3 4.3 0 0 1 15.2 6"/></svg></span><span><b>Hava Durumu</b><small>Konumun anlık, saatlik ve 7 günlük tahmini</small></span><span class="go">›</span></button>
+    <button class="mitem" data-act="weather"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 17.5h10.6a3.7 3.7 0 0 0 .2-7.4A5.8 5.8 0 0 0 6 11.2a3.2 3.2 0 0 0 .5 6.3Z"/><path d="M9 4.6A4.3 4.3 0 0 1 15.2 6"/></svg></span><span><b>Hava Durumu</b><small>Konumun anlık değerleri ve 15 günlük tahmini</small></span><span class="go">›</span></button>
     <button class="mitem" data-act="search"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></span><span><b>Bölge Ara</b><small>Şehir, ilçe veya yer adı</small></span><span class="go">›</span></button>
     <button class="mitem" data-act="countries"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.9 5.7 3.9 9s-1.3 6.3-3.9 9c-2.6-2.7-3.9-5.7-3.9-9S9.4 5.7 12 3Z"/></svg></span><span><b>Ülke Seç</b><small>Listeden ülkeye git</small></span><span class="go">›</span></button>
     <button class="mitem" data-act="favs"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.6 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8L12 3.6Z"/></svg></span><span><b>Favoriler</b><small id="favCount">Kayıtlı konumların</small></span><span class="go">›</span></button>
@@ -1185,7 +1216,7 @@ async function gribFetchJson(rel, opt = {}) {
     try {
       const response = await fetch(base + rel, { cache: opt.cache || 'default', signal: controller.signal });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const json = await response.json();
+      const json = opt.buf ? await response.arrayBuffer() : await response.json();
       gribBaseIdx = GRIB_BASES.indexOf(base);
       return json;
     } catch (e) { lastError = e; }
@@ -1315,6 +1346,7 @@ function applyGribItem(item, pick) {
   gribStatus(st.warn ? st.text : '', st.warn);
   hideLoader();
   schedulePointer(250);
+  if (menuView === 'weather') { try { renderWeatherView(); } catch (_) {} }
   if (pick && state.playing && gribManifest) {                     // oynatırken bir sonraki adımı önceden yükle
     const i = gribManifest.steps.indexOf(pick.entry);
     const nxt = gribManifest.steps[i + 1];
@@ -2667,6 +2699,295 @@ function renderFavsView() {
     <div class="msecT">Kayıtlı konumlar</div>
     ${favs.length ? favs.map((f, i) => `<div class="mrow"><button data-act="favgo" data-i="${i}" style="flex:1;text-align:left"><b>${esc(f.n)}</b><small>${f.lat.toFixed(2)}, ${f.lon.toFixed(2)}</small></button><button data-act="favdel" data-i="${i}" title="Sil" style="color:var(--red);font-size:18px">×</button></div>`).join('') : '<div class="mnote">Henüz favori yok. Aramadan bir yer seç ya da haritayı kaydırıp ekle.</div>'}`;
 }
+/* ---------------- v11c: nokta serileri (anlık + 15 günlük tahmin) — kendi hattımızdan, dış servis yok ----------------
+   Hat (scripts/build_series.py) her model için 2° düğüm / 20° döşeme serileri üretir: series/<model>/index.json + <tx>_<ty>.bin.
+   Uygulama yalnızca seçili konumun döşemesini (≈100–200 kB) okur, dört düğümden çift doğrusal enterpolasyon yapar ve
+   sıcaklık/rüzgârı haritadaki yerel ızgaraya göre düzeltir (seçili zamanda grafik ile üstteki değerler birebir tutar). */
+const SERIES_TILE_MAX = 10, TSI_MS = 3 * 3600e3;
+const seriesIdxCache = {}, seriesTileCache = new Map();
+let seriesToken = 0;
+const TR_DAY = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+const TR_MON = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+const WIND_UNIT_F = { 'km/h': 1, 'm/s': 1 / 3.6, kn: 1 / 1.852, mph: 1 / 1.609344, Bft: 1 };   // km/sa → birim (Bft doğrusal değil: eksen km/sa, etiket Bft)
+function tsiDate(ms) { return new Date(ms + TSI_MS); }                      // getUTC* ile okununca TSİ duvar saati
+function tsiDayKey(ms) { return Math.floor((ms + TSI_MS) / 864e5); }
+function tsiLabel(ms, withHour) {
+  const d = tsiDate(ms), p = n => String(n).padStart(2, '0');
+  return `${TR_DAY[d.getUTCDay()]} ${d.getUTCDate()} ${TR_MON[d.getUTCMonth()]}` + (withHour ? ` ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}` : '');
+}
+async function seriesIndexFor(set) {
+  const c = seriesIdxCache[set], man = gribManifests[set];
+  if (c && c.idx && (!man || c.idx.run === man.run)) return c.idx;
+  if (c && c.missing && Date.now() - c.at < 5 * 60 * 1000) return null;
+  try {
+    const idx = await gribFetchJson('series/' + set + '/index.json', { cache: 'no-cache', timeout: 20000 });
+    if (!idx || idx.version !== 1 || !Array.isArray(idx.steps) || !Array.isArray(idx.fields) || !idx.bytesPerTile) throw new Error('geçersiz seri dizini');
+    seriesIdxCache[set] = { idx, at: Date.now() };
+    return idx;
+  } catch (e) {
+    seriesIdxCache[set] = { missing: true, at: Date.now() };
+    return null;
+  }
+}
+async function seriesTile(set, idx, tx, ty) {
+  const key = `${set}|${idx.run}|${tx}_${ty}`;
+  if (seriesTileCache.has(key)) return seriesTileCache.get(key);
+  const buf = await gribFetchJson(`series/${set}/${tx}_${ty}.bin?r=${encodeURIComponent(idx.run || '')}`, { buf: true, timeout: 30000 });
+  if (buf.byteLength !== idx.bytesPerTile) throw new Error('seri döşemesi boyutu uyuşmuyor');
+  const arr = new Int16Array(buf);
+  seriesTileCache.set(key, arr);
+  while (seriesTileCache.size > SERIES_TILE_MAX) seriesTileCache.delete(seriesTileCache.keys().next().value);
+  return arr;
+}
+function seriesTileAddr(idx, lat, lon) {
+  const span = idx.node * idx.cells, latC = clamp(lat, -90, 90), lonN = (((lon + 180) % 360) + 360) % 360;
+  const tx = Math.min(idx.nx - 1, Math.floor(lonN / span)), ty = Math.min(idx.ny - 1, Math.floor((latC + 90) / span));
+  return { tx, ty, fi: (latC + 90 - ty * span) / idx.node, fj: (lonN - tx * span) / idx.node };
+}
+/* Döşemeden dört düğümün çift doğrusal enterpolasyonu → { alan: Float32Array[T] } (gerçek birimlerle; eksik düğüm ağırlıkla yeniden dengelenir). */
+function seriesValues(idx, tile, a) {
+  const N = idx.nodes, T = idx.steps.length, NAN = idx.nan;
+  const i0 = Math.min(N - 2, Math.floor(a.fi)), j0 = Math.min(N - 2, Math.floor(a.fj)), di = a.fi - i0, dj = a.fj - j0;
+  const w = [(1 - di) * (1 - dj), (1 - di) * dj, di * (1 - dj), di * dj];
+  const off = [i0 * N + j0, i0 * N + j0 + 1, (i0 + 1) * N + j0, (i0 + 1) * N + j0 + 1];
+  const out = {};
+  idx.fields.forEach((fd, f) => {
+    const arr = new Float32Array(T), base = f * N * N;
+    for (let t = 0; t < T; t++) {
+      let s = 0, ws = 0;
+      for (let c = 0; c < 4; c++) {
+        const q = tile[(base + off[c]) * T + t];
+        if (q !== NAN && w[c] > 0) { s += w[c] * q; ws += w[c]; }
+      }
+      arr[t] = ws > 1e-6 ? s / ws / fd.scale : NaN;
+    }
+    out[fd.key] = arr;
+  });
+  return out;
+}
+/* Ham alanlardan çizim serileri: sıcaklık °C, rüzgâr/hamle km/sa, yağış mm (aralık toplamı), kar cm. ref: haritadaki yerel değerler → düzeltme. */
+function seriesDerive(idx, vals, ref) {
+  const T = idx.steps.length, times = idx.valid.map(s => Date.parse(s));
+  const temp = new Float32Array(T), wind = new Float32Array(T), dir = new Float32Array(T), gust = new Float32Array(T);
+  const rate = new Float32Array(T), acc = new Float32Array(T), sacc = new Float32Array(T);
+  const u = vals.u10, v = vals.v10;
+  for (let i = 0; i < T; i++) {
+    temp[i] = vals.t2m ? vals.t2m[i] : NaN;
+    wind[i] = Math.hypot(u[i], v[i]) * 3.6;
+    dir[i] = wind[i] > 1 ? (Math.atan2(-u[i], -v[i]) * 180 / Math.PI + 360) % 360 : NaN;       // rüzgârın GELDİĞİ yön
+    gust[i] = vals.gust ? vals.gust[i] * 3.6 : NaN;
+    rate[i] = vals.rain ? vals.rain[i] : NaN;
+    if (i > 0) {
+      const h = idx.steps[i] - idx.steps[i - 1];
+      acc[i] = Number.isFinite(vals.rain?.[i]) ? vals.rain[i] * h : 0;
+      sacc[i] = Number.isFinite(vals.snow?.[i]) ? vals.snow[i] * h : 0;
+    }
+  }
+  let dT = 0, kW = 1;
+  if (ref && ref.i >= 0 && ref.i < T) {
+    if (Number.isFinite(ref.temp) && Number.isFinite(temp[ref.i])) dT = clamp(ref.temp - temp[ref.i], -10, 10);
+    if (Number.isFinite(ref.wind) && ref.wind >= 2 && wind[ref.i] >= 7) kW = clamp(ref.wind / wind[ref.i], 0.7, 1.4);
+  }
+  for (let i = 0; i < T; i++) { temp[i] += dT; wind[i] *= kW; gust[i] *= kW; }
+  const days = new Map(), get = k => { let d = days.get(k); if (!d) days.set(k, d = { key: k, t0: Infinity, tmin: Infinity, tmax: -Infinity, wmax: 0, gmax: 0, rain: 0, snow: 0, n: 0 }); return d; };
+  for (let i = 0; i < T; i++) {
+    const d = get(tsiDayKey(times[i]));
+    d.t0 = Math.min(d.t0, times[i]);
+    if (Number.isFinite(temp[i])) { d.tmin = Math.min(d.tmin, temp[i]); d.tmax = Math.max(d.tmax, temp[i]); d.n++; }
+    if (Number.isFinite(wind[i])) d.wmax = Math.max(d.wmax, wind[i]);
+    if (Number.isFinite(gust[i])) d.gmax = Math.max(d.gmax, gust[i]);
+  }
+  for (let i = 1; i < T; i++) { const d = get(tsiDayKey(times[i] - 1)); d.rain += acc[i]; d.snow += sacc[i]; }   // 00:00'da biten aralık önceki güne yazılır
+  const dayStart = tsiDayKey(Date.now()) * 864e5 - TSI_MS;                      // grafik bugünün başından başlar (dünün verisi gösterilmez)
+  let i0 = times.findIndex(t => t >= dayStart);
+  if (i0 < 0 || T - i0 < 4) i0 = 0;
+  const firstKey = tsiDayKey(times[i0]);
+  return {
+    T: T - i0, times: times.slice(i0), temp: temp.slice(i0), wind: wind.slice(i0), dir: dir.slice(i0), gust: gust.slice(i0),
+    rate: rate.slice(i0), acc: acc.slice(i0), sacc: sacc.slice(i0), dT, kW, refI: ref && ref.i >= i0 && ref.i < T ? ref.i - i0 : -1,
+    days: [...days.values()].filter(d => d.n >= 2 && d.key >= firstKey).sort((a, b) => a.key - b.key),
+  };
+}
+function niceTicks(lo, hi, n = 4) {
+  const span = Math.max(hi - lo, 1e-6), raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw * .8) || raw;
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6));
+  return out;
+}
+const tempToUnit = c => convertUnit('temp', c, settings.temp), tempFromUnit = v => settings.temp === '°F' ? (v - 32) * 5 / 9 : v;
+function seriesColorStops(key, lo, hi, n = 6) {
+  const ramp = RASTER_RAMPS[key];
+  return Array.from({ length: n }, (_, i) => {
+    const f = i / (n - 1), c = rampColor(hi - (hi - lo) * f, ramp);          // 0 = en yüksek değer (üst), 1 = en düşük (alt)
+    return `<stop offset="${(f * 100).toFixed(0)}%" stop-color="rgb(${c[0]},${c[1]},${c[2]})"/>`;
+  }).join('');
+}
+const SW = 340, SL = 28, SR = 8;                                              // grafik genişliği, sol/sağ boşluk
+function seriesX(data, i) { return SL + (data.times[i] - data.times[0]) / Math.max(1, data.times[data.T - 1] - data.times[0]) * (SW - SL - SR); }
+function seriesDayGrid(data, y0, y1, labelY) {
+  const { times, T } = data, tN = times[T - 1];
+  let g = '', lab = '';
+  const first = tsiDayKey(times[0]), last = tsiDayKey(tN);
+  for (let k = first; k <= last; k++) {
+    const t0 = k * 864e5 - TSI_MS, t1 = t0 + 864e5;                           // TSİ gün sınırları (UTC ms)
+    const xa = SL + (clamp(t0, times[0], tN) - times[0]) / Math.max(1, tN - times[0]) * (SW - SL - SR);
+    const xb = SL + (clamp(t1, times[0], tN) - times[0]) / Math.max(1, tN - times[0]) * (SW - SL - SR);
+    if (k > first) g += `<line class="dl" x1="${xa.toFixed(1)}" x2="${xa.toFixed(1)}" y1="${y0}" y2="${y1}"/>`;
+    if (xb - xa >= 14) lab += `<text x="${((xa + xb) / 2).toFixed(1)}" y="${labelY}" text-anchor="middle">${TR_DAY[tsiDate(t0 + 12 * 3600e3).getUTCDay()]}</text>`;
+  }
+  return g + lab;
+}
+function seriesPath(data, arr, yOf) {
+  let d = '', pen = false;
+  for (let i = 0; i < data.T; i++) {
+    if (!Number.isFinite(arr[i])) { pen = false; continue; }
+    d += `${pen ? 'L' : 'M'}${seriesX(data, i).toFixed(1)},${yOf(arr[i]).toFixed(1)}`; pen = true;
+  }
+  return d;
+}
+function seriesChartTemp(data) {
+  const H = 158, top = 10, bot = 136, axisY = 150;
+  const vals = [...data.temp].filter(Number.isFinite);
+  if (vals.length < 2) return '';
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  const dlo = tempToUnit(lo), dhi = tempToUnit(hi), pad = Math.max(1.5, (dhi - dlo) * .12);
+  const ticks = niceTicks(dlo - pad, dhi + pad, 4), tlo = Math.min(dlo - pad, ticks[0] ?? dlo), thi = Math.max(dhi + pad, ticks[ticks.length - 1] ?? dhi);
+  const tTop = top, tBot = bot - 30;                                          // sıcaklık bölgesi; altta yağış çubukları
+  const yOfU = vu => tBot - (vu - tlo) / (thi - tlo) * (tBot - tTop);
+  const yOf = c => yOfU(tempToUnit(c));
+  let grid = ticks.map(v => `<line class="gl" x1="${SL}" x2="${SW - SR}" y1="${yOfU(v).toFixed(1)}" y2="${yOfU(v).toFixed(1)}"/><text x="${SL - 4}" y="${(yOfU(v) + 3).toFixed(1)}" text-anchor="end">${esc(String(Math.round(v * 10) / 10).replace('.', ','))}</text>`).join('');
+  const path = seriesPath(data, data.temp, yOf);
+  const first = data.temp.findIndex(Number.isFinite), lastI = data.T - 1 - [...data.temp].reverse().findIndex(Number.isFinite);
+  const area = path ? `${path}L${seriesX(data, lastI).toFixed(1)},${tBot}L${seriesX(data, first).toFixed(1)},${tBot}Z` : '';
+  let bars = '';
+  for (let i = 1; i < data.T; i++) {
+    const r = data.rate[i]; if (!Number.isFinite(r) || r < .05) continue;
+    const x0 = seriesX(data, i - 1), x1 = seriesX(data, i), h = Math.min(26, Math.sqrt(r / 4) * 26), snow = data.sacc[i] > .5 * data.acc[i] && data.sacc[i] > 0;
+    bars += `<rect x="${x0.toFixed(1)}" y="${(bot - h).toFixed(1)}" width="${Math.max(1, x1 - x0 - .6).toFixed(1)}" height="${h.toFixed(1)}" rx="1" fill="${snow ? '#dff3ff' : '#38bdf8'}" opacity="${snow ? .85 : .75}"/>`;
+  }
+  const yTop = yOf(hi), yLow = yOf(lo);
+  return `<svg class="wxc" viewBox="0 0 ${SW} ${H}" role="img" aria-label="Sıcaklık ve yağış grafiği">
+    <defs><linearGradient id="wxgT" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${yTop.toFixed(1)}" y2="${yLow.toFixed(1)}">${seriesColorStops('temp', lo, hi)}</linearGradient></defs>
+    ${grid}${seriesDayGrid(data, top, bot, axisY)}${bars}
+    ${area ? `<path d="${area}" fill="url(#wxgT)" fill-opacity=".13" stroke="none"/>` : ''}
+    <path d="${path}" fill="none" stroke="url(#wxgT)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <line class="wxcur" x1="0" x2="0" y1="${top}" y2="${bot}" style="display:none"/>
+    ${data.refI >= 0 ? `<line class="wxsel" x1="${seriesX(data, data.refI).toFixed(1)}" x2="${seriesX(data, data.refI).toFixed(1)}" y1="${top}" y2="${bot}"/>` : ''}
+  </svg>`;
+}
+function seriesChartWind(data) {
+  const H = 122, top = 22, bot = 100, axisY = 116, f = WIND_UNIT_F[settings.wind] || 1;
+  const sp = [...data.wind].filter(Number.isFinite), gs = [...data.gust].filter(Number.isFinite);
+  if (sp.length < 2) return '';
+  const hiKm = Math.max(...sp, ...(gs.length ? gs : [0]), 20), ticks = niceTicks(0, hiKm * f * 1.05, 3), thiU = Math.max(ticks[ticks.length - 1] ?? hiKm * f, hiKm * f);
+  const yOfKm = kmh => bot - (kmh * f) / thiU * (bot - top);
+  const grid = ticks.map(v => {
+    const km = v / f;
+    return `<line class="gl" x1="${SL}" x2="${SW - SR}" y1="${yOfKm(km).toFixed(1)}" y2="${yOfKm(km).toFixed(1)}"/><text x="${SL - 4}" y="${(yOfKm(km) + 3).toFixed(1)}" text-anchor="end">${esc(formatUnitValue('wind', km, settings.wind, false))}</text>`;
+  }).join('');
+  const pWind = seriesPath(data, data.wind, yOfKm), pGust = gs.length ? seriesPath(data, data.gust, yOfKm) : '';
+  const first = data.wind.findIndex(Number.isFinite), lastI = data.T - 1 - [...data.wind].reverse().findIndex(Number.isFinite);
+  const area = pWind ? `${pWind}L${seriesX(data, lastI).toFixed(1)},${bot}L${seriesX(data, first).toFixed(1)},${bot}Z` : '';
+  let arrows = '', lastX = -99;
+  for (let i = 0; i < data.T; i++) {
+    const x = seriesX(data, i);
+    if (!Number.isFinite(data.dir[i]) || x - lastX < 15) continue;
+    lastX = x;
+    arrows += `<path d="M0,-4.6 L3.2,3.4 L0,1.6 L-3.2,3.4Z" transform="translate(${x.toFixed(1)},11) rotate(${((data.dir[i] + 180) % 360).toFixed(0)})" fill="#9fb3d1"/>`;
+  }
+  const yTop = yOfKm(hiKm), yLow = yOfKm(0);
+  return `<svg class="wxc" viewBox="0 0 ${SW} ${H}" role="img" aria-label="Rüzgâr grafiği">
+    <defs><linearGradient id="wxgW" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${yTop.toFixed(1)}" y2="${yLow.toFixed(1)}">${seriesColorStops('wind', 0, hiKm)}</linearGradient></defs>
+    ${grid}${seriesDayGrid(data, top - 6, bot, axisY)}${arrows}
+    ${area ? `<path d="${area}" fill="url(#wxgW)" fill-opacity=".16" stroke="none"/>` : ''}
+    ${pGust ? `<path d="${pGust}" fill="none" stroke="#c4b5fd" stroke-width="1.2" stroke-dasharray="2.5 2.5" opacity=".85"/>` : ''}
+    <path d="${pWind}" fill="none" stroke="url(#wxgW)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+    <line class="wxcur" x1="0" x2="0" y1="${top - 6}" y2="${bot}" style="display:none"/>
+    ${data.refI >= 0 ? `<line class="wxsel" x1="${seriesX(data, data.refI).toFixed(1)}" x2="${seriesX(data, data.refI).toFixed(1)}" y1="${top - 6}" y2="${bot}"/>` : ''}
+  </svg>`;
+}
+function seriesReadout(data, i) {
+  if (i == null || i < 0 || i >= data.T) return '';
+  const U = settings, wTxt = Number.isFinite(data.wind[i]) ? formatUnitValue('wind', data.wind[i], U.wind, true) : '—';
+  const gTxt = Number.isFinite(data.gust[i]) ? formatUnitValue('wind', data.gust[i], U.wind, false) : null;
+  const tTxt = Number.isFinite(data.temp[i]) ? formatUnitValue('temp', data.temp[i], U.temp, false) + '°' : '—';
+  const mm = data.acc[i], cm = data.sacc[i], h = i > 0 ? Math.round((data.times[i] - data.times[i - 1]) / 3600e3) : 0;
+  let pTxt = null;                                                              // ilk noktanın önceki aralığı yok: yağış bilgisi yazılmaz
+  if (i > 0) pTxt = (mm > .04 || cm > .04) ? (cm > .5 * mm ? `${String(parseFloat(cm.toFixed(1))).replace('.', ',')} cm kar` : formatUnitValue('rain', mm, U.rain, true)) + ` / ${h} sa` : 'yağış yok';
+  const dTxt = Number.isFinite(data.dir[i]) ? ' ' + ['K', 'KKD', 'KD', 'DKD', 'D', 'DGD', 'GD', 'GGD', 'G', 'GGB', 'GB', 'BGB', 'B', 'BKB', 'KB', 'KKB'][Math.round(data.dir[i] / 22.5) % 16] : '';
+  return `<b>${esc(tsiLabel(data.times[i], true))}</b> <small>TSİ</small> · ${esc(tTxt)} · ${esc(wTxt)}${esc(dTxt)}${gTxt ? ` <small>(hamle ${esc(gTxt)})</small>` : ''}${pTxt ? ' · ' + esc(pTxt) : ''}`;
+}
+function seriesDaysHtml(data) {
+  const days = data.days;
+  if (!days.length) return '';
+  const lo = Math.min(...days.map(d => d.tmin)), hi = Math.max(...days.map(d => d.tmax)), span = Math.max(hi - lo, 1);
+  const nowKey = tsiDayKey(Date.now()), shown = 7;
+  const rows = days.map((d, k) => {
+    const dd = tsiDate(d.key * 864e5), name = d.key === nowKey ? 'Bugün' : d.key === nowKey + 1 ? 'Yarın' : TR_DAY[dd.getUTCDay()];
+    const c1 = rampColor(d.tmin, RASTER_RAMPS.temp), c2 = rampColor(d.tmax, RASTER_RAMPS.temp);
+    const l = (d.tmin - lo) / span * 100, w = Math.max(6, (d.tmax - d.tmin) / span * 100);
+    const T = v => formatUnitValue('temp', v, settings.temp, false) + '°';
+    const snowy = d.snow >= .5 && d.snow * 1 >= .5 * d.rain, wet = d.rain >= .1 || d.snow >= .1;
+    const pr = !wet ? '<span class="dim">—</span>' : snowy ? `❄ ${esc(String(parseFloat(d.snow.toFixed(d.snow < 10 ? 1 : 0))).replace('.', ','))} cm` : `💧 ${esc(formatUnitValue('rain', d.rain, settings.rain, true))}`;
+    return `<div class="wxd${k >= shown ? ' more' : ''}"><div class="dn"><b>${name}</b><small>${dd.getUTCDate()} ${TR_MON[dd.getUTCMonth()]}</small></div>`
+      + `<div class="dt"><span>${T(d.tmin)}</span><div class="bar"><i style="left:${l.toFixed(1)}%;width:${w.toFixed(1)}%;background:linear-gradient(90deg,rgb(${c1}),rgb(${c2}))"></i></div><span>${T(d.tmax)}</span></div>`
+      + `<div class="dp">${pr}</div><div class="dw">${esc(formatUnitValue('wind', d.wmax, settings.wind, true))}</div></div>`;
+  }).join('');
+  return `<div class="wxdays">${rows}</div>${days.length > shown ? `<button class="wxmore" type="button">Tüm ${days.length} günü göster ▾</button>` : ''}`;
+}
+function seriesHtml(data, set, idx) {
+  const label = MODEL_LABEL[set] || set, run = gribTimeText(idx.run);
+  const corr = (Math.abs(data.dT) > .05 || Math.abs(data.kW - 1) > .01) ? ' Sıcaklık ve rüzgâr, haritadaki yerel ızgaraya göre düzeltilmiştir.' : '';
+  let di = data.refI;
+  if (di < 0) { const now = Date.now(); di = 0; for (let i = 0; i < data.T; i++) if (Math.abs(data.times[i] - now) < Math.abs(data.times[di] - now)) di = i; }
+  return `<div class="wxro" id="wxRo">${seriesReadout(data, di)}</div>
+    <div class="wxcw" id="wxCw">${seriesChartTemp(data)}${seriesChartWind(data)}</div>
+    <div class="wxleg"><i style="background:linear-gradient(90deg,#3ca0f5,#fadc2d,#f77c22)"></i>sıcaklık <i class="b"></i>yağış <i class="s"></i>kar <i class="g"></i>hamle · ok: rüzgârın gittiği yön</div>
+    <div class="msecT">Günlük özet</div>${seriesDaysHtml(data)}
+    <div class="mnote">${esc(label)}${run ? ` · çalıştırma ${esc(run)} (TSİ)` : ''} · 3 saatlik adımlar (ilk 6 gün), sonra 6 saatlik. Yağış, adım aralığındaki toplamdır.${corr}</div>`;
+}
+function seriesBind(box, data) {
+  const cw = box.querySelector('#wxCw'), ro = box.querySelector('#wxRo');
+  if (cw && ro) {
+    const dflt = ro.innerHTML, svgs = [...cw.querySelectorAll('svg')];
+    const at = ev => {
+      const r = svgs[0]?.getBoundingClientRect(); if (!r || !r.width) return;
+      const x = (ev.clientX - r.left) / r.width * SW; let best = 0, bd = 1e9;
+      for (let i = 0; i < data.T; i++) { const d = Math.abs(seriesX(data, i) - x); if (d < bd) { bd = d; best = i; } }
+      const xs = seriesX(data, best).toFixed(1);
+      cw.querySelectorAll('.wxcur').forEach(l => { l.setAttribute('x1', xs); l.setAttribute('x2', xs); l.style.display = ''; });
+      ro.innerHTML = seriesReadout(data, best);
+    };
+    const off = () => { cw.querySelectorAll('.wxcur').forEach(l => { l.style.display = 'none'; }); ro.innerHTML = dflt; };
+    cw.addEventListener('pointermove', at); cw.addEventListener('pointerdown', at); cw.addEventListener('pointerleave', off); cw.addEventListener('pointercancel', off);
+  }
+  const more = box.querySelector('.wxmore');
+  if (more) more.onclick = () => { const open = box.querySelector('.wxdays').classList.toggle('all'); more.textContent = open ? 'Daha az göster ▴' : `Tüm ${data.days.length} günü göster ▾`; };
+}
+async function loadWeatherSeries(loc, g, meta) {
+  const token = ++seriesToken, box = () => (token === seriesToken && menuView === 'weather') ? $('wxSeries') : null;
+  try {
+    const order = [state.gset, ...Object.keys(GRIB_SETS).filter(k => k !== state.gset)];
+    let set = null, idx = null;
+    for (const k of order) { idx = await seriesIndexFor(k); if (idx) { set = k; break; } if (!box()) return; }
+    if (!idx) { const b = box(); if (b) b.innerHTML = '<div class="mnote">Ayrıntılı tahmin serisi henüz yayında değil; üstteki değerler haritadaki zaman içindir.</div>'; return; }
+    const addr = seriesTileAddr(idx, loc.lat, loc.lon), tile = await seriesTile(set, idx, addr.tx, addr.ty);
+    const vals = seriesValues(idx, tile, addr);
+    let ref = null;
+    if (set === state.gset && g && meta && meta.validTime) {                      // yalnız haritadaki modelle aynıysa yerel ızgaraya göre düzelt
+      const val = k => { try { const v = interpolateDenseValue(loc.lat, loc.lon, k, g); return Number.isFinite(v) ? v : NaN; } catch (_) { return NaN; } };
+      ref = { i: idx.valid.indexOf(meta.validTime), temp: val('temp'), wind: val('wind') };
+    }
+    const data = seriesDerive(idx, vals, ref), b = box();
+    if (!b) return;
+    if (!data.days.length) { b.innerHTML = '<div class="mnote">Bu konum için tahmin serisinde veri yok.</div>'; return; }
+    b.innerHTML = seriesHtml(data, set, idx);
+    seriesBind(b, data);
+  } catch (e) {
+    console.warn('Tahmin serisi alınamadı:', e?.message || e);
+    const b = box(); if (b) b.innerHTML = '<div class="mnote">Tahmin serisi şu an alınamadı; paneli yeniden açınca tekrar denenir.</div>';
+  }
+}
 function renderWeatherView() {
   const sub = $('mSub'), loc = menuLocation(), favs = getFavs();
   const isFav = favs.some(f => Math.abs(f.lat - loc.lat) < .02 && Math.abs(f.lon - loc.lon) < .02);
@@ -2685,7 +3006,9 @@ function renderWeatherView() {
     ${chips}
     <div class="wxbig"><div class="t">${t == null ? '—' : T(t)}</div><div class="d"><b>${esc(loc.n)}</b>${esc(label)} · ${esc(when || '—')} (TSİ)<br>2 m sıcaklık</div></div>
     <div class="wxgrid">${tile('Rüzgâr', wind == null ? '—' : esc(W(wind)) + dirTxt)}${tile('Hamle', gust == null ? '—' : esc(W(gust)))}${tile('Yağış', rainTxt)}${tile('Model', esc(label))}</div>
-    <div class="mnote">Değerler seçili modelin ızgarasından, haritada gösterilen zaman için okunur. Zamanı alttaki çubuktan değiştir; modeli ECMWF / GFS / ICON düğmelerinden seç.</div>`;
+    <div class="wxs" id="wxSeries"><div class="mnote">Tahmin serisi yükleniyor…</div></div>
+    <div class="mnote">Üstteki değerler seçili modelin ızgarasından, haritada gösterilen zaman için okunur. Zamanı alttaki çubuktan değiştir; modeli ECMWF / GFS / ICON düğmelerinden seç.</div>`;
+  loadWeatherSeries(loc, g, meta);
 }
 function handleMenuAct(act, el) {
   switch (act) {
