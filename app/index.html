@@ -122,6 +122,7 @@ a{color:inherit}
 .mbtn small{font-weight:500;color:var(--mu2);font-size:9.5px}
 .mbtn.on{background:rgba(251,191,36,.16);border-color:rgba(251,191,36,.55);color:var(--amb)}
 .mbtn.on small{color:#e2bb6a}
+.mbtn.off{opacity:.42}
 #modelHint{margin-left:auto;color:var(--mu2);font-size:10.5px;flex:none;padding-right:4px}
 #timelineRow{display:flex;align-items:center;gap:10px;padding:5px 14px}
 #playBtn{flex:none;width:34px;height:34px;border-radius:50%;background:var(--panel);border:1px solid var(--bd);
@@ -452,10 +453,9 @@ html,body,.leaflet-container{background:#0a1220}
 
 <div id="bottombar">
   <div id="modelRow">
-    <button class="mbtn on" data-model="grib" title="ECMWF IFS — kendi veri hattımız (GRIB2), 15 gün, kota yok">ECMWF <small>15 gün<span class="hm"> · kendi veri</span></small></button>
-    <button class="mbtn" data-model="ecmwf" title="Open-Meteo üzerinden ECMWF 9 km (ücretsiz günlük kota var)">ECMWF <small>9 km</small></button>
-    <button class="mbtn" data-model="gfs" title="Open-Meteo üzerinden NOAA GFS 22 km (ücretsiz günlük kota var)">GFS <small>22 km</small></button>
-    <button class="mbtn" data-model="icon" title="Open-Meteo üzerinden DWD ICON 13 km (ücretsiz günlük kota var)">ICON <small>13 km</small></button>
+    <button class="mbtn on" data-model="ecmwf" data-tip="ECMWF IFS — kendi veri hattımız (GRIB2), 15 gün, kota yok" title="ECMWF IFS — kendi veri hattımız (GRIB2), 15 gün, kota yok">ECMWF <small>15 gün<span class="hm"> · kendi veri</span></small></button>
+    <button class="mbtn" data-model="gfs" data-tip="NOAA GFS — kendi veri hattımız (GRIB2), 15 gün, kota yok" title="NOAA GFS — kendi veri hattımız (GRIB2), 15 gün, kota yok">GFS <small>15 gün<span class="hm"> · NOAA</span></small></button>
+    <button class="mbtn" data-model="icon" data-tip="DWD ICON — kendi veri hattımız (GRIB2), 5-7 gün, kota yok" title="DWD ICON — kendi veri hattımız (GRIB2), 5-7 gün, kota yok">ICON <small>5-7 gün<span class="hm"> · DWD</span></small></button>
     <span id="modelHint">Tahmin modelini değiştir</span>
   </div>
   <div id="hourRow">
@@ -470,8 +470,8 @@ html,body,.leaflet-container{background:#0a1220}
     <div id="track"></div>
   </div>
   <div id="attrib">
-    <span id="attribData">ECMWF verisi yükleniyor…</span>
-    <span id="attribCred">GakMaps · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0, değiştirilmiştir) · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
+    <span id="attribData">Hava verisi yükleniyor…</span>
+    <span id="attribCred">GakMaps · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
   </div>
 </div>
 
@@ -507,8 +507,8 @@ const KITOS_B64 = "PCFET0NUWVBFIGh0bWw+CjxodG1sIGxhbmc9InRyIj4KPGhlYWQ+CjxtZXRhI
 <script>
 /* ============================================================
    GakMaps — Canlı Hava Haritası
-   Kaynaklar: RainViewer (geçmiş radar karoları), Open-Meteo (yoğun model noktası ağı ve Geocoding).
-   Tahmin katmanları model noktalarından hesaplanır; Windy'nin özel rasterları değildir.
+   Kaynaklar: RainViewer (geçmiş radar karoları); hava verisi kendi hattımızdan (ECMWF IFS, NOAA GFS, DWD ICON — GRIB2 → GitHub Pages);
+   yer arama: Photon / OpenStreetMap. Tahmin katmanları model ızgarasından çizilir; Windy'nin özel rasterları değildir.
    ============================================================ */
 
 /* Claude önizleme kutusu fetch seçeneklerini postMessage ile taşır; AbortSignal klonlanamadığı için
@@ -536,8 +536,15 @@ const KITOS_B64 = "PCFET0NUWVBFIGh0bWw+CjxodG1sIGxhbmc9InRyIj4KPGhlYWQ+CjxtZXRhI
 window.GAK_AI_URL = "https://gvfwxpxvufdvsfylimio.supabase.co/functions/v1/gak-ai";   // Kitos yapay zekâ uç noktası (Supabase Edge Function); boşsa Kitos kapalı
 function b64ToUtf8(b64) { const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return new TextDecoder('utf-8').decode(u8); }
 const RAINVIEWER_URL = 'https://api.rainviewer.com/public/weather-maps.json';
-const MODELS = { ecmwf: 'ecmwf_ifs', gfs: 'ncep_gfs_seamless', icon: 'icon_seamless' };
-const MODEL_LABEL = { ecmwf: 'ECMWF (Open-Meteo)', gfs: 'GFS (Open-Meteo)', icon: 'ICON (Open-Meteo)', grib: 'ECMWF IFS (kendi veri, 15 gün)' };
+/* v11b: üç model, tek biçim — hepsi kendi veri hattımızdan (GitHub Actions + Pages). dir: veri sitesindeki klasör. */
+const GRIB_SETS = {
+  ecmwf: { dir: '',      label: 'ECMWF IFS', credit: 'ECMWF IFS' },
+  gfs:   { dir: 'gfs/',  label: 'NOAA GFS',  credit: 'NOAA GFS' },
+  icon:  { dir: 'icon/', label: 'DWD ICON',  credit: 'DWD ICON' }
+};
+const MODEL_LABEL = { ecmwf: 'ECMWF IFS', gfs: 'NOAA GFS', icon: 'DWD ICON' };
+const GSET_KEY = 'gakmaps:gset';
+function readGset() { try { const k = localStorage.getItem(GSET_KEY); if (k && GRIB_SETS[k]) return k; } catch (_) {} return 'ecmwf'; }
 const SVG_ICON_PATHS = {
   radar: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.1"/><path d="M12 12 18.2 5.8M15.5 3.7l4.8 4.8M4.4 18.7l2-2M12 3.5v2M20.5 12h-2"/>',
   temp: '<path d="M14 14.2V5.1a3 3 0 0 0-6 0v9.1a5.2 5.2 0 1 0 6 0Z"/><path d="M11 7v9.1M11 18.2h.01"/>',
@@ -593,30 +600,6 @@ let TURKEY_POLYGONS_CACHE = null;
 
 // Return polygon coordinate arrays consistently for either the old fallback
 // MultiPolygon or the detailed FeatureCollection containing all 81 provinces.
-function turkeyPolygons() {
-  if (TURKEY_POLYGONS_CACHE) return TURKEY_POLYGONS_CACHE;
-  const features = TURKEY_GEOJSON?.type === 'FeatureCollection'
-    ? (TURKEY_GEOJSON.features || []) : [TURKEY_GEOJSON];
-  const polygons = [];
-  for (const feature of features) {
-    const geometry = feature?.geometry;
-    if (!geometry?.coordinates) continue;
-    const parts = geometry.type === 'Polygon' ? [geometry.coordinates]
-      : geometry.type === 'MultiPolygon' ? geometry.coordinates : [];
-    for (const rings of parts) {
-      const outer = rings?.[0];
-      if (!Array.isArray(outer) || outer.length < 4) continue;
-      let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
-      for (const point of outer) {
-        minLon = Math.min(minLon, point[0]); maxLon = Math.max(maxLon, point[0]);
-        minLat = Math.min(minLat, point[1]); maxLat = Math.max(maxLat, point[1]);
-      }
-      polygons.push({ rings, outer, minLon, maxLon, minLat, maxLat });
-    }
-  }
-  TURKEY_POLYGONS_CACHE = polygons;
-  return polygons;
-}
 
 async function loadDetailedTurkeyBoundaries() {
   let geo = null;
@@ -664,12 +647,11 @@ async function loadDetailedTurkeyBoundaries() {
 }
 
 let map, turkeyBoundaryLayer = null, state = {
-  layer: 'wind', model: 'grib', dayIndex: 0, radarIndex: 0, playing: false, playTimer: null,
+  layer: 'wind', gset: readGset(), dayIndex: 0, radarIndex: 0, playing: false, playTimer: null,
   selectedCity: null, radarUnavailable: false, hourPref: null
 };
 let owTile = null, radarLayer = null, markers = [], radarFrames = [], radarHost = '';
 let baseFallbackStarted = false, radarTileErrorCount = 0;
-let cityData = {}; // n -> {owm:{...}, om:{daily...}}
 
 /* ---------------- Harita kurulumu ---------------- */
 function showMapStatus(message, warn = false) {
@@ -695,11 +677,6 @@ function updateMinZoom() {
     map.setMinZoom(Math.max(1, Math.min(z, Math.max(zH, z - 1))));
     return z;
   } catch (_) { return 2; }
-}
-function focusTurkey() {
-  try {
-    map.flyToBounds([[35.6, 25.6], [42.3, 44.9]], { paddingTopLeft: [26, 82], paddingBottomRight: [70, 116], duration: 1.1, maxZoom: 7 });
-  } catch (_) {}
 }
 function mapZoomNow(d) {
   let z = d;
@@ -734,20 +711,6 @@ function applyBoundaryStyles() {
   try { if (turkeyBoundaryLayer && turkeyBoundaryLayer._line) { turkeyBoundaryLayer._halo.setStyle(provinceHaloStyle()); turkeyBoundaryLayer._line.setStyle(provinceStyle()); } } catch (_) {}
   try { applyWorldBorderStyles(); } catch (_) {}
   try { syncBorderPanes(); } catch (_) {}
-}
-function surfaceNeeded() { return state.layer !== 'radar' || state.radarUnavailable; }
-let denseMoveTimer = null;
-function onMapViewChanged() {
-  hdUpdateBounds();
-  clearTimeout(denseMoveTimer);
-  denseMoveTimer = setTimeout(() => {
-    try {
-      if (!surfaceNeeded() || state.model === 'grib') return;
-      if (state.layer === 'wave') { if (hdWanted()) syncHdLayer(); else ensureWaveGrid(); return; }
-      if (hdWanted()) { syncHdLayer(); if (state.layer !== 'wind' && state.layer !== 'gust') return; }   // HD kendi verisini okur
-      ensureDenseWeatherGrid();
-    } catch (_) {}
-  }, 700);
 }
 function dropOfflineBase() {
   try { if (offlineBaseLayer && map.hasLayer(offlineBaseLayer)) map.removeLayer(offlineBaseLayer); } catch (_) {}
@@ -878,7 +841,6 @@ function initMap() {
   turkeyBoundaryLayer = makeTurkeyBoundary(TURKEY_GEOJSON).addTo(map);
 
   L.control.zoom({ position: 'bottomright' }).addTo(map);
-  map.on('moveend', onMapViewChanged);
   map.on('zoomend', applyBoundaryStyles);
   window.setTimeout(() => map && map.invalidateSize(), 100);
 }
@@ -962,205 +924,26 @@ function showRadarFrame(i) {
 }
 
 /* ---------------- Katman görünümü ---------------- */
-// Sıcaklık, yağış ve rüzgâr katmanları aşağıdaki Open-Meteo tahminlerinden üretilir.
-// Böylece görünüm, OpenWeatherMap raster katmanı/API anahtarı olmasa da çalışır.
 function showOwmLayer(key) {
   if (owTile) { map.removeLayer(owTile); owTile = null; }
 }
 
-/* ---------------- Open-Meteo: çoklu model istasyon verisi ---------------- */
-async function fetchCityOpenMeteo(city) {
-  const base = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}` +
-    `&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
-    `&hourly=temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code,snowfall` +
-    `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,weather_code` +
-    `&forecast_days=3&timezone=Europe%2FIstanbul&wind_speed_unit=kmh`;
-  const candidates = [base];   // tek model: her şehir 1 API çağrısı sayılır
-  let lastError = null;
-  for (const url of candidates) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12000);
-    try {
-      const r = await fetch(url, { method: 'GET', mode: 'cors', signal: controller.signal });
-      if (!r.ok) throw new Error(`Open-Meteo HTTP ${r.status}`);
-      const data = await r.json();
-      if (data?.error) throw new Error(data.reason || 'Open-Meteo API isteği reddedildi');
-      if (!data?.hourly?.time?.length) throw new Error('Open-Meteo yanıtında saatlik veri yok');
-      return data;
-    } catch (e) {
-      lastError = e;
-      console.warn(`Open-Meteo şehir verisi (${city.n}) denenemedi:`, e?.message || e);
-    } finally { clearTimeout(timer); }
-  }
-  console.warn(`Open-Meteo şehir verisi alınamadı (${city.n}):`, lastError?.message || lastError);
-  return null;
-}
-function wmoToOwmId(code) {
-  const ids = {
-    0:800, 1:801, 2:802, 3:804, 45:741, 48:741,
-    51:300, 53:301, 55:302, 56:511, 57:511,
-    61:500, 63:501, 65:502, 66:511, 67:511,
-    71:600, 73:601, 75:602, 77:600,
-    80:520, 81:521, 82:522, 85:620, 86:621,
-    95:211, 96:212, 99:212
-  };
-  return ids[Number(code)] ?? 800;
-}
-function wmoDescriptionTR(code) {
-  const descriptions = {
-    0:'açık', 1:'çoğunlukla açık', 2:'parçalı bulutlu', 3:'kapalı',
-    45:'sisli', 48:'kırağı biriktiren sis', 51:'hafif çisenti', 53:'çisenti', 55:'yoğun çisenti',
-    56:'donan hafif çisenti', 57:'yoğun donan çisenti', 61:'hafif yağmur', 63:'yağmur', 65:'kuvvetli yağmur',
-    66:'hafif donan yağmur', 67:'kuvvetli donan yağmur', 71:'hafif kar', 73:'kar', 75:'kuvvetli kar',
-    77:'kar taneleri', 80:'hafif sağanak', 81:'sağanak', 82:'kuvvetli sağanak',
-    85:'hafif kar sağanağı', 86:'kuvvetli kar sağanağı', 95:'gök gürültülü fırtına',
-    96:'dolu ihtimalli gök gürültülü fırtına', 99:'kuvvetli dolulu fırtına'
-  };
-  return descriptions[Number(code)] || 'hava durumu';
-}
-function openMeteoCurrentAsWeather(om) {
-  const c = om?.current;
-  if (!c) return null;
-  const p = Number(c.precipitation) || 0;
-  return {
-    main: { temp: c.temperature_2m ?? null, humidity: c.relative_humidity_2m ?? null },
-    wind: {
-      speed: Number(c.wind_speed_10m ?? 0) / 3.6,
-      deg: Number(c.wind_direction_10m ?? 0),
-      gust: Number(c.wind_gusts_10m ?? 0) / 3.6
-    },
-    weather: [{ id: wmoToOwmId(c.weather_code), description: wmoDescriptionTR(c.weather_code) }],
-    rain: p > 0 ? { '1h': p } : undefined
-  };
-}
-let cityDataLoading = false, cityDataStarted = false;
-function ensureCityData() {
-  if (cityDataStarted) return;
-  cityDataStarted = true;
-  loadAllCityData().catch(() => {});
-  setInterval(() => { if (state.model !== 'grib') loadAllCityData().catch(() => {}); }, 30 * 60 * 1000);
-}
-async function loadAllCityData() {
-  if (cityDataLoading) return;
-  cityDataLoading = true;
-  let i = 0, loaded = 0;
-  async function worker() {
-    while (i < CITIES.length) {
-      const idx = i++; const c = CITIES[idx];
-      const om = await fetchCityOpenMeteo(c);
-      const ow = openMeteoCurrentAsWeather(om);
-      cityData[c.n] = { om, ow };
-      weatherDataVersion++;
-      invalidateForecastSamples();
-      loaded++;
-      // Refresh fallback every 6 completed locations so failed dense requests don't leave an empty map.
-      if (loaded % 6 === 0 && forecastLayer && map?.hasLayer(forecastLayer) && !getCurrentDenseGrid()) {
-        forecastLayer.redraw(); updateLegend(); updateWindParticles();
-        const samplesReady = getForecastSamples().length;
-        if (samplesReady >= 6 && denseGridFailures.has(denseGridKey())) {
-          showMapStatus(`Yoğun ağ şu an yanıt vermedi; şehir tahmini yedeği aktif (${samplesReady} nokta).`, true);
-        }
-      }
-    }
-  }
-  try {
-    const workers = Array.from({ length: 4 }, worker);
-    await Promise.all(workers);
-  } finally {
-    cityDataLoading = false;
-    invalidateForecastSamples();
-    renderMarkers();
-  }
-}
-
-/* ---------------- OWM hava kodu -> özel ikon sınıfı (madde 9) ---------------- */
-function classifyCondition(ow) {
-  if (!ow || !ow.weather || !ow.weather[0]) return null;
-  const id = ow.weather[0].id;
-  const hasRain = !!(ow.rain && (ow.rain['1h'] || ow.rain['3h']));
-  if (id >= 200 && id < 300) {
-    if (!hasRain && (id === 210 || id === 211)) return 'kuru_yildirim';
-    if (id === 202 || id === 232 || id === 212 || id === 221) return 'yogun_firtina';
-    if (id === 211) return 'firtina';
-    if (id === 210) return 'firtina';
-    return 'gokgurultu_saganak'; // 200,201,230,231
-  }
-  if (id === 511) return 'donan_yagmur';
-  if (id >= 611 && id <= 613) return 'sulu_kar';
-  if (id === 615 || id === 616) return 'karisik_yagmur';
-  if ((id >= 600 && id <= 602) || (id >= 620 && id <= 622)) return 'kar';
-  return null;
-}
-const WX_META = {
-  kar: { e: 'snow', bg: '#1d4e86', label: 'Kar' },
-  sulu_kar: { e: 'sleet', bg: '#1d7a8c', label: 'Sulu Kar' },
-  karisik_yagmur: { e: 'rain-snow', bg: '#2a6f8f', label: 'Karla Karışık Yağmur' },
-  donan_yagmur: { e: 'ice', bg: '#2f6a9e', label: 'Donan Yağmur' },
-  gokgurultu_saganak: { e: 'storm', bg: '#b8860f', label: 'Gök Gürültülü Sağanak' },
-  firtina: { e: 'lightning', bg: '#d2691e', label: 'Fırtına' },
-  yogun_firtina: { e: 'storm', bg: '#c0392b', label: 'Yoğun Fırtına', pulse: true },
-  kuru_yildirim: { e: 'lightning', bg: '#7e3ff2', label: 'Kuru Yıldırım' }
-};
-
 /* ---------------- Yardımcılar ---------------- */
-function windDirArrowSvg(deg, color) {
-  return `<svg class="wx-arrow" viewBox="0 0 24 24" style="transform:translate(-50%,-50%) rotate(${deg}deg)">
-    <path d="M12 2 L17 14 L12 11 L7 14 Z" fill="${color}" stroke="rgba(0,0,0,.4)" stroke-width=".5"/></svg>`;
-}
-function tempColor(t) {
-  if (t == null) return '#888';
-  if (t <= -10) return '#7dd3fc'; if (t <= 0) return '#38bdf8'; if (t <= 10) return '#34d399';
-  if (t <= 20) return '#fde047'; if (t <= 28) return '#fb923c'; return '#f87171';
-}
-function windColor(s) {
-  if (s == null) return '#888';
-  if (s < 15) return '#34d399'; if (s < 35) return '#fde047'; if (s < 55) return '#fb923c'; return '#f87171';
-}
-function nearestHourIndex(times) {
-  const now = Date.now();
-  let best = 0, bd = Infinity;
-  for (let k = 0; k < times.length; k++) { const d = Math.abs(new Date(times[k]).getTime() - now); if (d < bd) { bd = d; best = k; } }
-  return best;
-}
-function hourIndexForDay(times, dayOffset) {
-  if (!dayOffset) return nearestHourIndex(times);
-  const target = new Date(); target.setDate(target.getDate() + dayOffset); target.setHours(12, 0, 0, 0);
-  let best = 0, bd = Infinity;
-  for (let k = 0; k < times.length; k++) { const d = Math.abs(new Date(times[k]).getTime() - target.getTime()); if (d < bd) { bd = d; best = k; } }
-  return best;
-}
-function getModelVal(obj, baseKey) {
-  const suf = MODELS[state.model] || MODELS.ecmwf;
-  return (obj && (obj[baseKey + '_' + suf] !== undefined ? obj[baseKey + '_' + suf] : obj[baseKey])) ?? null;
-}
 
 /* ---------------- Windy tarzı meteorolojik raster alanlar ---------------- */
 let forecastLayer = null;
-let forecastSamplesCache = null;
-let forecastSamplesCacheKey = '';
 let weatherDataVersion = 0;
 let denseWeatherGrid = null;
-const denseGridRequests = new Map();
-const denseGridFailures = new Map();
-const DENSE_GRID_VERSION = 'grid-v10-api-fallback-fast-81-provinces';
 let windAnimationFrame = null;
 let windParticles = [];
 let windParticleCtx = null;
 let windParticleCanvas = null;
 
-function invalidateForecastSamples() {
-  forecastSamplesCache = null;
-  forecastSamplesCacheKey = '';
-}
+function invalidateForecastSamples() { weatherDataVersion++; }
 function safeNumber(v) {
   if (v === null || v === undefined || v === '') return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
-}
-function hourlyValue(om, key, idx) {
-  if (!om?.hourly) return null;
-  const arr = getModelVal(om.hourly, key);
-  return arr && idx >= 0 ? safeNumber(arr[idx]) : null;
 }
 function stormScore(s) {
   // Fırtına yoğunluğu; WMO gök gürültüsü kodu, CAPE, hamle ve yağış birlikte değerlendirilir.
@@ -1185,7 +968,7 @@ function snowScore(s) {
   const snowfall = safeNumber(s.snowfall);
   const code = Number(s.code);
   let v = 0;
-  // Open-Meteo snowfall is in cm per hour; WMO codes are a fallback when snowfall is null.
+  // snowfall: cm/sa (model alanı); alan yoksa kar puanı 0 sayılır.
   if (snowfall != null && snowfall > .03) v = clamp(.20 + snowfall * .34, .2, 1);
   if (code === 71) v = Math.max(v, .42);
   else if (code === 73) v = Math.max(v, .62);
@@ -1208,35 +991,6 @@ function lightningScore(s) {
   }
   return clamp(v, 0, 1);
 }
-function getForecastSamples() {
-  if (state.dayIndex > 2) return [];   // şehir yedeği yalnızca ilk 3 günü kapsar
-  const cacheKey = `${state.model}|${state.dayIndex}|${weatherDataVersion}`;
-  if (forecastSamplesCache && forecastSamplesCacheKey === cacheKey) return forecastSamplesCache;
-  const samples = [];
-  for (const c of CITIES) {
-    const d = cityData[c.n];
-    if (!d?.om?.hourly?.time?.length) continue;
-    const idx = hourIndexForDay(d.om.hourly.time, state.dayIndex);
-    const current = d.om.current || {};
-    const s = {
-      name: c.n, lat: c.lat, lon: c.lon,
-      temp: hourlyValue(d.om, 'temperature_2m', idx),
-      rain: hourlyValue(d.om, 'precipitation', idx),
-      wind: hourlyValue(d.om, 'wind_speed_10m', idx),
-      gust: hourlyValue(d.om, 'wind_gusts_10m', idx),
-      direction: hourlyValue(d.om, 'wind_direction_10m', idx) ?? safeNumber(current.wind_direction_10m),
-      code: hourlyValue(d.om, 'weather_code', idx) ?? safeNumber(current.weather_code),
-      snowfall: hourlyValue(d.om, 'snowfall', idx)
-    };
-    s.storm = stormScore(s);
-    s.snow = snowScore(s);
-    s.lightning = lightningScore(s);
-    samples.push(s);
-  }
-  forecastSamplesCache = samples;
-  forecastSamplesCacheKey = cacheKey;
-  return samples;
-}
 
 /* ---------------- Yoğun tahmin ağı: şehir lekeleri yerine model noktaları ---------------- */
 function targetForecastHour(dayOffset) {
@@ -1250,166 +1004,10 @@ function targetForecastHour(dayOffset) {
   const hour = state.hourPref != null ? state.hourPref : (dayOffset === 0 ? p.hour : '12');
   return `${date}T${String(hour).padStart(2,'0')}:00`;
 }
-function nextHourString(hourString) {
-  const d = new Date(`${hourString}:00Z`);
-  d.setUTCHours(d.getUTCHours() + 1);
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}T${String(d.getUTCHours()).padStart(2,'0')}:00`;
-}
-/* ===== v4: görünüm alanına göre uyarlanan model ağı (Türkiye ile sınırlı değil) ===== */
-const DENSE_POINT_BUDGET = 380;                       // bir yüklemede en çok nokta (Open-Meteo: her nokta 1 çağrı sayılır)
-let DENSE_RATE_PAUSE_MS = 0;                           // v9: kota dolunca BEKLEME yok
-const DENSE_MIN_STEP = { ecmwf: 0.1, icon: 0.1, gfs: 0.2 };
-const DENSE_FIELDS = ['temp', 'rain', 'wind', 'gust', 'direction', 'storm', 'snow', 'lightning', 'u', 'v'];
-const DENSE_STORE_KEY = 'gakmaps:vgrids-v3';
-const DENSE_TTL_MS = 40 * 60 * 1000;
-const denseGridCache = [];                            // en yeni başta
-let denseJob = null, denseCooldownUntil = 0, denseRetryTimer = null;
-const gakSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 function mercDeg(lat) { return Math.log(Math.tan(Math.PI / 4 + clamp(lat, -89.5, 89.5) * Math.PI / 360)) * 180 / Math.PI; }
-function mercDegToLat(m) { return (2 * Math.atan(Math.exp(m * Math.PI / 180)) - Math.PI / 2) * 180 / Math.PI; }
 function gridRowOf(g, lat) { return g.merc ? (mercDeg(lat) - g.minM) / (g.spec ? g.spec.latStep : g.latStep) : (lat - g.minLat) / (g.spec ? g.spec.latStep : g.latStep); }
 function normLon(lon) { return ((lon + 180) % 360 + 360) % 360 - 180; }
-function denseBaseKey() { return state.model === 'grib' ? gribActiveKey : `${state.model}|${targetForecastHour(state.dayIndex)}`; }
-function denseGridKey() { return denseBaseKey(); }
-function viewportBox() {
-  try {
-    const b = map.getBounds();
-    const south = clamp(Number(b.getSouth()), -84, 84), north = clamp(Number(b.getNorth()), -84, 84);
-    const w = Number(b.getWest()), e = Number(b.getEast());
-    let lonSpan = e - w;
-    if (!(lonSpan > 0) || !(north > south)) return null;
-    if (lonSpan >= 360) return { south, north, west: -180, lonSpan: 360 };
-    return { south, north, west: normLon(w), lonSpan };
-  } catch (_) { return null; }
-}
-function desiredDenseLayout(vb) {
-  const padLat = (vb.north - vb.south) * .12;
-  const south = clamp(vb.south - padLat, -85, 85), north = clamp(vb.north + padLat, -85, 85);
-  const wrap = vb.lonSpan * 1.24 >= 360;
-  const lonSpan = wrap ? 360 : vb.lonSpan * 1.24;
-  const west = wrap ? -180 : vb.west - vb.lonSpan * .12;
-  // Satırlar Mercator ekseninde eşit aralıklı (birim: ekvatordaki derece). Adım = boylam adımı → ekranda kare hücreler.
-  const mS = mercDeg(south), mN = mercDeg(north), mSpan = Math.max(.5, mN - mS);
-  const minStep = DENSE_MIN_STEP[state.model] || .2;
-  const budget = (state.playing || hdWanted()) ? 300 : DENSE_POINT_BUDGET;      // oynatırken 14 gün art arda yüklenir: hafif ağ
-  let step = Math.max(minStep, Math.ceil(Math.sqrt(mSpan * lonSpan / budget) * 20) / 20);
-  let rows = 2, cols = 2;
-  for (let guard = 0; guard < 600; guard++) {
-    rows = Math.ceil(mSpan / step) + 2;
-    cols = wrap ? Math.ceil(360 / step) + 1 : Math.ceil(lonSpan / step) + 2;
-    if (rows * (wrap ? cols - 1 : cols) <= budget) break;
-    step = Math.round((step + .05) * 100) / 100;
-  }
-  const lonStep = wrap ? 360 / (cols - 1) : step;
-  const minM = Math.floor(mS / step) * step;
-  while (rows > 2 && mercDegToLat(minM + (rows - 1) * step) > 86.5) rows--;
-  const minLon = wrap ? -180 : normLon(Math.floor(west / lonStep) * lonStep);
-  return { merc: true, minM, minLat: mercDegToLat(minM), minLon, latStep: step, lonStep, rows, cols, wrap };
-}
-function boxCovered(g, vb) {
-  const lonStep = g.spec ? g.spec.lonStep : g.lonStep, wrap = g.spec ? g.wrapLon : g.wrap;
-  if (gridRowOf(g, vb.south) < -1e-6 || gridRowOf(g, vb.north) > g.rows - 1 + 1e-6) return false;
-  if (wrap) return true;
-  const off = ((vb.west - g.minLon) % 360 + 360) % 360;
-  return off + vb.lonSpan <= (g.cols - 1) * lonStep + 1e-6;
-}
-function findCoveringGrid(baseKey, vb, want) {
-  const minStep = DENSE_MIN_STEP[state.model] || .2;
-  let best = null;
-  for (const g of denseGridCache) {
-    if (g.baseKey !== baseKey || Date.now() - g.savedAt > DENSE_TTL_MS) continue;
-    if (!boxCovered(g, vb)) continue;
-    if (g.spec.lonStep > want.lonStep * 1.6 && g.spec.lonStep > minStep + 1e-6) continue;   // yakınlaşınca daha ince ağ iste
-    if (!best || g.spec.lonStep < best.spec.lonStep) best = g;
-  }
-  return best;
-}
-function f32ToB64(arr) {
-  const u8 = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength);
-  let out = '';
-  for (let i = 0; i < u8.length; i += 0x8000) out += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
-  return btoa(out);
-}
-function b64ToF32(b64, count) {
-  const bin = atob(b64);
-  if (bin.length !== count * 4) throw new Error('önbellek boyutu uyuşmuyor');
-  const u8 = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-  return new Float32Array(u8.buffer);
-}
-function persistDenseGrids() {
-  try {
-    const list = denseGridCache.filter(g => g.persist).slice(0, 3).map(g => ({
-      key: g.key, baseKey: g.baseKey, model: g.model, hour: g.hour, wrapLon: g.wrapLon, merc: !!g.merc, minM: g.minM, spec: g.spec,
-      minLat: g.minLat, minLon: g.minLon, rows: g.rows, cols: g.cols, savedAt: g.savedAt, validCount: g.validCount,
-      fields: Object.fromEntries(Object.entries(g.typed).map(([name, arr]) => [name, f32ToB64(arr)]))
-    }));
-    localStorage.setItem(DENSE_STORE_KEY, JSON.stringify(list));
-  } catch (_) { try { localStorage.removeItem(DENSE_STORE_KEY); } catch (__) {} }
-}
-function restoreDenseGrids() {
-  try {
-    const stale = [];
-    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('gakmaps:grid-')) stale.push(k); }
-    stale.forEach(k => localStorage.removeItem(k));          // eski sürümün büyük önbellekleri
-    const list = JSON.parse(localStorage.getItem(DENSE_STORE_KEY) || '[]');
-    if (!Array.isArray(list)) return;
-    for (const item of list) {
-      try {
-        if (!item || Date.now() - Number(item.savedAt) > DENSE_TTL_MS) continue;
-        const count = item.rows * item.cols, typed = {};
-        for (const [name, b64] of Object.entries(item.fields || {})) typed[name] = b64ToF32(b64, count);
-        if (!typed.temp || !item.merc || !Number.isFinite(Number(item.minM))) continue;
-        denseGridCache.push({ ...item, fields: undefined, global: false, samples: [], typed, persist: true });
-      } catch (_) {}
-    }
-  } catch (_) {}
-}
-function cacheDenseGrid(grid) {
-  for (let i = denseGridCache.length - 1; i >= 0; i--) if (denseGridCache[i].key === grid.key) denseGridCache.splice(i, 1);
-  denseGridCache.unshift(grid);
-  denseGridCache.length = Math.min(denseGridCache.length, 16);
-  persistDenseGrids();
-}
-function refreshDenseViewsBase() {
-  try { if (forecastLayer && map?.hasLayer(forecastLayer)) forecastLayer.redraw(); } catch (_) {}
-  updateLegend(); updateWindParticles();
-}
-function hourlyPointValue(item, name, model, targetHour) {
-  const h = item?.hourly;
-  if (!h) return null;
-  const publicModel = MODELS[model];
-  const candidates = [name, `${name}_${model}`, publicModel ? `${name}_${publicModel}` : null].filter(Boolean);
-  for (const k of candidates) {
-    if (h[k] !== undefined && h[k] !== null) {
-      const raw = h[k];
-      if (!Array.isArray(raw)) return safeNumber(raw);
-      const times = Array.isArray(h.time) ? h.time : [];
-      let idx = targetHour ? times.indexOf(targetHour) : 0;
-      if (idx < 0) idx = 0;
-      return safeNumber(raw[Math.min(idx, Math.max(0, raw.length - 1))]);
-    }
-  }
-  return null;
-}
-function parseDenseWeatherPoint(item, point, model, targetHour) {
-  if (!item || item.error || !item.hourly) return null;
-  const get = key => hourlyPointValue(item, key, model, targetHour);
-  const rainfall = get('rain'), showers = get('showers'), precip = get('precipitation');
-  const s = {
-    index: point.index, row: point.row, col: point.col, lat: point.lat, lon: point.lon,
-    temp: get('temperature_2m'),
-    rain: rainfall != null || showers != null ? (rainfall || 0) + (showers || 0) : (precip || 0),
-    wind: get('wind_speed_10m'), gust: get('wind_gusts_10m'),
-    direction: get('wind_direction_10m'), code: get('weather_code'),
-    snowfall: get('snowfall'), cape: get('cape'), cloud: get('cloud_cover'),
-    precipProbability: get('precipitation_probability')
-  };
-  s.storm = stormScore(s);
-  s.snow = snowScore(s);
-  s.lightning = lightningScore(s);
-  return s;
-}
+function denseBaseKey() { return gribActiveKey; }
 
 /* ---------------- Yerel GRIB (ECMWF open data) — ağ gerektirmez ----------------
    #gribData: GRIB2 dosyasından örneklenmiş DÜNYA ızgarası (güney→kuzey, batı→doğu, int16 base64).
@@ -1538,22 +1136,6 @@ function blur3(arr, rows, cols, wrap) {
     }
   }
 }
-function loadLocalGribGrid() {
-  if (localGribGrid) return localGribGrid;
-  if (localGribError) return null;
-  try {
-    const el = document.getElementById('gribData');
-    if (!el || !el.textContent.trim()) throw new Error('GRIB veri bloğu bulunamadı');
-    const raw = JSON.parse(el.textContent);
-    const grid = buildGribGrid(raw);
-    localGribMeta = raw; localGribGrid = grid;
-    return grid;
-  } catch (error) {
-    localGribError = String(error?.message || error || 'bilinmeyen hata');
-    console.warn('Yerel GRIB yüklenemedi:', localGribError);
-    return null;
-  }
-}
 /* Sunucuda cron ile üretilen taze dosya (backend/build_grid.py). Yoksa gömülü veri kullanılır. */
 /* ---------------- ECMWF GRIB (kendi veri hattı): 15 gün, adım adım ----------------
    manifest.json -> adım listesi; seçilen zamana en yakın adım steps/sNNN.json olarak yüklenir.
@@ -1566,8 +1148,14 @@ const GRIB_HOSTED = (() => {
 })();
 // Uygulama veriyle aynı sitedeyse göreli yol; değilse (yerel dosya, önizleme vb.) GitHub Pages'teki veri sitesi.
 const GRIB_BASES = GRIB_HOSTED ? [''] : ['https://blucochin-sys.github.io/gakmaps-data/', 'https://data.gakmap.online/'];
+/* v11b: üç model, tek biçim. Her modelin kendi klasörü ve manifest.json'u var (ECMWF kökte, GFS gfs/, ICON icon/).
+   state.gset hangi modelin gösterildiğini tutar; manifest adım dosyaları klasör önekiyle yeniden yazılır (önbellek çakışmaz). */
 let gribBaseIdx = 0, gribManifest = null, gribActiveKey = LOCAL_GRIB_KEY, gribLoading = false, gribLoadSeq = 0;
-let gribBootDone = false, gribRefreshing = null, gribRetryTimer = null, gribAutoSwitched = false;
+const gribManifests = {};                         // model -> manifest (adım dosyaları önekli)
+const gribBoot = {};                              // model -> manifest isteği en az bir kez sonuçlandı mı
+const gribRefreshingBy = {};                      // model -> süren manifest isteği
+let gribRetryTimer = null;
+let gribSingle = null;                            // ECMWF tek dosya yedeği (world_grib_grid.json): { grid, raw }
 const gribStepCache = new Map();                 // dosya -> { grid, raw } (bellekte en çok 6 adım)
 const gribStepPending = new Map();               // aynı dosya için eşzamanlı istekleri birleştirir
 function setLoadBar(on) { try { document.getElementById('loadBar')?.classList.toggle('on', !!on); } catch (_) {} }
@@ -1586,6 +1174,8 @@ function gribTimeText(iso) {
     return new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(d);
   } catch (_) { return ''; }
 }
+function gribSetOfKey(key) { return gribSetOfFile(String(key || '').split('|')[1] || ''); }   // ızgara anahtarından model
+function gribSetOfFile(file) { const f = String(file || ''); return f.startsWith('gfs/') ? 'gfs' : f.startsWith('icon/') ? 'icon' : 'ecmwf'; }
 async function gribFetchJson(rel, opt = {}) {
   const order = GRIB_BASES.map((b, i) => GRIB_BASES[(i + gribBaseIdx) % GRIB_BASES.length]);
   let lastError = null;
@@ -1606,8 +1196,9 @@ async function gribFetchJson(rel, opt = {}) {
 async function fetchGribStep(file) {
   if (gribStepCache.has(file)) return gribStepCache.get(file);
   if (gribStepPending.has(file)) return gribStepPending.get(file);
+  const run = (gribManifests[gribSetOfFile(file)] || {}).run;
   const job = (async () => {
-    const raw = await gribFetchJson(file + (gribManifest && gribManifest.run ? '?r=' + encodeURIComponent(gribManifest.run) : ''), { timeout: 75000 });   // ?r= → yeni çalıştırmada eski önbellek karışmaz
+    const raw = await gribFetchJson(file + (run ? '?r=' + encodeURIComponent(run) : ''), { timeout: 75000 });   // ?r= → yeni çalıştırmada eski önbellek karışmaz
     const grid = buildGribGrid(raw);
     grid.key = `${LOCAL_GRIB_KEY}|${file}`;
     delete raw.fields;                                           // base64 alanlar çözüldü; bellekte tutma
@@ -1619,52 +1210,78 @@ async function fetchGribStep(file) {
   gribStepPending.set(file, job);
   try { return await job; } finally { gribStepPending.delete(file); }
 }
-function refreshGribFromServer() {
-  if (gribRefreshing) return gribRefreshing;
-  gribRefreshing = (async () => {
+/* Modelin manifest'ini alır (ECMWF açılamazsa tek dosya yedeği denenir). Seçili model ise haritayı da yeniler. */
+function refreshGribFromServer(set) {
+  set = GRIB_SETS[set] ? set : state.gset;
+  if (gribRefreshingBy[set]) return gribRefreshingBy[set];
+  const dir = GRIB_SETS[set].dir;
+  gribRefreshingBy[set] = (async () => {
     let ok = false;
     try {
-      const m = await gribFetchJson('manifest.json', { cache: 'no-cache', timeout: 20000 });
+      const m = await gribFetchJson(dir + 'manifest.json', { cache: 'no-cache', timeout: 20000 });
       if (!m || !Array.isArray(m.steps) || !m.steps.length) throw new Error('manifest boş');
-      if (!gribManifest || gribManifest.run !== m.run) gribStepCache.clear();
-      gribManifest = m; ok = true;
+      if (dir) for (const e of m.steps) if (!String(e.file).startsWith(dir)) e.file = dir + e.file;
+      const old = gribManifests[set];
+      if (!old || old.run !== m.run) for (const k of [...gribStepCache.keys()]) if (gribSetOfFile(k) === set) gribStepCache.delete(k);
+      gribManifests[set] = m; ok = true;
     } catch (error) {
-      console.warn('ECMWF manifest alınamadı:', error?.message || error);
-      if (gribManifest) ok = true;                                   // eski manifest ile devam
-      else {
+      console.warn(`${GRIB_SETS[set].label} manifest alınamadı:`, error?.message || error);
+      if (gribManifests[set]) ok = true;                             // eski manifest ile devam
+      else if (set === 'ecmwf') {
         try {                                                         // tek dosya yedeği (en güncel adım)
           const raw = await gribFetchJson('world_grib_grid.json', { cache: 'no-cache', timeout: 70000 });
-          localGribGrid = buildGribGrid(raw); localGribMeta = raw; localGribError = ''; ok = true;
+          const grid = buildGribGrid(raw); grid.key = `${LOCAL_GRIB_KEY}|world`;
+          gribSingle = { grid, raw }; ok = true;
         } catch (_) { ok = false; }
       }
     }
-    gribBootDone = true; gribRefreshing = null;
-    if (ok && state.model === 'grib') { try { buildTimeline(); } catch (_) {} useLocalGrib(); }
+    gribBoot[set] = true; gribRefreshingBy[set] = null;
+    if (set === state.gset) gribManifest = gribManifests[set] || null;
+    try { updateModelButtons(); } catch (_) {}
+    if (ok && set === state.gset) { try { buildTimeline(); } catch (_) {} useLocalGrib(); }
     return ok;
   })();
-  return gribRefreshing;
+  return gribRefreshingBy[set];
 }
-setInterval(() => { refreshGribFromServer(); }, 30 * 60 * 1000);      // yeni ECMWF çalıştırması çıktı mı?
-/* ECMWF verisine hiç ulaşılamazsa: sessizce takılmak yerine Open-Meteo yedeğine geç, arka planda tekrar dene. */
+/* Seçili olmayan modellerin manifest'ini arka planda al: yayında olmayanların düğmesi soluklaşır. */
+function probeGribSets() { for (const k of Object.keys(GRIB_SETS)) if (k !== state.gset && !gribBoot[k] && !gribRefreshingBy[k]) refreshGribFromServer(k); }
+function updateModelButtons() {
+  document.querySelectorAll('.mbtn[data-model]').forEach(b => {
+    const k = b.dataset.model;
+    b.classList.toggle('on', k === state.gset);
+    const missing = !!gribBoot[k] && !gribManifests[k] && !(k === 'ecmwf' && gribSingle);
+    b.classList.toggle('off', missing);
+    b.title = missing ? `${GRIB_SETS[k]?.label || k}: veri henüz yayınlanmadı` : (b.dataset.tip || b.title);
+  });
+}
+setInterval(() => { for (const k of Object.keys(GRIB_SETS)) if (k === state.gset || gribManifests[k]) refreshGribFromServer(k); }, 30 * 60 * 1000);   // yeni çalıştırma çıktı mı?
+/* Seçili modelin verisine hiç ulaşılamazsa: sırayla öteki modelleri dene (ECMWF → GFS → ICON); hiçbiri yoksa uyar ve arka planda yeniden dene. */
+let gribFallbackBusy = false;
 function gribUnavailable() {
-  if (state.model !== 'grib' || gribManifest || localGribGrid) return;
-  gribAutoSwitched = true;
-  setModel('ecmwf', true);
-  gribNotice('ECMWF veri sunucusuna ulaşılamadı; geçici olarak Open-Meteo gösteriliyor. Arka planda yeniden denenecek.', 7000);
-  clearTimeout(gribRetryTimer);
-  gribRetryTimer = setTimeout(function again() {
-    refreshGribFromServer().then(ok => {
-      if (ok && gribAutoSwitched) { gribAutoSwitched = false; setModel('grib', true); toast('ECMWF verisi geri geldi.'); }
-      else if (!ok && gribAutoSwitched) gribRetryTimer = setTimeout(again, 90000);
-    });
-  }, 60000);
-}
-/* Open-Meteo yolu kota/hata yüzünden boş kalırsa kendi verimize (GRIB) geç. */
-function fallbackToGrib(reason) {
-  if (state.model === 'grib' || !(gribManifest || localGribGrid)) return false;
-  setModel('grib', true);
-  gribNotice(`${reason}; kendi ECMWF GRIB verimiz gösteriliyor.`, 5500);
-  return true;
+  const set = state.gset;
+  if (gribManifests[set] || (set === 'ecmwf' && gribSingle) || gribFallbackBusy) return;
+  gribFallbackBusy = true;
+  (async () => {
+    try {
+      for (const k of Object.keys(GRIB_SETS)) {
+        if (k === set) continue;
+        let ok = !!gribManifests[k] || (k === 'ecmwf' && !!gribSingle);
+        if (!ok) ok = await refreshGribFromServer(k);
+        if (state.gset !== set) return;                            // bu arada kullanıcı başka bir model seçti
+        if (ok) {
+          setModel(k, true);
+          gribNotice(`${GRIB_SETS[set].label} verisi şu an yayında değil; ${GRIB_SETS[k].label} gösteriliyor.`, 7000);
+          return;
+        }
+      }
+      showMapStatus('Hava verisi sunucusuna ulaşılamadı; arka planda yeniden denenecek.', true);
+      hideLoader(); setLoadBar(false);
+      clearTimeout(gribRetryTimer);
+      gribRetryTimer = setTimeout(function again() {
+        refreshGribFromServer(state.gset).then(ok => { if (!ok) gribRetryTimer = setTimeout(again, 90000); else showMapStatus(''); });   // başarılıysa harita kendini yeniler
+      }, 30000);
+    } finally { gribFallbackBusy = false; }
+  })();
 }
 function gribEntryForTarget() {
   const m = gribManifest;
@@ -1677,13 +1294,14 @@ function gribEntryForTarget() {
 function gribStatusText(pick) {
   const layer = state.layer === 'radar' ? 'rain' : state.layer;
   const meta = localGribMeta || {};
+  const set = GRIB_SETS[state.gset] || GRIB_SETS.ecmwf;
   const supports = Array.isArray(meta.supports) ? meta.supports : ['temp', 'wind'];
   const when = gribTimeText(meta.validTime), run = gribTimeText(meta.run);
-  let info = `ECMWF IFS · ${when || '—'} (TSİ)${meta.stepHours != null ? ` · T+${meta.stepHours} sa` : ''}${run ? ` · çalıştırma ${run}` : ''}`;
+  let info = `${set.label} · ${when || '—'} (TSİ)${meta.stepHours != null ? ` · T+${meta.stepHours} sa` : ''}${run ? ` · çalıştırma ${run}` : ''}`;
   if (layer === 'gust' && localGribGrid?.estGust) info += ' · hamle: rüzgârdan tahmin';
   if (layer === 'wave' && !localGribGrid?.realWave) info += ' · dalga: rüzgârdan tahmin';
   if (!supports.includes(layer)) return { warn: true, info, text: `Bu veri adımında "${LAYER_TITLE[layer] || layer}" katmanı yok.` };
-  if (pick && Math.abs(pick.offsetH) > 6) return { warn: true, info, text: 'Seçtiğin zaman ECMWF kapsamının dışında; en yakın adım gösteriliyor.' };
+  if (pick && Math.abs(pick.offsetH) > 6) return { warn: true, info, text: `Seçtiğin zaman ${set.label} kapsamının dışında; en yakın adım gösteriliyor.` };
   return { warn: false, info, text: '' };
 }
 function applyGribItem(item, pick) {
@@ -1696,25 +1314,30 @@ function applyGribItem(item, pick) {
   setDataInfo(st.info);
   gribStatus(st.warn ? st.text : '', st.warn);
   hideLoader();
-  if (pick && state.playing) {                                     // oynatırken bir sonraki adımı önceden yükle
+  schedulePointer(250);
+  if (pick && state.playing && gribManifest) {                     // oynatırken bir sonraki adımı önceden yükle
     const i = gribManifest.steps.indexOf(pick.entry);
     const nxt = gribManifest.steps[i + 1];
     if (nxt) fetchGribStep(nxt.file).catch(() => {});
   }
 }
 async function loadGribPick(pick) {
-  const seq = ++gribLoadSeq, file = pick.entry.file;
+  const seq = ++gribLoadSeq, file = pick.entry.file, set = gribSetOfFile(file);
   if (gribStepCache.has(file)) { setLoadBar(false); applyGribItem(gribStepCache.get(file), pick); return; }
   gribLoading = true; setLoadBar(true);
-  gribStatus('ECMWF adımı yükleniyor…', false);
+  gribStatus(`${GRIB_SETS[set].label} adımı yükleniyor…`, false);
   try {
     const item = await fetchGribStep(file);
-    if (seq === gribLoadSeq && state.model === 'grib') applyGribItem(item, pick);
+    if (seq === gribLoadSeq && set === state.gset) applyGribItem(item, pick);
   } catch (error) {
-    console.warn('ECMWF adımı yüklenemedi:', error?.message || error);
-    if (seq === gribLoadSeq) {
-      if (!getCurrentDenseGrid() && !localGribGrid) gribUnavailable();
-      else showMapStatus('ECMWF adımı yüklenemedi; bağlantını kontrol et. Önceki veri gösteriliyor.', true);
+    console.warn(`${GRIB_SETS[set].label} adımı yüklenemedi:`, error?.message || error);
+    if (seq === gribLoadSeq && set === state.gset) {
+      const shown = denseWeatherGrid ? gribSetOfKey(gribActiveKey) : null;           // ekranda şu an hangi modelin verisi var?
+      if (shown && shown !== set) {                                                  // yeni modelin adımı gelmedi: gösterilene dön
+        setModel(shown, true);
+        gribNotice(`${GRIB_SETS[set].label} adımı yüklenemedi; ${GRIB_SETS[shown].label} gösteriliyor.`, 6000);
+      } else if (!getCurrentDenseGrid()) gribUnavailable();
+      else showMapStatus(`${GRIB_SETS[set].label} adımı yüklenemedi; bağlantını kontrol et. Önceki veri gösteriliyor.`, true);
     }
   } finally {
     if (seq === gribLoadSeq) { gribLoading = false; setLoadBar(false); }
@@ -1722,18 +1345,23 @@ async function loadGribPick(pick) {
 }
 function useLocalGrib() {
   try {
+    const set = state.gset, label = (GRIB_SETS[set] || GRIB_SETS.ecmwf).label;
+    gribManifest = gribManifests[set] || null;
     const pick = gribEntryForTarget();
     if (pick) { loadGribPick(pick); return denseWeatherGrid; }
-    if (!gribBootDone || gribRefreshing) {                         // manifest daha gelmedi: hata değil, yükleniyor
-      gribStatus('ECMWF verisi yükleniyor…', false); setLoadBar(true);
+    if (!gribBoot[set] || gribRefreshingBy[set]) {                 // manifest daha gelmedi: hata değil, yükleniyor
+      gribStatus(`${label} verisi yükleniyor…`, false); setLoadBar(true);
+      if (!gribBoot[set] && !gribRefreshingBy[set]) refreshGribFromServer(set);
       return null;
     }
-    const grid = localGribGrid || loadLocalGribGrid();             // manifest yok: tek dosya yedeği
-    if (!grid) {
-      refreshGribFromServer().then(ok => { if (ok) useLocalGrib(); else gribUnavailable(); });
-      showMapStatus('ECMWF verisi yeniden deneniyor…', true);
+    const single = set === 'ecmwf' ? gribSingle : null;               // manifest yok: yalnızca ECMWF için tek dosya yedeği
+    if (!single) {
+      refreshGribFromServer(set).then(ok => { if (set !== state.gset) return; if (ok) useLocalGrib(); else gribUnavailable(); });
+      showMapStatus(`${label} verisi yeniden deneniyor…`, true);
       return null;
     }
+    const grid = single.grid;
+    localGribGrid = grid; localGribMeta = single.raw; localGribError = '';
     gribActiveKey = grid.key;
     denseWeatherGrid = grid;
     if (forecastLayer && map?.hasLayer(forecastLayer)) forecastLayer.redraw();
@@ -1744,7 +1372,7 @@ function useLocalGrib() {
     return grid;
   } catch (error) {
     console.warn('GRIB gösterilemedi:', error?.message || error);
-    showMapStatus('ECMWF verisi gösterilemedi; başka bir model seçebilirsin.', true);
+    showMapStatus('Hava verisi gösterilemedi; başka bir model seçebilirsin.', true);
     return null;
   }
 }
@@ -2016,595 +1644,12 @@ const OfflineBaseLayer = L.GridLayer.extend({
   }
 });
 
-/* ---------------- Dalga: Open-Meteo Marine (GRIB modunda rüzgârdan kaba tahmin) ---------------- */
-let waveGrid = null, waveTimeMode = 'hour';
-const waveRequests = new Map(), waveFailures = new Map();
-function waveActive() { return state.layer === 'wave' && state.model !== 'grib'; }
-function waveGridKeyLegacy() { return `wave-v1|${targetForecastHour(state.dayIndex)}`; }
-function getWaveGridForKey(key) { return waveGrid?.key === key ? waveGrid : null; }
-function buildWaveLayoutLegacy() {
-  const minLat = 30.5, maxLat = 46.5, minLon = 22.0, maxLon = 42.0, step = 0.5;
-  const rows = Math.round((maxLat - minLat) / step) + 1, cols = Math.round((maxLon - minLon) / step) + 1;
-  const isSea = (la, lo) => { const f = landFractionAt(la, lo); return f == null || f < .5; };
-  const points = [];
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    const lat = minLat + r * step, lon = minLon + c * step;
-    // Kıyıda enterpolasyon için deniz noktasının komşusu olan kara noktaları da istenir.
-    if (isSea(lat, lon) || isSea(lat + step, lon) || isSea(lat - step, lon) || isSea(lat, lon + step) || isSea(lat, lon - step)) {
-      points.push({ index: r * cols + c, lat, lon });
-    }
-  }
-  return { minLat, minLon, step, rows, cols, points };
-}
-async function requestWaveBatch(batch, hour) {
-  try { return await requestWaveBatchOnce(batch, hour, waveTimeMode); }
-  catch (error) {
-    if (waveTimeMode === 'hour' && /HTTP 400/.test(String(error?.message || ''))) {
-      waveTimeMode = 'days';
-      return requestWaveBatchOnce(batch, hour, 'days');
-    }
-    throw error;
-  }
-}
-async function requestWaveBatchOnce(batch, hour, mode) {
-  const params = new URLSearchParams({
-    latitude: batch.map(p => p.lat.toFixed(2)).join(','),
-    longitude: batch.map(p => p.lon.toFixed(2)).join(','),
-    hourly: 'wave_height,wave_direction,wave_period',
-    timezone: 'Europe/Istanbul'
-  });
-  if (mode === 'hour') { params.set('start_hour', hour); params.set('end_hour', hour); }
-  else params.set('forecast_days', String(Math.min(16, Math.ceil(hoursUntil(hour) / 24) + 1)));
-  const response = await fetch(`https://marine-api.open-meteo.com/v1/marine?${params}`, { method: 'GET', mode: 'cors' });
-  if (!response.ok) {
-    let detail = '';
-    try { const problem = await response.json(); detail = problem?.reason || ''; } catch (_) {}
-    throw new Error(`Marine HTTP ${response.status}${detail ? `: ${detail}` : ''}`);
-  }
-  const payload = await response.json();
-  const items = Array.isArray(payload) ? payload : [payload];
-  if (items.length !== batch.length) throw new Error(`Marine ${batch.length} nokta için ${items.length} sonuç döndürdü`);
-  return items.map((item, i) => {
-    const h = item?.hourly, nan = { index: batch[i].index, wave: NaN, dir: NaN, per: NaN };
-    if (!h || item.error) return nan;
-    const times = Array.isArray(h.time) ? h.time : [];
-    let idx = times.indexOf(hour);
-    if (idx < 0 && mode === 'hour') idx = 0;
-    if (idx < 0) return nan;
-    const g = name => { const v = Array.isArray(h[name]) ? safeNumber(h[name][idx]) : null; return v == null ? NaN : v; };
-    return { index: batch[i].index, wave: g('wave_height'), dir: g('wave_direction'), per: g('wave_period') };
-  });
-}
-async function ensureWaveGridLegacy(force = false) {
-  const key = waveGridKey();
-  if (!force && waveGrid?.key === key) return waveGrid;
-  if (waveRequests.has(key)) return waveRequests.get(key);
-  if (!force && Date.now() - (waveFailures.get(key) || 0) < 4 * 60 * 1000) return null;
-  const hour = targetForecastHour(state.dayIndex);
-  const promise = (async () => {
-    const layout = buildWaveLayout();
-    const count = layout.rows * layout.cols;
-    const waveArr = new Float32Array(count).fill(NaN), dirArr = new Float32Array(count).fill(NaN), perArr = new Float32Array(count).fill(NaN);
-    const batches = [];
-    for (let i = 0; i < layout.points.length; i += 50) batches.push(layout.points.slice(i, i + 50));
-    let cursor = 0, done = 0, failed = 0, first = '';
-    showMapStatus(`Dalga tahmini alınıyor: 0/${layout.points.length} nokta…`, false);
-    async function worker() {
-      while (cursor < batches.length) {
-        const batch = batches[cursor++];
-        try {
-          const res = await requestWaveBatch(batch, hour);
-          for (const r of res) { waveArr[r.index] = r.wave; dirArr[r.index] = r.dir; perArr[r.index] = r.per; }
-        } catch (e) { failed++; if (!first) first = String(e?.message || e); }
-        finally {
-          done += batch.length;
-          if (waveGridKey() === key && waveActive()) showMapStatus(`Dalga tahmini: ${done}/${layout.points.length} nokta${failed ? ` · ${failed} grup atlandı` : ''}`, failed > 0);
-        }
-      }
-    }
-    await Promise.all(Array.from({ length: Math.min(2, batches.length) }, worker));
-    let valid = 0;
-    for (let i = 0; i < count; i++) if (Number.isFinite(waveArr[i])) valid++;
-    if (!valid) throw new Error(first || 'Bu zaman için dalga verisi yok (deniz modeli yaklaşık 8 günden ötesini üretmez)');
-    const grid = {
-      key, model: 'wave', hour, global: false, wrapLon: false, spec: { latStep: layout.step, lonStep: layout.step },
-      minLat: layout.minLat, minLon: layout.minLon, rows: layout.rows, cols: layout.cols,
-      samples: [], typed: { wave: waveArr, direction: dirArr, period: perArr }
-    };
-    if (waveGridKey() === key) {
-      waveGrid = grid; waveFailures.delete(key);
-      if (waveActive()) {
-        if (forecastLayer && map?.hasLayer(forecastLayer)) forecastLayer.redraw();
-        updateLegend();
-        showMapStatus(`Dalga: ${valid.toLocaleString('tr-TR')} deniz noktası · Open-Meteo Marine`, false);
-        setTimeout(() => { if (waveGrid?.key === key && waveActive()) showMapStatus(''); }, 2600);
-      }
-    }
-    return grid;
-  })().catch(error => {
-    waveFailures.set(key, Date.now());
-    if (waveGridKey() === key && waveActive()) showMapStatus(`Dalga tahmini alınamadı: ${String(error?.message || 'bağlantı hatası').slice(0, 140)}`, true);
-    return null;
-  }).finally(() => waveRequests.delete(key));
-  waveRequests.set(key, promise);
-  return promise;
-}
-
 /* ---------------- Menü ---------------- */
 function openMenu() { document.getElementById('menuPanel')?.classList.add('on'); document.getElementById('menuScrim')?.classList.add('on'); }
 function closeMenu() { try { menuShow('home'); } catch (_) {} document.getElementById('menuPanel')?.classList.remove('on'); document.getElementById('menuScrim')?.classList.remove('on'); }
-function bindMenuLegacy() {
-  const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
-  on('menuBtn', () => (document.getElementById('menuPanel')?.classList.contains('on') ? closeMenu() : openMenu()));
-  on('menuClose', closeMenu); on('menuScrim', closeMenu);
-  on('mWorld', () => { closeMenu(); fitWorldView(true); });
-  on('mTurkey', () => { closeMenu(); focusTurkey(); });
-  on('mHd', () => { closeMenu(); setHdEnabled(!hdEnabled); });
-  updateHdMenu();
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
-}
 
-/* ===== v6: HD katman — Open-Meteo "weather-map-layer" (GPL-2.0, deneysel) =====
-   Nokta nokta API yerine modelin OM dosyasını tarayıcıda okuyup karo üretir: tam çözünürlük, nokta kotası yok.
-   Kullanım, kütüphanenin examples/leaflet/leaflet-raster.html örneğiyle aynıdır.
-   Kütüphane yüklenemez ya da karo üretemezse otomatik olarak standart model ağına (yukarıdaki yöntem) dönülür. */
-let HD_MODULE_URL = 'https://unpkg.com/@openmeteo/weather-map-layer@0.3.2/dist/index.mjs';
-const HD_DATA_BASE = 'https://openmeteo.s3.amazonaws.com/data_spatial';
-/* Dünya görünümünde (yakınlık ≤ 3) daha hafif 0,25° alanlar önce denenir: aynı görüntü, çok daha az veri. */
-const HD_DOMAINS = {
-  ecmwf: { lo: ['ecmwf_ifs025', 'ecmwf_ifs'], hi: ['ecmwf_ifs'] },
-  icon:  { lo: ['dwd_icon'], hi: ['dwd_icon'] },
-  gfs:   { lo: ['ncep_gfs025', 'ncep_gfs013', 'ncep_gfs_seamless'], hi: ['ncep_gfs013', 'ncep_gfs025', 'ncep_gfs_seamless'] }
-};
-const HD_WAVE_DOMAINS = { ecmwf: ['ecmwf_wam025', 'ecmwf_wam'], gfs: ['ncep_gfswave025', 'ncep_gfswave016'], icon: ['dwd_gwam', 'dwd_ewam'] };
-const HD_VARIABLES = { temp: ['temperature_2m'], rain: ['precipitation'], wind: ['wind_speed_10m', 'wind_10m'], gust: ['wind_gusts_10m'], wave: ['wave_height', 'significant_wave_height'] };
-const HD_OPACITY = { temp: .8, rain: .85, wind: .85, gust: .85, wave: .9 };
-let hdEnabled = true, hdModulePromise = null, hdAdapter = null, hdApi = null, hdModuleFailed = '';
-let hdLayer = null, hdLayerKey = '', hdLayerSig = '', hdPending = null, hdPendingKey = '', hdToken = 0, hdWatchTimer = null, hdBusy = false;
-const hdMetaCache = new Map(), hdStage = new Map();
-try { if (localStorage.getItem('gakmaps:hd') === '0') hdEnabled = false; } catch (_) {}
-function hdTier() { try { return map && Number(map.getZoom()) <= 3 ? 'lo' : 'hi'; } catch (_) { return 'hi'; } }
-function hdDomainList(model, layer, tier) {
-  if (layer === 'wave') return HD_WAVE_DOMAINS[model] || null;
-  return HD_DOMAINS[model] ? HD_DOMAINS[model][tier] : null;
-}
-function hdComboKey() {
-  return `${state.model}|${state.layer}|${state.layer === 'wave' ? '-' : hdTier()}|${state.dayIndex > 0 || state.hourPref != null ? 'ileri' : 'simdi'}`;
-}
-function hdWanted() {
-  return hdEnabled && !hdModuleFailed && state.model !== 'grib' && !!HD_VARIABLES[state.layer]
-    && !!hdDomainList(state.model, state.layer, hdTier()) && (hdStage.get(hdComboKey()) || 0) < 2;
-}
-function hdShowing() { return !!hdLayer; }
-function hdSetBusy(on) {
-  hdBusy = !!on;
-  try { document.getElementById('loadBar')?.classList.toggle('on', hdBusy); } catch (_) {}
-}
-function updateHdMenu() { try { if (typeof refreshSettingsView === 'function') refreshSettingsView(); } catch (_) {} }
-function setHdEnabled(on) {
-  hdEnabled = !!on;
-  try { localStorage.setItem('gakmaps:hd', hdEnabled ? '1' : '0'); } catch (_) {}
-  hdStage.clear();
-  if (hdEnabled && hdModuleFailed) { hdModuleFailed = ''; hdModulePromise = null; }     // yeniden dene
-  updateHdMenu();
-  showMapStatus(hdEnabled ? 'HD katman açıldı.' : 'HD katman kapatıldı; standart model ağı kullanılıyor.', false);
-  setTimeout(() => showMapStatus(''), 2200);
-  renderMarkers();
-}
-function loadHdModule() {
-  if (!hdModulePromise) {
-    hdModulePromise = (async () => {
-      const api = await import(HD_MODULE_URL);
-      if (typeof api.addLeafletProtocolSupport !== 'function' || typeof api.omProtocol !== 'function') throw new Error('kütüphane beklenen işlevleri sunmuyor');
-      const adapter = api.addLeafletProtocolSupport(L);
-      adapter.addProtocol('om', api.omProtocol);
-      hdApi = api; hdAdapter = adapter;
-      try { console.info('[GakMaps HD] kütüphane dışa aktarımları:', Object.keys(api).join(', ')); } catch (_) {}
-      hdUpdateBounds();
-      return adapter;
-    })().catch(error => { hdModuleFailed = String(error?.message || error || 'yüklenemedi'); updateHdMenu(); throw error; });
-  }
-  return hdModulePromise;
-}
-function hdUpdateBounds() {
-  try {
-    if (!hdApi || typeof hdApi.updateCurrentBounds !== 'function' || !map) return;
-    const b = map.getBounds();
-    const box = [Number(b.getWest()), Number(b.getSouth()), Number(b.getEast()), Number(b.getNorth())];
-    if (box.every(Number.isFinite)) hdApi.updateCurrentBounds(box);
-  } catch (_) {}
-}
-function hdParseTime(text) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):?(\d{2})/.exec(String(text || ''));
-  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : NaN;
-}
-function hdParseMeta(json) {
-  const meta = { variables: null, timesMs: null, refMs: NaN };
-  try {
-    for (const [name, value] of Object.entries(json || {})) {
-      if (typeof value === 'string' && /reference|run|init/i.test(name) && Number.isFinite(hdParseTime(value))) meta.refMs = hdParseTime(value);
-      if (!Array.isArray(value) || !value.length || typeof value[0] !== 'string') continue;
-      if (/valid/i.test(name) || (!meta.timesMs && Number.isFinite(hdParseTime(value[0])))) {
-        const times = value.map(hdParseTime);
-        if (times.every(Number.isFinite)) meta.timesMs = times;
-      } else if (/variable/i.test(name)) meta.variables = value;
-    }
-  } catch (_) {}
-  return meta;
-}
-async function hdMeta(model, layer, tier) {
-  const mk = layer === 'wave' ? `${model}|dalga` : `${model}|${tier}`;
-  const cached = hdMetaCache.get(mk);
-  if (cached && Date.now() - cached.at < 20 * 60 * 1000) return cached;
-  const domains = hdDomainList(model, layer, tier);
-  let found = null;
-  for (const domain of domains) {
-    try {
-      const response = await fetch(`${HD_DATA_BASE}/${domain}/latest.json`, { cache: 'no-cache' });
-      if (!response.ok) continue;
-      found = { domain, ...hdParseMeta(await response.json()), at: Date.now() };
-      break;
-    } catch (_) {}
-  }
-  // Liste okunamadıysa ilk bilinen alan adıyla, kütüphanenin kendi çözümlemesine güvenerek devam et.
-  if (!found) found = { domain: domains[0], variables: null, timesMs: null, refMs: NaN, at: Date.now(), unverified: true };
-  hdMetaCache.set(mk, found);
-  return found;
-}
-function hdBuildUrl(meta, layer, dayIndex, stage) {
-  const candidates = HD_VARIABLES[layer];
-  let variable = candidates[0];
-  if (meta.variables) { const hit = candidates.find(name => meta.variables.includes(name)); if (hit) variable = hit; }
-  const useCurrent = dayIndex === 0 && state.hourPref == null;
-  const targetMs = Date.parse(`${targetForecastHour(dayIndex)}:00+03:00`);
-  let best = -1, gap = Infinity;
-  if (meta.timesMs) for (let i = 0; i < meta.timesMs.length; i++) { const d = Math.abs(meta.timesMs[i] - targetMs); if (d < gap) { gap = d; best = i; } }
-  const note = (best >= 0 && gap > 3.1 * 3600 * 1000) ? 'Bu model seçilen zamanı içermiyor; en yakın tahmin zamanı gösteriliyor.' : '';
-  if (stage === 0) {
-    if (useCurrent) return { url: `${HD_DATA_BASE}/${meta.domain}/latest.json?time_step=current_time_1H&variable=${variable}`, variable, time: 'current_time_1H', note: '' };
-    if (best < 0) return null;                                    // zaman listesi yok: ileri saatler seçilemez
-    return { url: `${HD_DATA_BASE}/${meta.domain}/latest.json?time_step=valid_times_${best}&variable=${variable}`, variable, time: `valid_times_${best}`, note };
-  }
-  // 2. deneme: çalıştırma klasöründeki .om dosyasının doğrudan adresi
-  if (best < 0 || !Number.isFinite(meta.refMs)) return null;
-  const p = n => String(n).padStart(2, '0'), run = new Date(meta.refMs), valid = new Date(meta.timesMs[best]);
-  const url = `${HD_DATA_BASE}/${meta.domain}/${run.getUTCFullYear()}/${p(run.getUTCMonth() + 1)}/${p(run.getUTCDate())}/${p(run.getUTCHours())}${p(run.getUTCMinutes())}Z/`
-    + `${valid.getUTCFullYear()}-${p(valid.getUTCMonth() + 1)}-${p(valid.getUTCDate())}T${p(valid.getUTCHours())}${p(valid.getUTCMinutes())}.om?variable=${variable}`;
-  return { url, variable, time: 'dosya', note };
-}
-function dropPendingHd() {
-  clearTimeout(hdWatchTimer);
-  try { if (hdPending && map && map.hasLayer(hdPending)) map.removeLayer(hdPending); } catch (_) {}
-  hdPending = null; hdPendingKey = '';
-}
-function removeHdLayer() {
-  dropPendingHd();
-  try { if (hdLayer && map && map.hasLayer(hdLayer)) map.removeLayer(hdLayer); } catch (_) {}
-  hdLayer = null; hdLayerKey = ''; hdLayerSig = '';
-  hdSetBusy(false);
-}
-function hdFail(combo, reason) {
-  const stage = (hdStage.get(combo) || 0) + 1;
-  hdStage.set(combo, stage);
-  removeHdLayer();
-  console.warn('[GakMaps HD] başarısız:', combo, '· deneme', stage, '·', reason);
-  if (stage >= 2 || hdModuleFailed) showMapStatus(`HD katman kullanılamadı (${String(reason).slice(0, 110)}). Standart model ağına dönüldü.`, true);
-  updateHdMenu();
-  renderMarkers();
-}
-function promoteHd(created, built, model, opacity, sig) {
-  if (hdPending !== created) return;
-  clearTimeout(hdWatchTimer);
-  const old = hdLayer;
-  try { created.setOpacity(opacity); } catch (_) {}
-  hdLayer = created; hdLayerKey = built.url; hdLayerSig = sig; hdPending = null; hdPendingKey = '';
-  try { if (old && old !== created && map.hasLayer(old)) map.removeLayer(old); } catch (_) {}
-  hdSetBusy(false);
-  showMapStatus(built.note || `HD · ${MODEL_LABEL[model]} · tam çözünürlük`, !!built.note);
-  const shown = document.getElementById('mapStatus')?.textContent;
-  setTimeout(() => { if (document.getElementById('mapStatus')?.textContent === shown) showMapStatus(''); }, 2200);
-  updateLegend();
-}
-async function syncHdLayer() {
-  const token = ++hdToken, combo = hdComboKey(), stage = hdStage.get(combo) || 0;
-  const model = state.model, layer = state.layer, day = state.dayIndex, tier = hdTier();
-  const sig = `${model}|${layer}`;
-  try {
-    // Başka model/katmandan kalan görüntü yanıltıcı olur; yalnız aynı katmanın zaman değişiminde eski görüntü beklerken kalır.
-    if (hdLayer && hdLayerSig !== sig) removeHdLayer();
-    hdSetBusy(true);
-    if (!hdAdapter) showMapStatus('HD katman hazırlanıyor (ilk açılışta birkaç saniye sürebilir)…', false);
-    const [adapter, meta] = await Promise.all([loadHdModule(), hdMeta(model, layer, tier)]);
-    if (token !== hdToken) return;
-    const built = hdBuildUrl(meta, layer, day, stage);
-    if (!built) throw new Error('model zaman listesi okunamadı');
-    if (hdLayer && hdLayerKey === built.url && map.hasLayer(hdLayer)) { hdUpdateBounds(); hdSetBusy(false); return; }
-    if (hdPending && hdPendingKey === built.url) return;           // aynı hedef zaten yükleniyor
-    dropPendingHd();
-    hdUpdateBounds();
-    const opacity = HD_OPACITY[layer] || .8;
-    const hasOld = !!(hdLayer && hdLayerSig === sig && map.hasLayer(hdLayer));
-    const opts = { opacity: hasOld ? 0 : opacity, pane: 'weatherPane' };
-    let created;
-    try { created = adapter.createTileLayer('om://' + built.url, opts); }
-    catch (_) { created = adapter.createTileLayer('om://' + built.url, { opacity: opts.opacity }); }
-    if (!created || typeof created.addTo !== 'function') throw new Error('katman oluşturulamadı');
-    let loads = 0, errors = 0;
-    if (typeof created.on === 'function') {
-      created.on('tileload', () => { loads++; });
-      created.on('load', () => { if (loads > 0) promoteHd(created, built, model, opacity, sig); });   // tüm görünür karolar geldi: eskisiyle değiştir
-      created.on('tileerror', event => {
-        errors++;
-        if (errors >= 4 && loads === 0 && (hdPending === created || hdLayer === created)) hdFail(combo, 'karolar üretilemedi' + (event?.error?.message ? `: ${event.error.message}` : ''));
-      });
-    }
-    hdPending = created; hdPendingKey = built.url;
-    created.addTo(map);
-    clearTimeout(hdWatchTimer);
-    let ticks = 0;
-    const watch = () => {
-      if (hdPending !== created) return;
-      if (loads > 0) { promoteHd(created, built, model, opacity, sig); return; }                       // kısmen geldi: bekletmeden göster
-      if (++ticks === 1) showMapStatus('HD verisi indiriliyor… Dünya görünümünde modelin tamamı okunur; yakınlaştırınca hızlanır.', false);
-      if (ticks < 60) hdWatchTimer = setTimeout(watch, 4000);
-    };
-    hdWatchTimer = setTimeout(watch, 6000);
-    console.info('[GakMaps HD]', meta.domain, built.variable, built.time, built.url);
-  } catch (error) {
-    if (token !== hdToken) return;
-    hdFail(combo, String(error?.message || error || 'bilinmeyen hata'));
-  }
-}
-
-const denseApiPreference = Object.create(null);
-let denseTimeMode = 'hour';
-function hoursUntil(hourString) {
-  const a = Date.parse(`${targetForecastHour(0)}:00Z`), b = Date.parse(`${hourString}:00Z`);
-  return Math.max(1, Math.min(384, Math.round((b - a) / 3600000) + 1));
-}
-async function requestDenseBatch(batch, model, hour) {
-  try { return await requestDenseBatchOnce(batch, model, hour, denseTimeMode); }
-  catch (error) {
-    if (denseTimeMode === 'hour' && /HTTP 400/.test(String(error?.message || ''))) {
-      denseTimeMode = 'hours';
-      return requestDenseBatchOnce(batch, model, hour, 'hours');
-    }
-    throw error;
-  }
-}
-async function requestDenseBatchOnce(batch, model, hour, mode) {
-  const variables = [
-    'temperature_2m', 'precipitation', 'wind_speed_10m', 'wind_gusts_10m',
-    'wind_direction_10m', 'weather_code', 'snowfall', 'cape', 'cloud_cover'
-  ];
-  const modelToken = MODELS[model] || MODELS.ecmwf;
-  const specific = {
-    ecmwf: 'https://api.open-meteo.com/v1/ecmwf',
-    gfs: 'https://api.open-meteo.com/v1/gfs',
-    icon: 'https://api.open-meteo.com/v1/dwd-icon'
-  }[model] || 'https://api.open-meteo.com/v1/ecmwf';
-  const genericParams = new URLSearchParams({
-    latitude: batch.map(p => p.lat.toFixed(3)).join(','),
-    longitude: batch.map(p => p.lon.toFixed(3)).join(','),
-    hourly: variables.join(','),
-    models: modelToken,
-    timezone: 'Europe/Istanbul',
-    wind_speed_unit: 'kmh',
-    precipitation_unit: 'mm',
-    cell_selection: 'nearest'
-  });
-  if (mode === 'hour') { genericParams.set('start_hour', hour); genericParams.set('end_hour', hour); }
-  else genericParams.set('forecast_hours', String(hoursUntil(hour)));
-  const specificParams = new URLSearchParams(genericParams);
-  specificParams.delete('models');
-  const candidates = denseApiPreference[model] === 'specific'
-    ? [ { url: `${specific}?${specificParams}`, kind: 'specific' }, { url: `https://api.open-meteo.com/v1/forecast?${genericParams}`, kind: 'generic' } ]
-    : [ { url: `https://api.open-meteo.com/v1/forecast?${genericParams}`, kind: 'generic' }, { url: `${specific}?${specificParams}`, kind: 'specific' } ];
-  let lastError = null;
-  for (const candidate of candidates) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
-    try {
-      const response = await fetch(candidate.url, { method: 'GET', mode: 'cors', signal: controller.signal, cache: 'default' });
-      if (!response.ok) {
-        let detail = '';
-        try { const problem = await response.json(); detail = problem?.reason || problem?.message || ''; } catch (_) {}
-        const error = new Error(`Open-Meteo HTTP ${response.status}${detail ? `: ${detail}` : ''}`);
-        error.status = response.status; error.rateLimited = response.status === 429;
-        throw error;
-      }
-      const payload = await response.json();
-      if (payload?.error) throw new Error(payload.reason || 'Open-Meteo isteği reddedildi');
-      const items = Array.isArray(payload) ? payload
-        : (Array.isArray(payload?.results) ? payload.results : [payload]);
-      if (items.length !== batch.length) throw new Error(`API ${batch.length} nokta için ${items.length} sonuç döndürdü`);
-      const results = items.map((item, i) => ({
-        index: batch[i].index,
-        sample: parseDenseWeatherPoint(item, batch[i], model, hour)
-      }));
-      if (results.every(result => !result.sample)) throw new Error('API yanıtında saatlik model alanı eksik');
-      denseApiPreference[model] = candidate.kind;
-      return results;
-    } catch (e) {
-      lastError = e;
-      if (e?.rateLimited) throw e;            // kota dolduysa ikinci uç noktayı deneyip kotayı daha da harcama
-      console.warn(`Model ağı ${candidate.kind} uç noktasında başarısız:`, e?.message || e);
-    } finally { clearTimeout(timer); }
-  }
-  throw lastError || new Error('Open-Meteo veri isteği başarısız');
-}
-async function runDenseJob(job) {
-  const { layout, model, hour, baseKey } = job;
-  const { rows, cols } = layout, count = rows * cols;
-  const typed = {};
-  for (const name of DENSE_FIELDS) typed[name] = new Float32Array(count).fill(NaN);
-  const points = [];
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    if (layout.wrap && c === cols - 1) continue;            // 180° sütunu -180°'in kopyasıdır
-    points.push({ index: r * cols + c, row: r, col: c,
-      lat: clamp(mercDegToLat(layout.minM + r * layout.latStep), -89, 89), lon: normLon(layout.minLon + c * layout.lonStep) });
-  }
-  job.total = points.length;
-  const batches = [];
-  { // noktaları gruplara serpiştir: iş yarıda kesilse bile boşluklar tek bir şerit değil, ağa yayılmış olur
-    const nb = Math.max(1, Math.ceil(points.length / 50)), buckets = Array.from({ length: nb }, () => []);
-    points.forEach((p, i) => buckets[i % nb].push(p));
-    for (const b of buckets) batches.push({ points: b, tries: 0 });
-  }
-  let cursor = 0, failedBatches = 0, okBatches = 0, firstError = '';
-  const say = (message, warn) => { if (!job.cancelled && denseBaseKey() === baseKey && surfaceNeeded() && !hdShowing()) showMapStatus(message, warn); };
-  const num = v => (v == null || !Number.isFinite(Number(v))) ? NaN : Number(v);
-  say(`Model ağı yükleniyor: 0/${job.total} nokta…`, false);
-  async function worker() {
-    while (!job.cancelled && !job.stop) {
-      const wait = job.pauseUntil - Date.now();
-      if (wait > 0) { await gakSleep(Math.min(wait, 1000)); continue; }
-      if (cursor >= batches.length) break;
-      const batch = batches[cursor++];
-      try {
-        const results = await requestDenseBatch(batch.points, model, hour);
-        okBatches++;
-        for (const res of results) {
-          const s = res.sample; if (!s) continue;
-          const i = res.index;
-          typed.temp[i] = num(s.temp); typed.rain[i] = num(s.rain); typed.wind[i] = num(s.wind); typed.gust[i] = num(s.gust);
-          typed.direction[i] = num(s.direction); typed.storm[i] = num(s.storm); typed.snow[i] = num(s.snow); typed.lightning[i] = num(s.lightning);
-          const w = typed.wind[i], d = typed.direction[i];
-          if (w === w && d === d) { const a = (d + 180) * Math.PI / 180; typed.u[i] = w * Math.sin(a); typed.v[i] = w * Math.cos(a); }
-        }
-        job.done += batch.points.length;
-      } catch (e) {
-        const message = String(e?.message || e || 'bilinmeyen hata');
-        if (e?.rateLimited) {
-          const kind = /hour/i.test(message) ? 'hour' : /dai|day/i.test(message) ? 'day' : 'minute';
-          // v9: bekleme yok. İşi hemen durdur; eldeki noktalarla ağ kurulur, yetmezse ECMWF GRIB'e geçilir.
-          job.stop = true; job.rateLimited = true; failedBatches++; if (!firstError) firstError = message;
-          denseCooldownUntil = Date.now() + (kind === 'day' ? 60 : kind === 'hour' ? 15 : 2) * 60 * 1000;
-        } else {
-          failedBatches++; job.done += batch.points.length; if (!firstError) firstError = message;
-          if (failedBatches >= 3 && okBatches === 0) job.stop = true;      // servis yanıt vermiyor: boşuna istek atma
-        }
-      }
-      if (job.pauseUntil < Date.now()) say(`Model ağı yükleniyor: ${Math.min(job.done, job.total)}/${job.total} nokta${failedBatches ? ` · ${failedBatches} grup atlandı` : ''}`, failedBatches > 0);
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(3, batches.length) }, worker));
-  if (job.cancelled) return null;
-  let valid = 0;
-  for (let i = 0; i < count; i++) if (typed.temp[i] === typed.temp[i] || typed.wind[i] === typed.wind[i]) valid++;
-  if (valid < Math.max(12, job.total * .4)) {
-    throw new Error(`Yeterli model noktası alınamadı (${valid}/${job.total}).${firstError ? ` İlk hata: ${firstError}` : ''}`);
-  }
-  fillGridHoles(typed, rows, cols, !!layout.wrap);
-  if (layout.wrap) for (const name of DENSE_FIELDS) { const a = typed[name]; for (let r = 0; r < rows; r++) a[r * cols + cols - 1] = a[r * cols]; }
-  const grid = {
-    key: `${baseKey}|m${layout.minM.toFixed(2)}|${layout.minLon.toFixed(2)}|${layout.lonStep.toFixed(3)}|${rows}x${cols}`,
-    baseKey, model, hour, global: false, wrapLon: !!layout.wrap, merc: true, minM: layout.minM,
-    spec: { latStep: layout.latStep, lonStep: layout.lonStep }, minLat: layout.minLat, minLon: layout.minLon,
-    rows, cols, samples: [], typed, savedAt: Date.now(), validCount: valid, persist: true
-  };
-  cacheDenseGrid(grid);
-  denseGridFailures.delete(baseKey);
-  if (denseBaseKey() === baseKey) {
-    denseWeatherGrid = grid;
-    refreshDenseViews();
-    if (surfaceNeeded() && state.layer !== 'wave' && !hdShowing()) {
-      const text = `Model ağı hazır: ${valid.toLocaleString('tr-TR')} nokta · ≈${layout.lonStep.toFixed(2).replace('.', ',')}° aralık${layout.lonStep > 1.5 ? ' · ayrıntı için yakınlaştır' : ''}${failedBatches ? ` · ${failedBatches} grup eksik` : ''}`;
-      showMapStatus(text, failedBatches > 0);
-      setTimeout(() => { if (document.getElementById('mapStatus')?.textContent === text) showMapStatus(''); }, 3200);
-    }
-  }
-  return grid;
-}
-/* Eksik (NaN) hücreleri komşu ortalamalarıyla doldurur: kota/ağ yüzünden atlanan gruplar haritada delik bırakmasın. */
-function fillGridHoles(typed, rows, cols, wrap) {
-  for (const name of Object.keys(typed)) {
-    const a = typed[name];
-    if (!a) continue;
-    for (let pass = 0; pass < 8; pass++) {
-      let holes = 0, filled = 0;
-      const next = a.slice();
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-        const i = r * cols + c;
-        if (a[i] === a[i]) continue;
-        holes++;
-        let sum = 0, n = 0;
-        if (r > 0 && a[i - cols] === a[i - cols]) { sum += a[i - cols]; n++; }
-        if (r < rows - 1 && a[i + cols] === a[i + cols]) { sum += a[i + cols]; n++; }
-        const cl = c > 0 ? i - 1 : (wrap ? i + cols - 2 : -1), cr = c < cols - 1 ? i + 1 : (wrap ? i - cols + 2 : -1);
-        if (cl >= 0 && a[cl] === a[cl]) { sum += a[cl]; n++; }
-        if (cr >= 0 && a[cr] === a[cr]) { sum += a[cr]; n++; }
-        if (n) { next[i] = sum / n; filled++; }
-      }
-      a.set(next);
-      if (!holes || !filled) break;
-    }
-  }
-}
-function startDenseJob(baseKey, layout) {
-  const job = { baseKey, layout, model: state.model, hour: targetForecastHour(state.dayIndex),
-    cancelled: false, stop: false, pauseUntil: 0, rateHits: 0, done: 0, total: 0, reeval: false, promise: null };
-  denseJob = job;
-  job.promise = runDenseJob(job).catch(error => {
-    if (job.cancelled) return null;
-    denseGridFailures.set(baseKey, Date.now());
-    console.warn('Model ağı yüklenemedi:', error?.message || error);
-    if (denseBaseKey() === baseKey && state.model !== 'grib' && !getCurrentDenseGrid() && fallbackToGrib('Open-Meteo yanıt vermedi veya kotası doldu')) return null;
-    if (denseBaseKey() === baseKey && surfaceNeeded() && !hdShowing()) {
-      const detail = String(error?.message || 'bağlantı hatası').slice(0, 150);
-      showMapStatus(`Model ağı alınamadı: ${detail}${getCurrentDenseGrid() ? ' · Önceki veri gösteriliyor.' : ''}`, true);
-      refreshDenseViews();
-    }
-    return null;
-  }).finally(() => {
-    if (denseJob === job) denseJob = null;
-    if (job.reeval && !job.cancelled) setTimeout(() => { try { ensureDenseWeatherGrid(); } catch (_) {} }, 60);
-  });
-  return job.promise;
-}
-async function ensureDenseWeatherGrid(force = false) {
-  if (state.model === 'grib') return useLocalGrib();
-  if (state.layer === 'wave') return ensureWaveGrid(force);
-  if (state.model === 'icon' && state.dayIndex >= 8) {
-    showMapStatus('ICON en fazla ~7,5 gün tahmin üretir; 8. günden sonrası için ECMWF veya GFS seç.', true);
-    return null;
-  }
-  if (!map) return null;
-  const baseKey = denseBaseKey();
-  const vb = viewportBox();
-  if (!vb) return null;
-  const want = desiredDenseLayout(vb);
-  const covering = force ? null : findCoveringGrid(baseKey, vb, want);
-  if (covering) {
-    if (denseJob && denseJob.baseKey !== baseKey) denseJob.cancelled = true;
-    if (denseWeatherGrid !== covering) { denseWeatherGrid = covering; refreshDenseViews(); }
-    return covering;
-  }
-  // Yenisi gelene kadar aynı model/saat için eldeki en yakın ağı göster.
-  if (!(denseWeatherGrid && denseWeatherGrid.baseKey === baseKey)) {
-    const stale = denseGridCache.find(g => g.baseKey === baseKey);
-    if (stale) { denseWeatherGrid = stale; refreshDenseViews(); }
-  }
-  if (denseJob) {
-    const L0 = denseJob.layout;
-    const sameTarget = denseJob.baseKey === baseKey;
-    if (sameTarget && boxCovered(L0, vb) && L0.lonStep <= want.lonStep * 1.6) return denseJob.promise;
-    if (sameTarget && denseJob.total && denseJob.done / denseJob.total > .5) { denseJob.reeval = true; return denseJob.promise; }   // bitmek üzere: boşa harcama
-    denseJob.cancelled = true;
-  }
-  if (!force && Date.now() < denseCooldownUntil) {
-    if (!getCurrentDenseGrid() && fallbackToGrib('Open-Meteo ücretsiz kotası doldu')) return null;
-    const mins = Math.max(1, Math.ceil((denseCooldownUntil - Date.now()) / 60000));
-    if (!hdShowing() && !hdBusy) showMapStatus(`Open-Meteo ücretsiz kotası doldu; yaklaşık ${mins} dk sonra yeniden denenecek.${getCurrentDenseGrid() ? ' Eldeki veri gösteriliyor.' : ''}`, true);
-    clearTimeout(denseRetryTimer);
-    denseRetryTimer = setTimeout(() => { try { if (surfaceNeeded()) ensureDenseWeatherGrid(); } catch (_) {} }, denseCooldownUntil - Date.now() + 500);
-    return null;
-  }
-  if (!force && Date.now() - (denseGridFailures.get(baseKey) || 0) < 90 * 1000) return null;
-  return startDenseJob(baseKey, want);
-}
+function ensureDenseWeatherGrid() { return useLocalGrib(); }   // veri küreseldir ve adım adım gelir: görünüme göre istek yok
 function getCurrentDenseGrid() {
-  if (state.layer === 'wave' && state.model !== 'grib') return getWaveGridForKey(waveGridKey());
   const g = denseWeatherGrid;
   return g && (g.baseKey || g.key) === denseBaseKey() ? g : null;
 }
@@ -2686,19 +1731,6 @@ function rampGradientCss(key) {
   if (!ramp) return '';
   return 'linear-gradient(90deg,' + ramp.map(stop => `rgb(${stop[1]},${stop[2]},${stop[3]}) ${(layerNorm(key, stop[0]) * 100).toFixed(1)}%`).join(',') + ')';
 }
-function denseGridFieldAt(lat, lon, key, grid = getCurrentDenseGrid()) {
-  const value = interpolateDenseValue(lat, lon, key, grid);
-  if (value == null) return [0, 0, 0, 0];
-  if (key === 'wave' && isLandAt(lat, lon)) return [0, 0, 0, 0];
-  const lut = getLayerLut(key, mapZoomNow(5)), i = Math.round(layerNorm(key, value) * (LUT_N - 1)) * 4;
-  return [lut.bytes[i], lut.bytes[i + 1], lut.bytes[i + 2], lut.bytes[i + 3]];
-}
-function distanceKm(lat1, lon1, lat2, lon2) {
-  const dy = (lat1 - lat2) * 111.32;
-  const mid = (lat1 + lat2) * Math.PI / 360;
-  const dx = (lon1 - lon2) * 111.32 * Math.cos(mid);
-  return Math.sqrt(dx * dx + dy * dy);
-}
 function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
 const RASTER_RAMPS = {
   temp: [[-40,150,90,200],[-25,90,70,205],[-15,65,90,225],[0,60,175,245],[8,40,205,170],[16,95,215,95],[23,250,220,45],[30,247,124,34],[40,220,45,55],[48,150,20,60]],
@@ -2724,58 +1756,6 @@ function rampColor(value, ramp) {
     }
   }
   return ramp[ramp.length - 1].slice(1);
-}
-function fieldAt(lat, lon, key, samples) {
-  if (!samples.length) return [0,0,0,0];
-  if (key === 'storm' || key === 'snow' || key === 'lightning') {
-    const sigma = key === 'snow' ? 92 : 112;
-    const cutoff = sigma * 2.25;
-    let intensity = 0;
-    for (const s of samples) {
-      const event = s[key] || 0;
-      if (event <= 0) continue;
-      const dist = distanceKm(lat, lon, s.lat, s.lon);
-      if (dist > cutoff) continue;
-      const spread = event * Math.exp(-(dist * dist) / (2 * sigma * sigma));
-      if (spread > intensity) intensity = spread;
-    }
-    if (intensity < .14) return [0,0,0,0];
-    const rgb = rampColor(intensity, RASTER_RAMPS[key]);
-    const alpha = Math.round(clamp((intensity - .1) * 1.48, 0, .82) * 255);
-    return [...rgb, alpha];
-  }
-
-  const valueKey = key === 'radar' ? 'rain' : key;
-  const maxDistance = key === 'temp' ? 430 : key === 'rain' ? 270 : 340;
-  let sum = 0, weights = 0, nearest = Infinity;
-  for (const s of samples) {
-    const value = s[valueKey];
-    if (value == null) continue;
-    const dist = distanceKm(lat, lon, s.lat, s.lon);
-    nearest = Math.min(nearest, dist);
-    if (dist > maxDistance) continue;
-    const w = 1 / (dist * dist + 625);
-    sum += value * w;
-    weights += w;
-  }
-  if (!weights || nearest > maxDistance) return [0,0,0,0];
-  const value = sum / weights;
-  let alpha;
-  if (key === 'rain') {
-    if (value < .12) return [0,0,0,0];
-    alpha = clamp(.22 + Math.min(value / 12, 1) * .62, .2, .78);
-  } else if (key === 'temp') {
-    alpha = .76;
-  } else if (key === 'wind') {
-    alpha = clamp(.28 + value / 100 * .52, .28, .76);
-  } else {
-    alpha = clamp(.30 + value / 120 * .5, .30, .78);
-  }
-  // Uzak şehir tahminleri haritanın kenarlarına doğru yumuşakça silinsin.
-  alpha *= clamp(1 - Math.max(0, nearest - 170) / Math.max(1, maxDistance - 170), 0, 1);
-  if (key === 'rain' && value < .35) alpha *= .55;
-  const rgb = rampColor(value, RASTER_RAMPS[key] || RASTER_RAMPS.rain);
-  return [...rgb, Math.round(alpha * 255)];
 }
 /* Karo çizimi (v4): Mercator ayrıştırılabilir olduğu için boylam yalnız sütuna, enlem yalnız satıra bağlıdır.
    Değer alanı iki geçişli bikübik (Catmull-Rom) enterpolasyonla 256×256 hesaplanır, renk LUT'tan alınır.
@@ -2808,7 +1788,7 @@ function drawForecastTile(canvas, coords, layerKey) {
   ctx.clearRect(0, 0, T, T);
   const grid = getCurrentDenseGrid();
   const arr = grid && grid.typed ? grid.typed[layerKey] : null;
-  if (!arr) { if (!grid) drawFallbackTile(ctx, coords, layerKey); return; }
+  if (!arr) return;
   const n = Math.pow(2, coords.z) * T;
   const rows = grid.rows, cols = grid.cols, latStep = grid.spec.latStep, lonStep = grid.spec.lonStep;
   const minLat = grid.minLat, minLon = grid.minLon, wrap = !!grid.wrapLon, merc = !!grid.merc, minM = grid.minM;
@@ -2883,29 +1863,6 @@ function drawForecastTile(canvas, coords, layerKey) {
   }
 }
 /* Model ağı henüz yokken şehir tahminlerinden kaba (33×33) geçici görünüm. */
-function drawFallbackTile(ctx, coords, layerKey) {
-  const samples = getForecastSamples();
-  if (!samples.length) return;
-  const G = 33, T = TILE_PX, n = Math.pow(2, coords.z) * T;
-  const small = document.createElement('canvas'); small.width = G; small.height = G;
-  const sctx = small.getContext('2d'), image = sctx.createImageData(G, G);
-  let painted = false;
-  for (let gy = 0; gy < G; gy++) {
-    const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (coords.y * T + gy * T / (G - 1)) / n))) * 180 / Math.PI;
-    for (let gx = 0; gx < G; gx++) {
-      const lon = normLon((coords.x * T + gx * T / (G - 1)) / n * 360 - 180);
-      const rgba = fieldAt(lat, lon, layerKey, samples);
-      if (!rgba[3]) continue;
-      const at = (gy * G + gx) * 4;
-      image.data[at] = rgba[0]; image.data[at + 1] = rgba[1]; image.data[at + 2] = rgba[2]; image.data[at + 3] = rgba[3];
-      painted = true;
-    }
-  }
-  if (!painted) return;
-  sctx.putImageData(image, 0, 0);
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(small, 0, 0, G, G, -T / (G - 1) / 2, -T / (G - 1) / 2, T + T / (G - 1), T + T / (G - 1));
-}
 const ForecastSurfaceGrid = L.GridLayer.extend({
   createTile: function(coords, done) {
     const tile = document.createElement('canvas');
@@ -2941,123 +1898,19 @@ function initWindParticleCanvas() {
   if (!windParticleCanvas) return;
   windParticleCtx = windParticleCanvas.getContext('2d');
 }
-function resizeWindParticleCanvasLegacy() {
-  if (!windParticleCanvas) initWindParticleCanvas();
-  if (!windParticleCanvas || !windParticleCtx) return;
-  const dpr = Math.max(1, window.devicePixelRatio || 1);
-  const w = window.innerWidth, h = window.innerHeight;
-  if (windParticleCanvas.width !== Math.round(w * dpr) || windParticleCanvas.height !== Math.round(h * dpr)) {
-    windParticleCanvas.width = Math.round(w * dpr);
-    windParticleCanvas.height = Math.round(h * dpr);
-    windParticleCanvas.style.width = `${w}px`;
-    windParticleCanvas.style.height = `${h}px`;
-    windParticleCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const count = clamp(Math.round(w * h / 2600), 280, 1050);
-    windParticles = Array.from({ length: count }, () => ({ x: Math.random() * w, y: Math.random() * h, life: Math.random() * 80 + 20 }));
-  }
-}
 function stopWindParticles() {
   if (windAnimationFrame !== null) cancelAnimationFrame(windAnimationFrame);
   windAnimationFrame = null;
   if (windParticleCanvas) windParticleCanvas.style.display = 'none';
   if (windParticleCtx && windParticleCanvas) windParticleCtx.clearRect(0, 0, windParticleCanvas.width, windParticleCanvas.height);
 }
-function updateWindParticlesLegacy() {
-  const enabled = state.layer === 'wind' || state.layer === 'gust';
-  if (!enabled) { stopWindParticles(); return; }
-  if (!windParticleCanvas) initWindParticleCanvas();
-  if (!windParticleCanvas || !windParticleCtx) return;
-  windParticleCanvas.style.display = 'block';
-  resizeWindParticleCanvas();
-  if (windAnimationFrame === null) windAnimationFrame = requestAnimationFrame(drawWindParticles);
-}
-function pointInTurkey(lat, lon) {
-  if (lat < 35.4 || lat > 42.5 || lon < 25.3 || lon > 45.2) return false;
-  for (const polygon of turkeyPolygons()) {
-    if (lon < polygon.minLon || lon > polygon.maxLon || lat < polygon.minLat || lat > polygon.maxLat) continue;
-    const ring = polygon.outer;
-    let inside = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const xi = ring[i][0], yi = ring[i][1];
-      const xj = ring[j][0], yj = ring[j][1];
-      const crosses = ((yi > lat) !== (yj > lat)) &&
-        (lon < (xj - xi) * (lat - yi) / ((yj - yi) || 1e-12) + xi);
-      if (crosses) inside = !inside;
-    }
-    if (inside) return true;
-  }
-  return false;
-}
 
-function drawWindParticlesLegacy() {
-  windAnimationFrame = null;
-  if (!(state.layer === 'wind' || state.layer === 'gust') || !windParticleCtx || !map) return;
-  resizeWindParticleCanvas();
-  const ctx = windParticleCtx;
-  const w = window.innerWidth, h = window.innerHeight;
-  ctx.clearRect(0, 0, w, h);
-  const grid = getCurrentDenseGrid();
-  const U = grid && grid.typed ? grid.typed.u : null, V = grid && grid.typed ? grid.typed.v : null;
-  if (U && V) {
-    let S = 0, lon0 = 0, y0 = 0;
-    try {
-      S = 256 * Math.pow(2, Number(map.getZoom()));
-      const nw = map.containerPointToLatLng([0, 0]);
-      lon0 = Number(nw.lng);
-      y0 = (1 - Math.log(Math.tan(Math.PI / 4 + Number(nw.lat) * Math.PI / 360)) / Math.PI) / 2 * S;
-    } catch (_) { S = 0; }
-    if (S > 0 && Number.isFinite(lon0) && Number.isFinite(y0)) {
-      const rows = grid.rows, cols = grid.cols, latStep = grid.spec.latStep, lonStep = grid.spec.lonStep;
-      const minLat = grid.minLat, minLon = grid.minLon, lonPerPx = 360 / S;
-      const G = state.layer === 'gust' ? grid.typed.gust : null;
-      ctx.lineWidth = 1.05;
-      ctx.strokeStyle = 'rgba(255,255,255,.62)';
-      ctx.beginPath();
-      for (let k = 0; k < windParticles.length; k++) {
-        const p = windParticles[k];
-        const mY = 180 * (1 - 2 * (y0 + p.y) / S);
-        const y = grid.merc ? (mY - grid.minM) / latStep : (Math.atan(Math.sinh(mY * Math.PI / 180)) * 180 / Math.PI - minLat) / latStep;
-        const x = (((lon0 + p.x * lonPerPx - minLon) % 360) + 360) % 360 / lonStep;
-        let ok = y >= 0 && y <= rows - 1 && x <= cols - 1, u = 0, v = 0, speed = 0;
-        if (ok) {
-          const c0 = Math.min(cols - 2, x | 0), r0 = Math.min(rows - 2, y | 0), fx = x - c0, fy = y - r0;
-          const i = r0 * cols + c0, j = i + cols;
-          const w00 = (1 - fx) * (1 - fy), w01 = fx * (1 - fy), w10 = (1 - fx) * fy, w11 = fx * fy;
-          u = U[i] * w00 + U[i + 1] * w01 + U[j] * w10 + U[j + 1] * w11;
-          v = V[i] * w00 + V[i + 1] * w01 + V[j] * w10 + V[j + 1] * w11;
-          speed = Math.sqrt(u * u + v * v);
-          ok = speed === speed;
-          if (ok && G) { const g = G[i] * w00 + G[i + 1] * w01 + G[j] * w10 + G[j + 1] * w11; if (g === g && speed > .01) { u *= g / speed; v *= g / speed; speed = g; } }
-        }
-        if (!ok) { p.x = Math.random() * w; p.y = Math.random() * h; p.life = Math.random() * 80 + 35; continue; }
-        const velocity = (.45 + clamp(speed / 70, 0, 1.4)) * 1.9;
-        const inv = speed > .01 ? velocity / speed : 0;
-        const dx = u * inv, dy = -v * inv;
-        ctx.moveTo(p.x - dx * 3, p.y - dy * 3); ctx.lineTo(p.x, p.y);
-        p.x += dx; p.y += dy; p.life -= 1;
-        if (p.x < -4 || p.x > w + 4 || p.y < -4 || p.y > h + 4 || p.life <= 0) {
-          p.x = Math.random() * w; p.y = Math.random() * h; p.life = Math.random() * 80 + 35;
-        }
-      }
-      ctx.stroke();
-    }
-  }
-  windAnimationFrame = requestAnimationFrame(drawWindParticles);
-}
 window.addEventListener('resize', resizeWindParticleCanvas);
 
 /* ---------------- Marker yerine yalnızca meteorolojik renk alanı ---------------- */
 function clearMarkers() { markers.forEach(m => map.removeLayer(m)); markers = []; }
 function renderMarkersBase() {
   clearMarkers();
-  if (surfaceNeeded() && hdWanted()) {
-    try { if (forecastLayer && map.hasLayer(forecastLayer)) map.removeLayer(forecastLayer); } catch (_) {}
-    syncHdLayer();
-    if (state.layer === 'wind' || state.layer === 'gust') ensureDenseWeatherGrid();   // yalnız parçacıklar için hafif ağ
-    updateWindParticles(); updateLegend();
-    return;
-  }
-  removeHdLayer();
   const needsSurface = state.layer !== 'radar' || state.radarUnavailable;
   if (needsSurface) {
     if (!forecastLayer) forecastLayer = new ForecastSurfaceGrid({
@@ -3065,45 +1918,25 @@ function renderMarkersBase() {
     });
     if (!map.hasLayer(forecastLayer)) forecastLayer.addTo(map);
     else forecastLayer.redraw();
-    if (state.model !== 'grib') ensureCityData();
-    // Katman/model/gün değişince aynı seçim önbellekten alınır ya da yoğun ağ istenir.
-    ensureDenseWeatherGrid();
+    ensureDenseWeatherGrid();                  // seçili modelin geçerli adımı (önbellekten ya da ağdan)
   } else if (forecastLayer && map.hasLayer(forecastLayer)) {
     map.removeLayer(forecastLayer);
   }
   updateWindParticles();
   updateLegend();
 }
-function popupHtml(c, d, meta) {
-  const ow = d.ow, om = d.om;
-  const t = ow && ow.main ? Math.round(ow.main.temp) : '-';
-  const hum = ow && ow.main ? ow.main.humidity : '-';
-  const wind = ow && ow.wind ? Math.round(ow.wind.speed * 3.6) : '-';
-  const gust = ow && ow.wind && ow.wind.gust ? Math.round(ow.wind.gust * 3.6) : '-';
-  const desc = ow && ow.weather && ow.weather[0] ? ow.weather[0].description : '';
-  return `<div class="wxpop"><b>${c.n}</b>${meta ? `<span class="tag">${meta.label}</span>` : ''}
-    <div class="row">Sıcaklık <span>${t}°C</span></div><div class="row">Nem <span>${hum}%</span></div>
-    <div class="row">Rüzgar <span>${wind} km/h</span></div><div class="row">Rüzgar Hamlesi <span>${gust} km/h</span></div>
-    <div class="row">Durum <span>${desc}</span></div><div class="tag">${MODEL_LABEL[state.model]} modeli</div></div>`;
-}
 function selectCity(c) { state.selectedCity = c; document.getElementById('ctxCity').textContent = c.n; }
 
 /* ---------------- Legend ---------------- */
 function updateLegendClassic() {
   const el = document.getElementById('legend');
-  if (hdShowing() && HD_VARIABLES[state.layer]) {
-    const title = ({ temp: 'Sıcaklık', rain: 'Yağış', wind: 'Rüzgâr', gust: 'Ani Rüzgâr' })[state.layer];
-    el.innerHTML = `<h4>${iconSvg(state.layer, 15)}<span>${title} · HD</span></h4><div style="max-width:210px;color:var(--mu);font-size:10px;line-height:1.35">Modelin tam çözünürlüklü alanı. Renk skalası Open-Meteo harita kütüphanesinindir.</div>`;
-    return;
-  }
   const L_ = state.layer === 'radar' && state.radarUnavailable ? 'rain' : state.layer;
   if (L_ === 'lightning' || L_ === 'wave') {
     const isWave = L_ === 'wave';
     const grad = isWave ? 'linear-gradient(90deg,#2846aa,#2691ff,#20d2b9,#d2e63c,#ff911c,#ee2f26,#a630c8)'
                         : 'linear-gradient(90deg,#463c96,#785adc,#c878ff,#ffc83c,#ffffc8)';
     const hint = isWave
-      ? (state.model === 'grib' ? (localGribGrid?.realWave ? 'ECMWF IFS dalga modeli (HRES-WAM) · deniz noktaları.' : 'Kaba tahmin: ECMWF rüzgârından türetilmiştir (rüzgâr denizi yaklaşımı), gerçek dalga modeli değildir.')
-                                : 'Open-Meteo Marine dalga modeli · deniz noktaları enterpole edilir.')
+      ? (localGribGrid?.realWave ? 'ECMWF IFS dalga modeli (HRES-WAM) · deniz noktaları.' : 'Kaba tahmin: rüzgârdan türetilmiştir (rüzgâr denizi yaklaşımı), gerçek dalga modeli değildir.')
       : 'Yıldırım sensörü verisi değildir; atmosferik kararsızlık (CAPE), yağış ve gök gürültüsü koduna göre hesaplanır.';
     el.innerHTML = `<h4>${iconSvg(isWave ? 'wave' : 'lightning', 15)}<span>${isWave ? 'Dalga Yüksekliği (m)' : 'Şimşek Olasılığı (tahmin)'}</span></h4><div class="bar" style="background:${grad};height:10px"></div><div class="sc"><span>${isWave ? '0' : 'Düşük'}</span><span>${isWave ? '9+' : 'Yüksek'}</span></div><div style="margin-top:7px;max-width:220px;color:var(--mu);font-size:10px;line-height:1.35">${hint}</div>`;
     return;
@@ -3113,11 +1946,10 @@ function updateLegendClassic() {
     const dense = getCurrentDenseGrid();
     let count = 0;
     if (dense && dense.typed) { const a = dense.typed[storm ? 'storm' : 'snow']; if (a) for (let i = 0; i < a.length; i++) if (a[i] >= .3) count++; }
-    else count = getForecastSamples().filter(s => (storm ? s.storm : s.snow) >= .3).length;
     const gradient = storm
       ? 'linear-gradient(90deg,#163bd7,#00a9e8,#16d67d,#ffe600,#ff7918,#f20d23)'
       : 'linear-gradient(90deg,#1556a8,#16a7de,#6bdaf3,#d9f4ff,#ffffff)';
-    const hint = !dense ? 'Yoğun model ağı yükleniyor; bu sırada geçici yedek görünüm kullanılabilir.'
+    const hint = !dense ? 'Model verisi yükleniyor…'
       : count ? `${count.toLocaleString('tr-TR')} model noktasında olay sinyali · yoğun alan verisi enterpole edilir`
       : `Seçili saatte belirgin ${storm ? 'fırtına' : 'kar'} alanı tahmin edilmiyor`;
     el.innerHTML = `<h4>${iconSvg(storm ? 'storm' : 'snow', 15)}<span>${storm ? 'Fırtına Tahmini' : 'Kar Yağışı Tahmini'}</span></h4><div class="bar" style="background:${gradient};height:10px"></div><div class="sc"><span>${storm ? 'Daha düşük' : 'Zayıf'}</span><span>${storm ? 'Daha güçlü' : 'Yoğun'}</span></div><div style="margin-top:7px;max-width:210px;color:var(--mu);font-size:10px;line-height:1.35">${hint}</div>`;
@@ -3142,7 +1974,7 @@ function updateLegendClassic() {
 const DAYNAMES = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 function forecastDays() {
   try {
-    if (state.model === 'grib' && gribManifest && gribManifest.steps && gribManifest.steps.length) {
+    if (gribManifest && gribManifest.steps && gribManifest.steps.length) {
       const last = Date.parse(gribManifest.steps[gribManifest.steps.length - 1].valid);
       const day0 = Date.parse(`${targetForecastHour(0).slice(0, 10)}T00:00:00+03:00`);
       return clamp(Math.floor((last - day0) / 86400000) + 1, 3, 16);
@@ -3192,7 +2024,7 @@ function togglePlay() {
         let n = state.radarIndex + 1; if (n >= radarFrames.length) n = 0;
         showRadarFrame(n);
       } else {
-        if (hdBusy || (state.model === 'grib' && gribLoading) || (denseJob && state.model !== 'grib' && state.layer !== 'wave' && !hdShowing())) return;   // önceki adımın verisi gelmeden ilerleme
+        if (gribLoading) return;   // önceki adımın verisi gelmeden ilerleme
         stepForecastHours(3);
       }
     }, 1100);
@@ -3202,9 +2034,10 @@ function togglePlay() {
 /* ---------------- Katman değişimi ---------------- */
 function setLayer(key) {
   state.layer = key;
-  try { waveFailures.delete(waveGridKey()); } catch (_) {}
-  // Kullanıcı aynı katmana tekrar tıklarsa başarısızlık bekleme kilidini temizle.
-  denseGridFailures.delete(denseGridKey());
+  if (key === 'wave' && state.gset !== 'ecmwf') {                  // gerçek dalga verisi yalnızca ECMWF'de var
+    setModel('ecmwf', true);
+    gribNotice("Dalga verisi yalnızca ECMWF IFS modelinde var; ECMWF'ye geçildi.", 5200);
+  }
   document.querySelectorAll('[data-layer]').forEach(b => b.classList.toggle('on', b.dataset.layer === key));
   if (owTile) { map.removeLayer(owTile); owTile = null; }
   if (radarLayer) { map.removeLayer(radarLayer); radarLayer = null; }
@@ -3220,40 +2053,76 @@ function setLayer(key) {
 
 /* ---------------- Model değişimi ---------------- */
 function setModel(key, auto) {
-  if (!auto) { gribAutoSwitched = false; clearTimeout(gribRetryTimer); }
-  state.model = key;
-  denseGridFailures.delete(denseGridKey());
+  if (!GRIB_SETS[key]) key = 'ecmwf';
+  if (!auto) {
+    if (key !== 'ecmwf' && state.layer === 'wave') { toast('Dalga verisi yalnızca ECMWF IFS modelinde var.'); return; }
+    if (gribBoot[key] && !gribManifests[key] && !(key === 'ecmwf' && gribSingle)) {      // daha önce bulunamadı: bir kez daha dene
+      refreshGribFromServer(key).then(ok => { if (ok) setModel(key); else toast(`${GRIB_SETS[key].label} verisi henüz yayınlanmadı.`); });
+      return;
+    }
+  }
+  clearTimeout(gribRetryTimer);
+  state.gset = key;
+  if (!auto) { try { localStorage.setItem(GSET_KEY, key); } catch (_) {} }   // otomatik geri dönüş kullanıcının seçimini ezmesin
+  gribManifest = gribManifests[key] || null;
   invalidateForecastSamples();
-  document.querySelectorAll('.mbtn[data-model]').forEach(b => b.classList.toggle('on', b.dataset.model === key));
-  document.getElementById('ctxModel').textContent = MODEL_LABEL[key];
-  if (key !== 'grib') setDataInfo(`Model: ${MODEL_LABEL[key]}`);
-  buildTimeline();                       // gün sayısı modele göre değişir (GRIB: ~15 gün)
+  updateModelButtons();
+  const cm = document.getElementById('ctxModel'); if (cm) cm.textContent = MODEL_LABEL[key];
+  buildTimeline();                       // gün sayısı modele göre değişir (ECMWF/GFS ~15 gün, ICON ~5-7 gün)
   renderMarkers();
 }
 
-/* ---------------- Arama (Open-Meteo Geocoding) ---------------- */
+/* ---------------- Arama: yerel liste + Photon (OpenStreetMap) ---------------- */
 let searchTimer = null;
 function initSearch() {
   const inp = document.getElementById('searchInp'), res = document.getElementById('searchRes');
+  let seq = 0;
+  const norm = t => String(t || '').toLocaleLowerCase('tr');
+  const localHits = q => {                                     // ağ gerektirmeyen yerel liste: Türkiye şehirleri + ülkeler
+    const t = norm(q), te = String(q).toLowerCase(), out = [];
+    for (const c of CITIES) if (norm(c.n).includes(t)) out.push({ n: c.n, lat: c.lat, lon: c.lon, sub: 'Türkiye', z: 10 });
+    for (const c of WORLD_COUNTRIES) if (norm(c.n).includes(t) || String(c.en || '').toLowerCase().includes(te)) out.push({ n: c.n, b: c.b, sub: 'Ülke' });
+    return out.slice(0, 5);
+  };
+  const photon = async (q, signal) => {                        // Photon (komoot): OpenStreetMap verisi, anahtarsız
+    const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=6`, { signal });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const d = await r.json();
+    return (d.features || []).map(f => {
+      const p = f.properties || {}, c = f.geometry && f.geometry.coordinates;
+      const name = p.name || p.city || p.county || p.state || p.country;
+      if (!name || !c || !Number.isFinite(c[0]) || !Number.isFinite(c[1])) return null;
+      const sub = [p.city && p.city !== name ? p.city : '', p.state && p.state !== name ? p.state : '', p.country && p.country !== name ? p.country : ''].filter(Boolean).join(', ');
+      return { n: String(name), lat: c[1], lon: c[0], sub, z: p.type === 'country' ? 5 : p.type === 'state' ? 7 : 10 };
+    }).filter(Boolean);
+  };
+  const show = items => {
+    res.innerHTML = items.map((it, i) => `<div class="r" data-i="${i}"><span>${esc(it.n)}</span><small>${esc(it.sub || '')}</small></div>`).join('') || '<div class="r"><span>Sonuç yok</span></div>';
+    res.classList.add('on');
+    [...res.querySelectorAll('.r[data-i]')].forEach(el => el.onclick = () => {
+      const it = items[+el.dataset.i];
+      if (!it) return;
+      res.classList.remove('on'); inp.value = it.n;
+      if (it.b) { try { map.flyToBounds(it.b, { padding: [60, 60], maxZoom: 7, duration: 1.1 }); } catch (_) {} return; }
+      map.flyTo([it.lat, it.lon], it.z || 10, { duration: 1.1 });
+      selectCity({ n: it.n, lat: it.lat, lon: it.lon });
+    });
+  };
   inp.addEventListener('input', () => {
     clearTimeout(searchTimer);
     const q = inp.value.trim();
     if (q.length < 2) { res.classList.remove('on'); return; }
+    const my = ++seq, local = localHits(q);
+    if (local.length) show(local);                              // yerel sonuçlar hemen
     searchTimer = setTimeout(async () => {
+      let remote = [];
       try {
-        const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=tr&format=json`);
-        const d = await r.json();
-        const items = d.results || [];
-        res.innerHTML = items.map(it =>
-          `<div class="r" data-lat="${it.latitude}" data-lon="${it.longitude}" data-n="${it.name}"><span>${it.name}</span><small>${it.admin1 || ''} ${it.country || ''}</small></div>`
-        ).join('') || '<div class="r"><span>Sonuç yok</span></div>';
-        res.classList.add('on');
-        [...res.querySelectorAll('.r[data-lat]')].forEach(el => el.onclick = () => {
-          map.flyTo([+el.dataset.lat, +el.dataset.lon], 10, { duration: 1.1 });
-          res.classList.remove('on'); inp.value = el.dataset.n;
-          selectCity({ n: el.dataset.n, lat: +el.dataset.lat, lon: +el.dataset.lon });
-        });
-      } catch (e) {}
+        const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 6000);
+        try { remote = await photon(q, ctl.signal); } finally { clearTimeout(tm); }
+      } catch (_) {}
+      if (my !== seq) return;
+      const near = x => local.some(l => l.lat != null && Math.abs(l.lat - x.lat) < .5 && Math.abs(l.lon - x.lon) < .5);
+      show(local.concat(remote.filter(x => !near(x))).slice(0, 8));
     }, 350);
   });
   document.addEventListener('click', e => { if (!e.target.closest('#searchWrap')) res.classList.remove('on'); });
@@ -3302,12 +2171,10 @@ function sendToKitos(text) {
 function kitosPromptText(kind) {
   const c = state.selectedCity || { n: 'Türkiye geneli' };
   const layerName = document.getElementById('ctxLayer').textContent;
-  const d = cityData[c.n];
   let wx = '';
-  if (d && d.ow) wx = `şu an ${Math.round(d.ow.main.temp)}°C, ${d.ow.weather[0].description}, rüzgar ${Math.round(d.ow.wind.speed * 3.6)} km/h`;
-  if (!wx && c.lat != null && c.lon != null) {
+  if (c.lat != null && c.lon != null) {
     const tt = interpolateDenseValue(c.lat, c.lon, 'temp'), ww = interpolateDenseValue(c.lat, c.lon, 'wind');
-    if (tt != null && ww != null) wx = `ECMWF modeline göre ${Math.round(tt)}°C, rüzgar ${Math.round(ww)} km/h`;
+    if (tt != null && ww != null) wx = `${MODEL_LABEL[state.gset]} modeline göre ${Math.round(tt)}°C, rüzgar ${Math.round(ww)} km/h`;
   }
   if (kind === 'summary') return `GakMaps üzerinde ${c.n} için ${layerName} katmanındayım${wx ? ', ' + wx : ''}. Bu durumu kısaca yorumla.`;
   if (kind === 'compare') return `${c.n} için ECMWF, GFS ve ICON modellerinin sıcaklık ve rüzgar tahminlerini karşılaştırıp hangisine daha çok güvenmem gerektiğini söyle.`;
@@ -3320,8 +2187,7 @@ async function boot() {
   initMap();
   try { offlineBaseLayer = new OfflineBaseLayer({ zIndex: 0, tileSize: 256, maxNativeZoom: 4, updateWhenIdle: true, keepBuffer: 1 }).addTo(map); } catch (e) { console.warn('Çevrimdışı altlık eklenemedi:', e?.message || e); }
   loadLandMask();
-  const gribBoot = refreshGribFromServer();            // ECMWF manifest'i hemen iste; paralel olarak arayüz kurulur
-  restoreDenseGrids();
+  const firstLoad = refreshGribFromServer();           // seçili modelin manifest'ini hemen iste; paralel olarak arayüz kurulur
   loadDetailedTurkeyBoundaries().catch(error => {
     console.warn('Detaylı Türkiye il sınırları yüklenemedi; temel sınır yedeği kullanılıyor:', error?.message || error);
     showMapStatus('Detaylı il sınırları yüklenemedi; internet/servis erişimini kontrol et.', true);
@@ -3343,12 +2209,13 @@ async function boot() {
     setTimeout(() => sendToKitos(kitosPromptText(b.dataset.p)), 1100);
   });
   setLayer(state.layer);                               // varsayılan katman (rüzgâr): düğme, çizelge, lejant, katman
-  gribBoot.then(ok => { if (!ok) gribUnavailable(); });
+  updateModelButtons();
+  { const cm = document.getElementById('ctxModel'); if (cm) cm.textContent = MODEL_LABEL[state.gset]; }
+  firstLoad.then(ok => { if (!ok) gribUnavailable(); setTimeout(probeGribSets, 800); });   // diğer modellerin yayında olup olmadığını öğren
   setInterval(() => { if (state.layer === 'radar') loadRadar(); }, 5 * 60 * 1000);
-  document.getElementById('loaderTxt').textContent = 'ECMWF verisi yükleniyor…';
+  document.getElementById('loaderTxt').textContent = 'Hava verisi yükleniyor…';
   setTimeout(hideLoader, 6500);                         // veri gecikse de açılış ekranı takılı kalmasın
 }
-function scheduleMarkerRefreshPositions() { /* Leaflet divIcon'ları pan sırasında otomatik güncellenir */ }
 /* ================= v7 ================= */
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -3433,35 +2300,13 @@ function setScalePointer(value) {
   ptr.style.display = 'block';
   lastPointer = { key, value };
 }
-const POINT_VARS = { temp: 'temperature_2m', rain: 'precipitation', wind: 'wind_speed_10m', gust: 'wind_gusts_10m' };
-const pointCache = new Map();
-async function fetchPointValue(lat, lon, layer) {
-  if (state.model === 'grib') return null;           // GRIB modunda değerler yerel ızgaradan okunur; ağ isteği yok
-  const hour = targetForecastHour(state.dayIndex);
-  const model = MODELS[state.model] || 'ecmwf_ifs';
-  const ck = `${layer}|${model}|${hour}|${lat.toFixed(2)},${lon.toFixed(2)}`;
-  if (pointCache.has(ck)) return pointCache.get(ck);
-  let url, name;
-  if (layer === 'wave') { name = 'wave_height'; url = `https://marine-api.open-meteo.com/v1/marine?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=wave_height&start_hour=${hour}&end_hour=${hour}&timezone=Europe%2FIstanbul`; }
-  else { name = POINT_VARS[layer]; url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=${name}&models=${model}&start_hour=${hour}&end_hour=${hour}&timezone=Europe%2FIstanbul`; }
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  const j = await r.json(), h = j.hourly || {};
-  const k = Object.keys(h).find(x => x !== 'time' && x.startsWith(name));
-  const v = k && Array.isArray(h[k]) ? Number(h[k][0]) : NaN;
-  const out = Number.isFinite(v) ? v : null;
-  pointCache.set(ck, out);
-  if (pointCache.size > 300) pointCache.delete(pointCache.keys().next().value);
-  return out;
-}
 function localLayerValue(lat, lon, key) {
   try {
-    if (key === 'wave' && state.model === 'grib') {                                        // GRIB: değer yoğun ızgaradan, karada gösterme
+    if (key === 'wave') {                                                                  // değer ızgaradan, karada gösterme
       const vl = pointOnLandVec(lat, lon);
       if (vl === true || (vl === null && isLandAt(lat, lon))) return null;
       return interpolateDenseValue(lat, lon, 'wave');
     }
-    if (key === 'wave') { const g = getWaveGridForKey(waveGridKey()); return g ? interpolateDenseValue(lat, lon, 'wave', g) : null; }
     return interpolateDenseValue(lat, lon, key);
   } catch (_) { return null; }
 }
@@ -3471,10 +2316,7 @@ async function updateScalePointer(latlng, pick) {
   const key = scaleLayerKey();
   if (!key || !map) return null;
   const c = latlng || map.getCenter(), lat = clamp(c.lat, -85, 85), lon = normLon(c.lng), seq = ++pointerSeq;
-  let v = localLayerValue(lat, lon, key);
-  if ((v == null || !Number.isFinite(v)) && (pick || hdShowing() || !getCurrentDenseGrid())) {
-    try { v = await fetchPointValue(lat, lon, key); } catch (_) { v = null; }
-  }
+  const v = localLayerValue(lat, lon, key);                  // tüm değerler yerel ızgaradan okunur; ağ isteği yok
   if (seq !== pointerSeq) return v;
   if (key === 'wave' && v == null) { setScalePointer(null); return v; }
   setScalePointer(v);
@@ -3489,7 +2331,7 @@ function onMapPick(e) {
     const t = targetForecastHour(state.dayIndex).replace('T', ' ');
     try {
       L.popup({ className: 'gm-pick', closeButton: false, autoPan: false, offset: [0, -2] }).setLatLng(e.latlng)
-        .setContent(`${body}<br><span style="color:var(--mu)">${esc(LAYER_TITLE[key])} · ${esc(MODEL_LABEL[state.model] || '')} · ${esc(t)}</span>`).openOn(map);
+        .setContent(`${body}<br><span style="color:var(--mu)">${esc(LAYER_TITLE[key])} · ${esc(MODEL_LABEL[state.gset] || '')} · ${esc(t)}</span>`).openOn(map);
     } catch (_) {}
   });
 }
@@ -3503,7 +2345,6 @@ function updateLegend() {
   updateLegendClassic();
 }
 function renderMarkers() { renderMarkersBase(); updateLegend(); schedulePointer(700); }
-function refreshDenseViews() { refreshDenseViewsBase(); schedulePointer(250); }
 
 /* ---------- Saat çubuğu ---------- */
 function dayLabel(offset) { const dt = new Date(); dt.setDate(dt.getDate() + offset); return `${DAYNAMES[dt.getDay()]} ${dt.getDate()}`; }
@@ -3550,12 +2391,6 @@ function initHourRow() {
 const PARTICLE_AGE = 120;
 let particleFrameT = 0, particlesHold = false, particleView = null;
 function seedParticle(p, w, h) { p.x = Math.random() * w; p.y = Math.random() * h; p.age = Math.random() * PARTICLE_AGE * .6; }
-function reseedParticles() {
-  const w = window.innerWidth, h = window.innerHeight;
-  for (const p of windParticles) seedParticle(p, w, h);
-  particleView = null;
-  try { windParticleCtx && windParticleCtx.clearRect(0, 0, w, h); } catch (_) {}
-}
 function particleViewNow() {                                               // sol-üst köşenin dünya piksel koordinatı (geçerli zumda)
   const z = Number(map.getZoom()), S = 256 * Math.pow(2, z);
   const nw = map.containerPointToLatLng([0, 0]);
@@ -3588,10 +2423,7 @@ function updateWindParticles() {
 }
 function particleGrid() {
   const g = getCurrentDenseGrid();
-  if (g && g.typed && g.typed.u) return g;
-  // Yeni saatin ağı gelene kadar aynı modelin eldeki en yakın ağı kullanılır: parçacıklar hiç beklemez.
-  const vb = viewportBox();
-  return denseGridCache.find(x => x.typed && x.typed.u && String(x.baseKey || x.key || '').split('|')[0] === state.model && (!vb || boxCovered(x, vb))) || null;
+  return g && g.typed && g.typed.u ? g : null;
 }
 function drawWindParticles() {
   windAnimationFrame = null;
@@ -3684,90 +2516,6 @@ function bindParticleEvents() {
   map.on('zoomend', () => { particlesHold = false; });
 }
 
-/* ---------- Dalga: HD yoksa yedek ağ artık görünüme göre ve tüm dünyada ---------- */
-function waveGridKey() { return `wave-v2|${targetForecastHour(state.dayIndex)}`; }
-function waveCovers(g, vb, want) {
-  if (!g || !g.spec) return false;
-  const north = g.minLat + (g.rows - 1) * g.spec.latStep, span = (g.cols - 1) * g.spec.lonStep;
-  if (vb.south < g.minLat - 1e-6 || vb.north > north + 1e-6) return false;
-  const lonOk = vb.lonSpan >= 330 ? span >= 330 : (((vb.west - g.minLon) % 360 + 360) % 360 + vb.lonSpan <= span + 1e-6);
-  return lonOk && g.spec.lonStep <= want.step * 1.7;
-}
-function buildWaveLayout(vb) {
-  const padLat = (vb.north - vb.south) * .18, world = vb.lonSpan >= 330;
-  const south = clamp(vb.south - padLat, -78, 80), north = clamp(vb.north + padLat, -78, 80);
-  const west = world ? -180 : vb.west - vb.lonSpan * .18, span = world ? 360 : Math.min(360, vb.lonSpan * 1.36);
-  let step = clamp(Math.round(Math.sqrt((north - south) * span * .6 / 560) * 4) / 4, 0.5, 8), layout = null;
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const rows = Math.floor((north - south) / step) + 1, cols = Math.floor(span / step) + 1, points = [];
-    const isSea = (la, lo) => { const f = landFractionAt(la, lo); return f == null || f < .5; };
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const lat = south + r * step, lon = normLon(west + c * step);
-      if (isSea(lat, lon) || isSea(lat + step, lon) || isSea(lat - step, lon) || isSea(lat, lon + step) || isSea(lat, lon - step)) points.push({ index: r * cols + c, lat: clamp(lat, -80, 80), lon });
-    }
-    layout = { minLat: south, minLon: west, step, rows, cols, points };
-    if (points.length <= 720) break;
-    step = clamp(Math.round(step * 1.3 * 4) / 4, .5, 12);
-  }
-  return layout;
-}
-async function ensureWaveGrid(force = false) {
-  const key = waveGridKey(), vb = viewportBox();
-  if (!vb) return null;
-  const layout = buildWaveLayout(vb);
-  if (!force && waveGrid?.key === key && waveCovers(waveGrid, vb, layout)) return waveGrid;
-  const reqKey = `${key}|${layout.minLat.toFixed(1)},${layout.minLon.toFixed(1)},${layout.step}`;
-  if (waveRequests.has(reqKey)) return waveRequests.get(reqKey);
-  if (!force && Date.now() - (waveFailures.get(key) || 0) < 4 * 60 * 1000) return null;
-  const hour = targetForecastHour(state.dayIndex);
-  const promise = (async () => {
-    const count = layout.rows * layout.cols;
-    const waveArr = new Float32Array(count).fill(NaN), dirArr = new Float32Array(count).fill(NaN), perArr = new Float32Array(count).fill(NaN);
-    const batches = [];
-    for (let i = 0; i < layout.points.length; i += 50) batches.push(layout.points.slice(i, i + 50));
-    let cursor = 0, done = 0, failed = 0, first = '';
-    showMapStatus(`Dalga tahmini alınıyor: 0/${layout.points.length} nokta…`, false);
-    async function worker() {
-      while (cursor < batches.length) {
-        const batch = batches[cursor++];
-        try {
-          const res = await requestWaveBatch(batch, hour);
-          for (const r of res) { waveArr[r.index] = r.wave; dirArr[r.index] = r.dir; perArr[r.index] = r.per; }
-        } catch (e) { failed++; if (!first) first = String(e?.message || e); }
-        finally {
-          done += batch.length;
-          if (waveGridKey() === key && waveActive()) showMapStatus(`Dalga tahmini: ${done}/${layout.points.length} nokta${failed ? ` · ${failed} grup atlandı` : ''}`, failed > 0);
-        }
-      }
-    }
-    await Promise.all(Array.from({ length: Math.min(2, batches.length) }, worker));
-    let valid = 0;
-    for (let i = 0; i < count; i++) if (Number.isFinite(waveArr[i])) valid++;
-    if (!valid) throw new Error(first || 'Bu zaman için dalga verisi yok (deniz modeli yaklaşık 8 günden ötesini üretmez)');
-    const grid = {
-      key, model: 'wave', hour, global: false, wrapLon: false, spec: { latStep: layout.step, lonStep: layout.step },
-      minLat: layout.minLat, minLon: layout.minLon, rows: layout.rows, cols: layout.cols,
-      samples: [], typed: { wave: waveArr, direction: dirArr, period: perArr }
-    };
-    if (waveGridKey() === key) {
-      waveGrid = grid; waveFailures.delete(key);
-      if (waveActive()) {
-        if (forecastLayer && map?.hasLayer(forecastLayer)) forecastLayer.redraw();
-        updateLegend(); schedulePointer(200);
-        showMapStatus(`Dalga (yedek ağ): ${valid.toLocaleString('tr-TR')} deniz noktası · Open-Meteo Marine`, false);
-        setTimeout(() => { if (waveGrid?.key === key && waveActive()) showMapStatus(''); }, 2600);
-      }
-    }
-    return grid;
-  })().catch(error => {
-    waveFailures.set(key, Date.now());
-    if (waveGridKey() === key && waveActive()) showMapStatus(`Dalga tahmini alınamadı: ${String(error?.message || 'bağlantı hatası').slice(0, 140)}`, true);
-    return null;
-  }).finally(() => waveRequests.delete(reqKey));
-  waveRequests.set(reqKey, promise);
-  return promise;
-}
-
 /* ---------- Ülke listesi (dünya sınırlarından) ---------- */
 let WORLD_COUNTRIES = [];
 function buildCountryList(geo) {
@@ -3843,7 +2591,6 @@ function renderSettingsView() {
   $('mSub').innerHTML = `
     <div class="msecT">Harita Ayarları</div>
     <button class="mrow" data-act="toggle" data-k="particles"><span><b>Rüzgâr animasyonu</b><small>Akan parçacıkları aç / kapat</small></span><span class="sp">${tg(settings.particles)}</span></button>
-    <button class="mrow" data-act="toggle" data-k="hd"><span><b>HD katman</b><small>${hdModuleFailed ? 'Yüklenemedi · standart ağ kullanılıyor' : 'Modelin tam çözünürlüğü (deneysel)'}</small></span><span class="sp">${tg(hdEnabled && !hdModuleFailed)}</span></button>
     <button class="mrow" data-act="toggle" data-k="borders"><span><b>Sınır çizgileri</b><small>Ülke ve il sınırlarını göster</small></span><span class="sp">${tg(settings.borders)}</span></button>
     <button class="mrow" data-act="toggle" data-k="fade"><span><b>Yakınlaşınca rengi soldur</b><small>Yakın zumda altlık haritası net görünür</small></span><span class="sp">${tg(settings.fade !== false)}</span></button>
     <button class="mrow" data-act="toggle" data-k="relief"><span><b>Kabartma ve kara katmanı</b><small>Karada kabartma, denizde canlı renk (Windy tarzı)</small></span><span class="sp">${tg(settings.relief !== false)}</span></button>
@@ -3883,7 +2630,7 @@ function renderSubsView() {
 }
 const POLICIES = [
   { t: 'Gizlilik Politikası', h: `<p>GakMaps hesap açmanızı gerektirmez ve cihazınızın konumunu otomatik olarak istemez.</p>
-    <p>Harita ve tahmin verisi için tarayıcınız ECMWF hava verisini GitHub Pages üzerinden indirir; görüntülediğiniz alanın koordinatları ve saat bilgisi harita karosu (Esri), radar (RainViewer) ve — Open-Meteo modellerini seçerseniz — Open-Meteo sağlayıcılarına gönderilir; arama kutusuna yazdığınız yer adları Open-Meteo Geocoding'e iletilir. Bu servisler IP adresinizi teknik olarak görebilir.</p>
+    <p>Harita ve tahmin verisi için tarayıcınız ECMWF, NOAA GFS ve DWD ICON hava verisini kendi veri sitemizden (GitHub Pages) indirir; görüntülediğiniz alanın koordinatları ve saat bilgisi harita karosu (Esri) ve radar (RainViewer) servislerine gönderilir; arama kutusuna yazdığınız yer adları yer arama servisine (Photon / OpenStreetMap) iletilir. Bu servisler IP adresinizi teknik olarak görebilir.</p>
     <p>Birim tercihleri, favoriler ve ayarlar yalnızca tarayıcınızda (yerel depolama) saklanır; sunucularımıza gönderilmez. Reklam veya izleme amaçlı çerez kullanmıyoruz.</p>
     <p>Kitos asistanına yazdığınız mesajlar yanıt üretmek için Ownius altyapısına ve yapay zekâ sağlayıcısına iletilir. Kitos'a kişisel veya gizli bilgi yazmamanızı öneririz.</p>` },
   { t: 'Kullanım Koşulları', h: `<p>GakMaps kişisel ve bilgilendirme amaçlı sunulur. Hizmet "olduğu gibi" verilir; kesintisiz veya hatasız çalışacağı garanti edilmez.</p>
@@ -3892,9 +2639,8 @@ const POLICIES = [
   { t: 'Tahmin Sorumluluk Reddi', h: `<p>Haritadaki değerler sayısal hava modellerinin (ECMWF, NOAA GFS, DWD ICON) çıktısıdır; gözlem veya resmî uyarı değildir. Modeller yanılabilir, özellikle ileri tarihlerde ve yerel olaylarda sapma büyür.</p>
     <p>Şimşek, fırtına ve kar katmanları sensör verisi değil, model değişkenlerinden hesaplanan tahmin göstergeleridir.</p>
     <p>Can ve mal güvenliğini ilgilendiren kararlar için bulunduğunuz ülkenin resmî meteoroloji servisinin uyarılarını esas alın. GakMaps'in verdiği bilgilere dayanan kararlardan doğan zararlardan sorumluluk kabul edilmez.</p>` },
-  { t: 'Veri Kaynakları ve Atıf', h: `<p>Ana hava verisi: <b>ECMWF IFS açık verisi</b> (CC BY 4.0, GRIB2'den GakMaps tarafından ızgaraya dönüştürülmüş ve değiştirilmiştir). Alternatif modeller: <b>Open-Meteo.com</b> (CC BY 4.0) üzerinden ECMWF, NOAA NCEP GFS, DWD ICON.</p>
-    <p>Radar: RainViewer. Harita altlığı: Esri, HERE, Garmin ve OpenStreetMap katkıcıları (ODbL). Sınırlar: Natural Earth.</p>
-    <p>HD katman: Open-Meteo weather-map-layer kütüphanesi (GPL-2.0).</p>` },
+  { t: 'Veri Kaynakları ve Atıf', h: `<p>Hava verisi: <b>ECMWF IFS açık verisi</b> (CC BY 4.0), <b>NOAA/NCEP GFS</b> (ABD kamu verisi) ve <b>DWD ICON</b> (Deutscher Wetterdienst, CC BY 4.0); GRIB2'den GakMaps tarafından ızgaraya dönüştürülmüş ve değiştirilmiştir.</p>
+    <p>Radar: RainViewer. Harita altlığı: Esri, HERE, Garmin ve OpenStreetMap katkıcıları (ODbL). Sınırlar: Natural Earth. Yer arama: Photon (komoot) ve OpenStreetMap katkıcıları (ODbL).</p>` },
   { t: 'Abonelik ve İade', h: `<p>Abonelikler seçilen dönem sonunda yenilenir ve dönem bitmeden istediğiniz zaman iptal edilebilir; iptal sonrası dönem sonuna kadar kullanım sürer.</p>
     <p>İade ve cayma hakları, satın alma sırasında gösterilen koşullara ve yürürlükteki tüketici mevzuatına tabidir. Fiyatlar vergiler dâhil Türk lirası olarak gösterilir.</p>` },
   { t: 'KVKK Aydınlatma Metni', h: `<p>Kişisel verileriniz 6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında, hizmeti sunmak, güvenliği sağlamak ve yasal yükümlülükleri yerine getirmek amacıyla ve yalnızca gerekli ölçüde işlenir.</p>
@@ -3921,35 +2667,25 @@ function renderFavsView() {
     <div class="msecT">Kayıtlı konumlar</div>
     ${favs.length ? favs.map((f, i) => `<div class="mrow"><button data-act="favgo" data-i="${i}" style="flex:1;text-align:left"><b>${esc(f.n)}</b><small>${f.lat.toFixed(2)}, ${f.lon.toFixed(2)}</small></button><button data-act="favdel" data-i="${i}" title="Sil" style="color:var(--red);font-size:18px">×</button></div>`).join('') : '<div class="mnote">Henüz favori yok. Aramadan bir yer seç ya da haritayı kaydırıp ekle.</div>'}`;
 }
-async function renderWeatherView() {
+function renderWeatherView() {
   const sub = $('mSub'), loc = menuLocation(), favs = getFavs();
   const isFav = favs.some(f => Math.abs(f.lat - loc.lat) < .02 && Math.abs(f.lon - loc.lon) < .02);
-  sub.innerHTML = `<div class="mnote">${esc(loc.n)} için tahmin alınıyor…</div>`;
-  try {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,weather_code`
-      + `&hourly=temperature_2m,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max&forecast_days=7&timezone=auto`;
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const d = await r.json();
-    if (menuView !== 'weather') return;
-    const cu = d.current || {}, T = v => formatUnitValue('temp', v, settings.temp, false) + '°', W = v => formatUnitValue('wind', v, settings.wind, true);
-    const nowIso = (cu.time || '').slice(0, 13);
-    let h0 = (d.hourly?.time || []).findIndex(t => t.slice(0, 13) >= nowIso); if (h0 < 0) h0 = 0;
-    const hours = [];
-    for (let i = h0; i < Math.min(h0 + 24, (d.hourly?.time || []).length); i += 2) hours.push(`<div><small>${d.hourly.time[i].slice(11, 16)}</small>${T(d.hourly.temperature_2m[i])}<small>${d.hourly.precipitation_probability?.[i] ?? 0}%</small></div>`);
-    const days = (d.daily?.time || []).map((t, i) => {
-      const dt = new Date(t + 'T12:00:00');
-      return `<div class="mrow"><span>${i === 0 ? 'Bugün' : DAYNAMES[dt.getDay()] + ' ' + dt.getDate()}<small>${esc(wmoDescriptionTR(d.daily.weather_code[i]))}</small></span><span class="sp">${T(d.daily.temperature_2m_min[i])} / ${T(d.daily.temperature_2m_max[i])}<small style="color:var(--cy);margin:0 0 0 4px">${(d.daily.precipitation_sum[i] ?? 0) > 0 ? formatUnitValue('rain', d.daily.precipitation_sum[i], settings.rain, true) : ''}</small></span></div>`;
-    }).join('');
-    sub.innerHTML = `
-      <div class="chips"><button data-act="layer" data-l="radar" class="${state.layer === 'radar' ? 'on' : ''}">Radar</button><button data-act="layer" data-l="temp" class="${state.layer === 'temp' ? 'on' : ''}">Sıcaklık haritası</button><button data-act="favtoggle" data-n="${esc(loc.n)}" data-lat="${loc.lat}" data-lon="${loc.lon}" style="margin-left:auto">${isFav ? '★ Favori' : '☆ Favorilere ekle'}</button></div>
-      <div class="wxbig"><div class="t">${T(cu.temperature_2m)}</div><div class="d"><b>${esc(loc.n)}</b>${esc(wmoDescriptionTR(cu.weather_code))}<br>Hissedilen ${T(cu.apparent_temperature)}</div></div>
-      <div class="wxgrid"><div><small>Nem</small>${Math.round(cu.relative_humidity_2m ?? 0)}%</div><div><small>Rüzgâr</small>${esc(W(cu.wind_speed_10m))}</div><div><small>Hamle</small>${esc(W(cu.wind_gusts_10m))}</div><div><small>Model</small>Open-Meteo</div></div>
-      <div class="msecT">Saatlik (24 saat)</div><div class="wxhours">${hours.join('')}</div>
-      <div class="msecT">7 günlük</div><div class="wxdays">${days}</div>`;
-  } catch (e) {
-    if (menuView === 'weather') sub.innerHTML = `<div class="mnote">Tahmin alınamadı (${esc(String(e?.message || e).slice(0, 80))}). İnternet bağlantını kontrol edip tekrar dene.</div>`;
-  }
+  const g = getCurrentDenseGrid(), meta = localGribMeta || {};
+  const T = v => formatUnitValue('temp', v, settings.temp, false) + '°', W = v => formatUnitValue('wind', v, settings.wind, true);
+  const val = k => { try { const v = g ? interpolateDenseValue(loc.lat, loc.lon, k, g) : null; return Number.isFinite(v) ? v : null; } catch (_) { return null; } };
+  const t = val('temp'), wind = val('wind'), gust = val('gust'), rain = val('rain'), dir = val('direction');
+  const DIRS = ['K', 'KKD', 'KD', 'DKD', 'D', 'DGD', 'GD', 'GGD', 'G', 'GGB', 'GB', 'BGB', 'B', 'BKB', 'KB', 'KKB'];
+  const dirTxt = dir == null ? '' : ' ' + DIRS[Math.round(dir / 22.5) % 16];
+  const when = gribTimeText(meta.validTime), label = MODEL_LABEL[state.gset] || '';
+  const tile = (name, body) => `<div><small>${name}</small>${body}</div>`;
+  const rainTxt = rain == null ? '—' : (rain < .05 ? 'Yok' : esc(formatUnitValue('rain', rain, settings.rain, true)) + '/sa');
+  const chips = `<div class="chips"><button data-act="layer" data-l="radar" class="${state.layer === 'radar' ? 'on' : ''}">Radar</button><button data-act="layer" data-l="temp" class="${state.layer === 'temp' ? 'on' : ''}">Sıcaklık haritası</button><button data-act="favtoggle" data-n="${esc(loc.n)}" data-lat="${loc.lat}" data-lon="${loc.lon}" style="margin-left:auto">${isFav ? '★ Favori' : '☆ Favorilere ekle'}</button></div>`;
+  if (!g) { sub.innerHTML = `${chips}<div class="mnote">${esc(label)} verisi yükleniyor… Veri gelince bu panel kendiliğinden güncellenir.</div>`; return; }
+  sub.innerHTML = `
+    ${chips}
+    <div class="wxbig"><div class="t">${t == null ? '—' : T(t)}</div><div class="d"><b>${esc(loc.n)}</b>${esc(label)} · ${esc(when || '—')} (TSİ)<br>2 m sıcaklık</div></div>
+    <div class="wxgrid">${tile('Rüzgâr', wind == null ? '—' : esc(W(wind)) + dirTxt)}${tile('Hamle', gust == null ? '—' : esc(W(gust)))}${tile('Yağış', rainTxt)}${tile('Model', esc(label))}</div>
+    <div class="mnote">Değerler seçili modelin ızgarasından, haritada gösterilen zaman için okunur. Zamanı alttaki çubuktan değiştir; modeli ECMWF / GFS / ICON düğmelerinden seç.</div>`;
 }
 function handleMenuAct(act, el) {
   switch (act) {
@@ -3962,7 +2698,6 @@ function handleMenuAct(act, el) {
       else if (k === 'borders') setBorders(!settings.borders);
       else if (k === 'fade') setFade(settings.fade === false);
       else if (k === 'relief') setRelief(settings.relief === false);
-      else if (k === 'hd') setHdEnabled(!hdEnabled);
       refreshSettingsView(); break;
     }
     case 'unit': cycleUnit(el.dataset.q, el.dataset.u); break;
