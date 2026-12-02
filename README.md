@@ -21,6 +21,10 @@ Yalnızca alan adı ücreti (zaten aldın) var.
   altına yazılır; üçünün şeması aynıdır. GFS/ICON'da yakın adımlar (≤72 sa) 0,5°, sonrası 1°; GFS 15 gün, ICON 5–7,5 gün
   (06/18 UTC çalıştırmaları 120 sa, 00/12 UTC 180 sa). Dalga verisi yalnızca ECMWF'dedir.
 - GFS/ICON isteğe bağlıdır: biri indirilemezse ECMWF yine yayınlanır, uygulama o modeli gizler; sonraki çalışmada yeniden denenir.
+- **Nokta serileri (hava paneli grafiği):** `scripts/build_series.py` her model için 15 günlük serileri 2° düğümlere çıkarıp
+  20°×20° döşemelere yazar (`series/<model>/index.json`, `series/<model>/<tx>_<ty>.bin`; alanlar t2m, u10, v10, gust, rain, snow).
+  Uygulama yalnızca tıklanan konumun döşemesini (~100–200 kB) okur; 85 adım dosyasını (~400 MB) indirmek gerekmez.
+  ECMWF ≈ 20 MB, GFS ≈ 20 MB, ICON ≈ 10 MB ek yer tutar. Seri üretimi başarısız olursa harita yine yayınlanır, panel yalnızca anlık değerleri gösterir.
 - `world_grib_grid.json` her zaman "şu an"a en yakın adımdır (tek dosya yedeği).
 - `manifest.json` çalıştırma (run) zamanını ve bütün adımların listesini verir (`steps/s000.json`, `s003.json` …).
 - `app/index.html` (GakMaps uygulaması) her yayında sitenin köküne kopyalanır: uygulama ve veri **aynı adresten** sunulur
@@ -50,8 +54,10 @@ Sonrası otomatik: her 3 saatte bir bakar, yeni ECMWF çalıştırması (00/12 U
 app/index.html                    GakMaps uygulaması (tek dosya, Leaflet)
 scripts/build_grib.py             ECMWF GRIB2 → JSON ızgaralar + manifest + site
 scripts/build_extra.py            NOAA GFS + DWD ICON → aynı şemada JSON ızgaralar (gfs/, icon/) ve --plan (yeni run var mı?)
+scripts/build_series.py           adım dosyalarından nokta serileri (series/<model>/…): hava paneli grafiği için küçük döşemeler
 tests/test_pipeline.py            sentetik veriyle ECMWF mantık testleri (gerçek eccodes gerekmez)
 tests/test_extra.py               sahte sunucu + sahte eccodes ile GFS/ICON testleri
+tests/test_series.py              sentetik adımlardan seri döşemelerini üretip değerleri doğrular
 .github/workflows/update-data.yml her 3 saatte kontrol; app/ veya scripts/ değişince de çalışır
 supabase/functions/gak-ai/        Kitos yapay zekâ vekili (Supabase Edge Function; anahtar sunucuda kalır)
 ```
@@ -79,6 +85,7 @@ python scripts/build_grib.py --out site --local ./grib      # ./grib içindeki *
 python scripts/build_grib.py --out site --max-step 24       # indirip hızlı deneme
 python tests/test_pipeline.py                               # sentetik veriyle mantık testi
 python tests/test_extra.py                                  # GFS/ICON mantık testi
+python tests/test_series.py                                 # seri döşemeleri testi
 python scripts/build_extra.py --model gfs --out site/gfs --max-step 12    # GFS'i indirip hızlı deneme
 python scripts/build_extra.py --model icon --out site/icon --max-step 12  # ICON'u indirip hızlı deneme
 ```
