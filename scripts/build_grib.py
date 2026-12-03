@@ -180,6 +180,22 @@ def regrid(values, lats, lons, lat_t, lon_t):
 # ---------------------------------------------------------------------------
 # Türetilmiş alanlar
 # ---------------------------------------------------------------------------
+SNOWACC_CAP = 400.0                         # cm; uint8 karekök sıkıştırmanın tavanı
+
+
+def accum_step(cum, rate, prev_s, s):
+    """Birikimli alanı (cm) bir adım ilerletir: cum += hız (cm/sa) x aralık (sa). NaN = 0 sayılır."""
+    inc = np.nan_to_num(np.asarray(rate, dtype=np.float32), nan=0.0) * float(s - prev_s)
+    return inc if cum is None else (cum + inc).astype(np.float32)
+
+
+def snowacc_pack(arr):
+    """Birikimli kar (cm) -> uint8 (karekök sıkıştırma, 0..SNOWACC_CAP cm) -> base64. Çözme: cm = CAP * (q/255)^2."""
+    a = np.clip(np.nan_to_num(np.asarray(arr, dtype=np.float64), nan=0.0), 0.0, SNOWACC_CAP)
+    q = np.rint(255.0 * np.sqrt(a / SNOWACC_CAP)).astype(np.uint8)
+    return base64.b64encode(q.tobytes()).decode("ascii")
+
+
 def rate_from_accum(accum, to_mm):
     """Birikimli alandan (adım 0'dan beri) 'önceki ara adımın ortalaması' hızını (birim/saat) üretir."""
     if not accum:
@@ -274,10 +290,20 @@ def process(messages, out, base, near_until, far, source_label, now):
     steps = sorted(acc["2t"])
     kfar = int(round(far / base))
     entries, total_bytes = [], 0
+    snow_cum, snow_prev = None, 0                            # v11m: başlangıçtan beri toplam kar (cm), uygulama "şimdi -> seçilen zaman" farkını alır
     for s in steps:
         k = 1 if s <= near_until else kfar
         grid = base * k
-        fields = {key: arr[::k, ::k] for key, arr in build_step_fields(acc, s, rain, snow).items()}
+        base_f = build_step_fields(acc, s, rain, snow)
+        if "snow" in base_f:
+            if s == 0:
+                snow_cum, snow_prev = np.zeros(base_f["snow"].shape, np.float32), 0
+            else:
+                snow_cum = accum_step(snow_cum, base_f["snow"], snow_prev, s); snow_prev = s
+        if snow_cum is not None:
+            base_f["snowacc"] = snow_cum
+        fields = {key: arr[::k, ::k] for key, arr in base_f.items()}
+        snowacc = fields.pop("snowacc", None)
         rows, cols = len(lat_t[::k]), len(lon_t[::k])
         layers = layers_for(fields)
         payload = {
@@ -299,6 +325,9 @@ def process(messages, out, base, near_until, far, source_label, now):
             "layers": layers,
             "fields": {key: encode(arr, key) for key, arr in fields.items()},
         }
+        if snowacc is not None:
+            payload["fields8"] = {"snowacc": snowacc_pack(snowacc)}      # 8 bit karekök sıkıştırmalı toplam kar
+            payload["cap8"] = {"snowacc": SNOWACC_CAP}
         rel = f"steps/s{s:03d}.json"
         write_json(out / rel, payload)
         size = (out / rel).stat().st_size
