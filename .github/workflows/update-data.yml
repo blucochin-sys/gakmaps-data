@@ -57,12 +57,12 @@ jobs:
       - name: NOAA GFS indir ve işle
         if: steps.build.outputs.changed == 'true'
         continue-on-error: true
-        run: python scripts/build_extra.py --model gfs --out site/gfs --site-root site --max-site-mb 850
+        run: python scripts/build_extra.py --model gfs --out site/gfs --site-root site --max-site-mb 900
 
       - name: DWD ICON indir ve işle
         if: steps.build.outputs.changed == 'true'
         continue-on-error: true
-        run: python scripts/build_extra.py --model icon --out site/icon --site-root site --max-site-mb 850
+        run: python scripts/build_extra.py --model icon --out site/icon --site-root site --max-site-mb 900
 
       # Hava paneli grafiği için nokta serileri (küçük döşemeler). İsteğe bağlı: başarısız olursa harita yine yayınlanır.
       - name: Nokta serilerini üret (series/)
