@@ -501,6 +501,11 @@ html,body,.leaflet-container{background:#0a1220}
   .tlv .tl b{font-size:9.5px}
   .tlv .tl small{font-size:8.5px}
 }
+
+/* v11m: toplam kar açıklama satırı */
+#scale.hascap{flex-wrap:wrap}
+#scale .scap{flex:0 0 100%;padding:0 3px 3px;font-size:9.5px;line-height:1.2;color:#9fb3d1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scale.hascap .sunit{height:20px}
 </style>
 </head>
 <body>
@@ -582,7 +587,7 @@ html,body,.leaflet-container{background:#0a1220}
   </div>
   <div id="attrib">
     <span id="attribData">Hava verisi yükleniyor…</span>
-    <span id="attribCred">GakMaps v11l · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
+    <span id="attribCred">GakMaps v11m · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
   </div>
 </div>
 
@@ -1198,7 +1203,7 @@ function buildGribGrid(raw) {
   const u10 = decodeInt16Field(f.u10, count, Number(sc.u10) || 10);
   const v10 = decodeInt16Field(f.v10, count, Number(sc.v10) || 10);
   const opt = name => (f[name] ? decodeInt16Field(f[name], count, Number(sc[name]) || 1) : null);   // v3 dosyalarındaki isteğe bağlı alanlar
-  const gustMs = opt('gust'), rainMm = opt('rain'), snowCm = opt('snow'), capeJ = opt('cape'), swh = opt('swh'), mwp = opt('mwp');
+  const gustMs = opt('gust'), rainMm = opt('rain'), snowCm = opt('snow'), capeJ = opt('cape'), swh = opt('swh'), mwp = opt('mwp'), snowAccCm = opt('snowacc');
   const wind = new Float32Array(count), direction = new Float32Array(count), wave = new Float32Array(count);
   const uk = new Float32Array(count), vk = new Float32Array(count);
   let gustMax = 0;
@@ -1244,6 +1249,7 @@ function buildGribGrid(raw) {
   if (snow) typed.snow = snow;
   if (snowCm) typed.snowCm = snowCm;                                        // v11k: ham kar (su eşdeğeri, mm/sa) yağış türü için
   if (capeJ) typed.capeJ = capeJ;
+  if (snowAccCm) typed.snowAcc = snowAccCm;                                  // v11m: başlangıçtan beri toplam kar (cm)
   if (storm) { typed.storm = storm; typed.lightning = lightning; }
   if (period) typed.period = period;
   return {
@@ -1337,6 +1343,7 @@ async function fetchGribStep(file) {
     const raw = await gribFetchJson(file + (run ? '?r=' + encodeURIComponent(run) : ''), { timeout: 75000 });   // ?r= → yeni çalıştırmada eski önbellek karışmaz
     const grid = buildGribGrid(raw);
     grid.key = `${LOCAL_GRIB_KEY}|${file}`;
+    grid.valid = raw.validTime || '';
     delete raw.fields;                                           // base64 alanlar çözüldü; bellekte tutma
     const item = { grid, raw };
     gribStepCache.set(file, item);
@@ -1444,6 +1451,7 @@ function applyGribItem(item, pick) {
   localGribGrid = item.grid; localGribMeta = item.raw; localGribError = '';
   gribActiveKey = item.grid.key;
   denseWeatherGrid = item.grid;
+  if (state.layer === 'snow') snowPrepare(item.grid);
   if (forecastLayer && map?.hasLayer(forecastLayer)) forecastLayer.redraw();
   updateLegend(); updateWindParticles();
   const st = gribStatusText(pick);
@@ -1805,7 +1813,7 @@ function interpolateDenseValue(lat, lon, key, grid = getCurrentDenseGrid()) {
 const LAYER_STYLE = {
   temp: { min: -40, max: 50, sqrt: false }, rain: { min: 0, max: 36, sqrt: true },
   wind: { min: 0, max: 150, sqrt: false }, gust: { min: 0, max: 150, sqrt: false },
-  storm: { min: 0, max: 1, sqrt: false }, snow: { min: 0, max: 1, sqrt: false },
+  storm: { min: 0, max: 1, sqrt: false }, snow: { min: 0, max: 150, sqrt: true },
   lightning: { min: 0, max: 1, sqrt: false }, wave: { min: 0, max: 12, sqrt: true }
 };
 const LUT_N = 1024, layerLutCache = Object.create(null);
@@ -1816,7 +1824,8 @@ function layerAlpha(key, v) {
   if (key === 'wind') return clamp(.82 + v / 100 * .12, .82, .95);   // v11j: canlı, opak renk (Windy gibi)
   if (key === 'gust') return clamp(.82 + v / 120 * .12, .82, .95);
   if (key === 'wave') return v < .03 ? 0 : clamp(.55 + v / 8 * .35, .5, .92);
-  return smooth01(.1, .22, v) * clamp(.4 + v * .5, .4, .9);                                          // storm / snow / lightning
+  if (key === 'snow') return v < .05 ? 0 : clamp(smooth01(.05, .6, v) * .6 + clamp(v / 12, 0, 1) * .3, 0, .93);   // v11m: toplam yeni kar (cm)
+  return smooth01(.1, .22, v) * clamp(.4 + v * .5, .4, .9);                                          // storm / lightning
 }
 function layerNorm(key, v) {
   const st = LAYER_STYLE[key] || LAYER_STYLE.rain;
@@ -1877,7 +1886,7 @@ const RASTER_RAMPS = {
   storm: [[.12,48,95,190],[.28,28,175,225],[.45,35,200,130],[.62,240,224,54],[.8,255,134,35],[1,236,38,51]],
   lightning: [[.12,70,60,150],[.3,120,90,220],[.5,200,120,255],[.7,255,200,60],[1,255,255,200]],
   wave: [[0,40,70,170],[.5,38,145,255],[1,32,210,185],[2,210,230,60],[3.5,255,145,28],[6,238,47,38],[9,166,48,200]],
-  snow: [[.12,40,111,185],[.3,37,173,213],[.5,130,222,242],[.72,226,247,255],[1,255,255,255]]
+  snow: [[.2,175,218,255],[1,125,188,255],[3,72,138,250],[7,62,92,236],[12,122,72,232],[20,192,72,216],[35,236,98,186],[60,255,172,216],[100,255,232,246],[150,255,255,255]]
 };
 function rampColor(value, ramp) {
   if (value <= ramp[0][0]) return ramp[0].slice(1);
@@ -1924,7 +1933,7 @@ function drawForecastTile(canvas, coords, layerKey) {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, T, T);
   const grid = getCurrentDenseGrid();
-  const arr = grid && grid.typed ? grid.typed[layerKey] : null;
+  const arr = grid && grid.typed ? grid.typed[layerKey === 'snow' ? 'snowNew' : layerKey] : null;
   if (!arr) return;
   const n = Math.pow(2, coords.z) * T;
   const rows = grid.rows, cols = grid.cols, latStep = grid.spec.latStep, lonStep = grid.spec.lonStep;
@@ -2048,6 +2057,8 @@ uniform vec4 uGrid;        // lonStep, latStep, gridRef, xBase
 uniform ivec3 uSize;       // sütun, satır, bayraklar (1: sarma, 2: mercator)
 uniform vec2 uPatOff;
 uniform float uCell;
+uniform int uMode;         // 0 yağış, 1 şimşek, 2 fırtına, 3 yeni kar, 4 sıcaklık
+uniform float uMin, uInvR;
 out vec4 oc;
 float mk(float x) {
   x = abs(x);
@@ -2102,7 +2113,26 @@ void main() {
     acc += wy[j] * row;
   }
   float s = max(acc.r, 0.);
-  float t = clamp(s * uInvSq, 0., 1.);
+  float t;
+  if (uMode == 0 || uMode == 3) t = clamp(s * uInvSq, 0., 1.);
+  else if (uMode == 4) t = clamp((acc.r - uMin) * uInvR, 0., 1.);
+  else {
+    float rn = s, gu = max(acc.g, 0.), cp = max(acc.b, 0.) * 1000.;
+    float v;
+    if (uMode == 1) {
+      float base = clamp((cp - 300.) / 1700., 0., 1.);
+      float tw = max(smoothstep(.12, .45, rn), smoothstep(26., 42., gu));
+      v = base * (.4 + .5 * tw);
+    } else {
+      float trig = max(smoothstep(.2, .6, rn), smoothstep(34., 46., gu));
+      float va = clamp((cp - 250.) / 1600. * .66, 0., .66) * trig;
+      float vb = smoothstep(48., 60., gu) * clamp(.18 + (gu - 55.) / 100. * .35, .18, .60);
+      float vc = .34 * smoothstep(40., 50., gu) * smoothstep(1., 2.5, rn);
+      float vd = .48 * smoothstep(550., 800., cp) * smoothstep(.5, 1.4, rn);
+      v = max(max(va, vb), max(vc, vd));
+    }
+    t = clamp(v, 0., 1.);
+  }
   vec4 col = texture(uLut, vec2((t * 1023. + .5) / 1024., .5));
   if (col.a < .004) { oc = vec4(0.); return; }
   col.a *= uAlpha;
@@ -2111,7 +2141,7 @@ void main() {
   float frac = clamp(sw / max(rain, .001), 0., 1.);
   float tc = acc.b, cape = acc.a * 1000.;
   int ty = 0;
-  if (rain >= ${PT.min.toFixed(2)}) {
+  if (uMode == 0 && rain >= ${PT.min.toFixed(2)}) {
     if (cape >= ${PT.hailCape.toFixed(1)} && rain >= ${PT.hailRain.toFixed(1)} && frac < ${PT.mix.toFixed(2)} && tc >= ${PT.hailTmin.toFixed(1)} && tc <= ${PT.hailTmax.toFixed(1)}) ty = 5;
     else if (frac >= ${PT.snow.toFixed(2)} && tc <= ${PT.snowTmax.toFixed(1)}) ty = 3;
     else if (frac >= ${PT.sleet.toFixed(2)}) ty = 2;
@@ -2164,6 +2194,8 @@ function glRainSupported() {
   } catch (e) { console.warn('WebGL yağış katmanı kullanılamıyor, CPU çizimine dönülüyor:', e); glProbeState = false; }
   return glProbeState;
 }
+const GL_MODE_KEYS = ['rain', 'lightning', 'storm', 'snow', 'temp'];
+function glModeFor(layer) { return layer === 'radar' || layer === 'rain' ? 0 : layer === 'lightning' ? 1 : layer === 'storm' ? 2 : layer === 'snow' ? 3 : layer === 'temp' ? 4 : -1; }
 const GLForecastLayer = L.Layer.extend({
   options: { pane: 'weatherPane' },
   initialize: function (opts) { L.setOptions(this, opts || {}); },
@@ -2178,7 +2210,7 @@ const GLForecastLayer = L.Layer.extend({
     this._prog = glMakeProgram(gl);
     gl.useProgram(this._prog);
     const U = this._u = {};
-    ['uData', 'uLut', 'uView', 'uDpr', 'uDpp', 'uLon0', 'uMy0', 'uInvSq', 'uAlpha', 'uGrid', 'uSize', 'uPatOff', 'uCell'].forEach(n => { U[n] = gl.getUniformLocation(this._prog, n); });
+    ['uData', 'uLut', 'uView', 'uDpr', 'uDpp', 'uLon0', 'uMy0', 'uInvSq', 'uAlpha', 'uGrid', 'uSize', 'uPatOff', 'uCell', 'uMode', 'uMin', 'uInvR'].forEach(n => { U[n] = gl.getUniformLocation(this._prog, n); });
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(this._prog, 'aPos');
@@ -2220,8 +2252,18 @@ const GLForecastLayer = L.Layer.extend({
     this._nw = map.containerPointToLatLng([0, 0]);
     this._draw();
   },
-  _upload: function (grid) {
+  _upload: function (grid, mode) {
     const gl = this._gl, T = grid.typed, n = grid.rows * grid.cols, d = new Float32Array(n * 4);
+    if (mode === 1 || mode === 2) {                          // ham alanlar: yağış mm/sa, hamle km/sa, CAPE/1000 (skor GPU'da hesaplanır)
+      const rn = T.rain, gu = T.gust, cp = T.capeJ;
+      for (let i = 0, o = 0; i < n; i++, o += 4) { const r = rn[i], g = gu[i], c = cp[i]; d[o] = r > 0 ? r : 0; d[o + 1] = g > 0 ? g : 0; d[o + 2] = c > 0 ? c / 1000 : 0; }
+    } else if (mode === 3) {                                  // toplam yeni kar (cm), karekök uzayı
+      const sn = T.snowNew;
+      for (let i = 0, o = 0; i < n; i++, o += 4) { const v = sn[i]; d[o] = v > 0 ? Math.sqrt(v) : 0; }
+    } else if (mode === 4) {                                  // sıcaklık °C
+      const tp = T.temp;
+      for (let i = 0, o = 0; i < n; i++, o += 4) { const v = tp[i]; d[o] = Number.isFinite(v) ? v : 0; }
+    } else {
     const rain = T.rain, snow = T.snowCm || null, tmp = T.temp || null, cape = T.capeJ || null;
     for (let i = 0, o = 0; i < n; i++, o += 4) {
       const r = rain[i], s = snow ? snow[i] : 0, t = tmp ? tmp[i] : 5, c = cape ? cape[i] : 0;
@@ -2230,12 +2272,13 @@ const GLForecastLayer = L.Layer.extend({
       d[o + 2] = Number.isFinite(t) ? t : 5;
       d[o + 3] = c > 0 ? c / 1000 : 0;
     }
+    }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this._texData);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, grid.cols, grid.rows, 0, gl.RGBA, gl.FLOAT, d);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    this._gridRef = grid;
+    this._gridRef = grid; this._modeRef = mode; this._verRef = grid.glVer || 0;
   },
   _uploadLut: function (lut) {
     const gl = this._gl;
@@ -2252,10 +2295,11 @@ const GLForecastLayer = L.Layer.extend({
     const size = map.getSize(), dpr = Math.min(window.devicePixelRatio || 1, 2), W = Math.max(1, Math.round(size.x * dpr)), H = Math.max(1, Math.round(size.y * dpr));
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; c.style.width = size.x + 'px'; c.style.height = size.y + 'px'; }
     gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    const grid = getCurrentDenseGrid();
-    if (!grid || !grid.typed || !grid.typed.rain) return;
-    if (this._gridRef !== grid) this._upload(grid);
-    const zoom = map.getZoom(), lut = getLayerLut('rain', zoom);
+    const grid = getCurrentDenseGrid(), mode = glModeFor(state.layer), T = grid && grid.typed;
+    if (!T || mode < 0) return;
+    if (!(mode === 0 ? T.rain : mode <= 2 ? (T.rain && T.gust && T.capeJ) : mode === 3 ? T.snowNew : T.temp)) return;
+    if (this._gridRef !== grid || this._modeRef !== mode || this._verRef !== (grid.glVer || 0)) this._upload(grid, mode);
+    const zoom = map.getZoom(), lut = getLayerLut(GL_MODE_KEYS[mode], zoom);
     if (this._lutRef !== lut) this._uploadLut(lut);
     const world = map.options.crs.scale(zoom), org = map.getPixelBounds().min, U = this._u;
     const lon0 = org.x / world * 360 - 180, my0 = 180 * (1 - 2 * org.y / world), dpp = 360 / world;
@@ -2263,6 +2307,7 @@ const GLForecastLayer = L.Layer.extend({
     const xBase = (((lon0 - grid.minLon) % 360) + 360) % 360, cell = 22;
     gl.uniform2f(U.uView, size.x, size.y); gl.uniform1f(U.uDpr, dpr); gl.uniform1f(U.uDpp, dpp);
     gl.uniform1f(U.uLon0, lon0); gl.uniform1f(U.uMy0, my0); gl.uniform1f(U.uInvSq, 1 / Math.sqrt(lut.range)); gl.uniform1f(U.uAlpha, 1);
+    gl.uniform1i(U.uMode, mode); gl.uniform1f(U.uMin, lut.min); gl.uniform1f(U.uInvR, 1 / lut.range);
     gl.uniform4f(U.uGrid, lonStep, latStep, merc ? grid.minM : grid.minLat, xBase);
     gl.uniform3i(U.uSize, grid.cols, grid.rows, (wrap ? 1 : 0) | (merc ? 2 : 0));
     gl.uniform2f(U.uPatOff, ((org.x % cell) + cell) % cell, ((org.y % cell) + cell) % cell);
@@ -2293,7 +2338,7 @@ function renderMarkersBase() {
   clearMarkers();
   const needsSurface = state.layer !== 'radar' || state.radarUnavailable;
   if (needsSurface) {
-    const wantGL = (state.layer === 'radar' || state.layer === 'rain') && glRainSupported();     // v11k: yağış GPU'da (WebGL2), diğerleri karo
+    const wantGL = glModeFor(state.layer) >= 0 && glRainSupported();     // v11m: yağış, şimşek, fırtına, yeni kar ve sıcaklık GPU'da (WebGL2), diğerleri karo
     if (forecastLayer && forecastLayerGL !== wantGL) { try { if (map.hasLayer(forecastLayer)) map.removeLayer(forecastLayer); } catch (_) {} forecastLayer = null; }
     if (!forecastLayer) {
       forecastLayerGL = wantGL;
@@ -2433,6 +2478,7 @@ function setLayer(key) {
     if (radarFrames.length) { state.radarUnavailable = false; showRadarFrame(state.radarIndex); }
     else { state.radarUnavailable = true; loadRadar(); }
   } else { showOwmLayer(key); }
+  if (key === 'snow') snowPrepare();
   buildTimeline(); updateLegend(); renderMarkers();
   const names = { radar: 'Radar', temp: 'Sıcaklık', rain: 'Yağmur', wind: 'Rüzgar', gust: 'Ani Rüzgarlar', storm: 'Gök Gürültülü Fırtına', snow: 'Yeni Kar', lightning: 'Şimşek', wave: 'Dalga' };
   document.getElementById('ctxLayer').textContent = names[key] || key;
@@ -2610,11 +2656,11 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 
 /* ---------- Ayarlar & birimler ---------- */
 const SETTINGS_KEY = 'gakmaps:settings-v7';
-const settings = Object.assign({ wind: 'km/h', temp: '°C', rain: 'mm', wave: 'm', particles: true, borders: true, fade: true, relief: true, lang: 'tr' },
+const settings = Object.assign({ wind: 'km/h', temp: '°C', rain: 'mm', wave: 'm', snow: 'cm', particles: true, borders: true, fade: true, relief: true, lang: 'tr' },
   (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') || {}; } catch (_) { return {}; } })());
 function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (_) {} }
-const UNIT_OPTS = { wind: ['km/h', 'm/s', 'kn', 'mph', 'Bft'], temp: ['°C', '°F'], rain: ['mm', 'in'], wave: ['m', 'ft'] };
-function quantityOf(layer) { return layer === 'temp' ? 'temp' : (layer === 'rain' || layer === 'radar') ? 'rain' : layer === 'wave' ? 'wave' : 'wind'; }
+const UNIT_OPTS = { wind: ['km/h', 'm/s', 'kn', 'mph', 'Bft'], temp: ['°C', '°F'], rain: ['mm', 'in'], wave: ['m', 'ft'], snow: ['cm', 'in'] };
+function quantityOf(layer) { return layer === 'temp' ? 'temp' : (layer === 'rain' || layer === 'radar') ? 'rain' : layer === 'wave' ? 'wave' : layer === 'snow' ? 'snow' : 'wind'; }
 function beaufort(kmh) { const t = [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118]; let b = 0; while (b < t.length && kmh >= t[b]) b++; return b; }
 function convertUnit(q, v, u) {
   if (v == null || !Number.isFinite(v)) return NaN;
@@ -2622,14 +2668,82 @@ function convertUnit(q, v, u) {
   if (q === 'temp') return u === '°F' ? v * 9 / 5 + 32 : v;
   if (q === 'rain') return u === 'in' ? v / 25.4 : v;
   if (q === 'wave') return u === 'ft' ? v * 3.28084 : v;
+  if (q === 'snow') return u === 'in' ? v / 2.54 : v;
   return v;
 }
 function formatUnitValue(q, v, u, withUnit) {
   const c = convertUnit(q, v, u);
   if (!Number.isFinite(c)) return '–';
-  const dec = q === 'rain' ? (u === 'in' ? 2 : (Math.abs(c) < 10 ? 1 : 0)) : q === 'wave' ? 1 : (q === 'wind' && u === 'm/s') ? 1 : 0;
+  const dec = q === 'rain' ? (u === 'in' ? 2 : (Math.abs(c) < 10 ? 1 : 0)) : q === 'snow' ? (Math.abs(c) < 10 ? 1 : 0) : q === 'wave' ? 1 : (q === 'wind' && u === 'm/s') ? 1 : 0;
   const text = String(parseFloat(c.toFixed(dec))).replace('.', ',');
   return withUnit ? `${text} ${u}` : text;
+}
+
+
+/* ================= v11m: Yeni kar = şimdiden seçilen zamana kadar toplam (cm) =================
+   Veri hattı her adıma "başlangıçtan beri toplam kar" (snowacc) yazar. Seçilen adım eksi "şimdi" adımı = o aralıkta yağacak kar. */
+const snowBaseStore = { key: '', arr: null, rows: 0, cols: 0 };
+function snowBaselineEntry(man) {
+  if (!man || !Array.isArray(man.steps) || !man.steps.length) return null;
+  const now = Date.now();                                                  // seçilen adım da "en yakın adım" olduğundan, şimdi seçiliyken fark 0 çıkar
+  let best = man.steps[0], bd = Infinity;
+  for (const e of man.steps) { const d = Math.abs(Date.parse(e.valid) - now); if (d < bd) { bd = d; best = e; } }
+  return best;
+}
+function snowFill(grid) {                                                  // true: snowNew hazır (ya da yapılacak bir şey yok)
+  const T = grid.typed, n = grid.rows * grid.cols;
+  if (!T.snowAcc && !T.snowCm) return true;
+  const man = gribManifests[gribSetOfKey(grid.key)], be = snowBaselineEntry(man), out = new Float32Array(n);
+  grid.snowEst = false;
+  if (T.snowAcc && be) {
+    if (snowBaseStore.key !== `${be.file}|${man.run}`) return false;     // "şimdi" adımı henüz yüklenmedi
+    const B = snowBaseStore, A = T.snowAcc;
+    if (B.rows === grid.rows && B.cols === grid.cols) {
+      for (let i = 0; i < n; i++) { const d = A[i] - B.arr[i]; out[i] = d > 0 ? d : 0; }
+    } else {                                                               // seçilen adım daha seyrek ızgarada (uzak tahmin)
+      const kr = (B.rows - 1) / (grid.rows - 1), kc = (B.cols - 1) / (grid.cols - 1);
+      for (let r = 0; r < grid.rows; r++) {
+        const br = Math.round(r * kr) * B.cols;
+        for (let c = 0; c < grid.cols; c++) { const d = A[r * grid.cols + c] - B.arr[br + Math.round(c * kc)]; out[r * grid.cols + c] = d > 0 ? d : 0; }
+      }
+    }
+  } else if (T.snowCm) {                                                   // eski veri (toplam alanı yok): anlık hızdan kaba tahmin
+    const hrs = clamp((Date.parse(grid.valid || '') - Date.now()) / 36e5, 0, 240), S = T.snowCm;
+    for (let i = 0; i < n; i++) out[i] = S[i] > 0 ? S[i] * hrs : 0;
+    grid.snowEst = true;
+  } else return true;
+  T.snowNew = out; grid.glVer = (grid.glVer || 0) + 1;
+  return true;
+}
+function snowRefresh(grid) {
+  if (state.layer !== 'snow' || getCurrentDenseGrid() !== grid) return;
+  try { if (forecastLayer && map?.hasLayer(forecastLayer)) forecastLayer.redraw(); } catch (_) {}
+  updateLegend(); schedulePointer(150);
+}
+function snowPrepare(grid) {
+  grid = grid || getCurrentDenseGrid();
+  if (!grid || !grid.typed) return;
+  if (snowFill(grid)) return;
+  const man = gribManifests[gribSetOfKey(grid.key)], be = snowBaselineEntry(man);
+  if (!be) return;
+  fetchGribStep(be.file).then(item => {
+    const A = item.grid.typed.snowAcc;
+    if (A) { snowBaseStore.key = `${be.file}|${man.run}`; snowBaseStore.arr = A; snowBaseStore.rows = item.grid.rows; snowBaseStore.cols = item.grid.cols; }
+    if (snowFill(grid)) snowRefresh(grid);
+  }).catch(() => {});
+}
+/* Şimşek ve fırtına: skor, ham alanlardan (CAPE, yağış, hamle) sürekli ve yumuşak eşiklerle hesaplanır; GPU ile aynı formül. */
+function lightningSmooth(rain, gust, cape) {
+  const base = clamp((cape - 300) / 1700, 0, 1), tw = Math.max(smooth01(.12, .45, rain), smooth01(26, 42, gust));
+  return base * (.4 + .5 * tw);
+}
+function stormSmooth(rain, gust, cape) {
+  const trig = Math.max(smooth01(.2, .6, rain), smooth01(34, 46, gust));
+  const va = clamp((cape - 250) / 1600 * .66, 0, .66) * trig;
+  const vb = smooth01(48, 60, gust) * clamp(.18 + (gust - 55) / 100 * .35, .18, .60);
+  const vc = .34 * smooth01(40, 50, gust) * smooth01(1, 2.5, rain);
+  const vd = .48 * smooth01(550, 800, cape) * smooth01(.5, 1.4, rain);
+  return Math.max(va, vb, vc, vd);
 }
 
 /* ================= v11k: yağış türü, şimşek seviyeleri, virgüllü mm ================= */
@@ -2705,9 +2819,10 @@ const SCALE_TICKS = {
   rain: [0.1, 0.5, 1, 2, 5, 10, 20, 35],
   wind: [0, 10, 20, 35, 55, 70, 100, 130],
   gust: [0, 10, 20, 35, 55, 70, 100, 130],
-  wave: [0, 0.5, 1, 2, 3.5, 6, 9]
+  wave: [0, 0.5, 1, 2, 3.5, 6, 9],
+  snow: [1, 2, 5, 10, 20, 50, 100]
 };
-const LAYER_TITLE = { temp: 'Sıcaklık', rain: 'Yağış', wind: 'Rüzgâr', gust: 'Ani rüzgâr', wave: 'Dalga yüksekliği' };
+const LAYER_TITLE = { temp: 'Sıcaklık', rain: 'Yağış', wind: 'Rüzgâr', gust: 'Ani rüzgâr', wave: 'Dalga yüksekliği', snow: 'Toplam yeni kar' };
 function scaleLayerKey() {
   const k = state.layer === 'radar' && state.radarUnavailable ? 'rain' : state.layer;
   return SCALE_TICKS[k] ? k : null;
@@ -2722,7 +2837,13 @@ function renderScale() {
     const style = pos < 4 ? `left:6px` : pos > 95 ? `right:6px` : `left:${pos}%;transform:translateX(-50%)`;
     return `<span class="stick" style="${style}">${esc(formatUnitValue(q, v, unit, false))}</span>`;
   }).join('');
-  el.innerHTML = `<button class="sunit" id="scaleUnit" title="${esc(LAYER_TITLE[key])} · birimi değiştirmek için tıkla">${esc(unit)} <i>▾</i></button>`
+  let cap = '';
+  if (key === 'snow') {
+    const g = getCurrentDenseGrid(), tt = targetForecastHour(state.dayIndex);
+    cap = `<div class="scap">Şimdiden ${esc(dayLabel(state.dayIndex))} ${esc(tt.slice(11, 16))} saatine kadar toplam yeni kar${g && g.snowEst ? ' (geçici tahmin, toplam veri güncelleniyor)' : ''}</div>`;
+  }
+  el.classList.toggle('hascap', !!cap);
+  el.innerHTML = cap + `<button class="sunit" id="scaleUnit" title="${esc(LAYER_TITLE[key])} · birimi değiştirmek için tıkla">${esc(unit)} <i>▾</i></button>`
     + `<div class="sbarwrap" title="${esc(LAYER_TITLE[key])}"><div class="sgrad" style="background:${rampGradientCss(key)}"></div>${ticks}<div class="sptr" id="scalePtr"><b id="scaleVal"></b></div></div>`;
   el.classList.add('on');
   requestAnimationFrame(() => {
@@ -2756,6 +2877,8 @@ function setScalePointer(value, info) {
     const type = info ? info.type : 'none', p = PTYPES[type] || PTYPES.none;
     lab.innerHTML = `<span class="pl">${esc(p.label)}</span><span class="pv">${esc(formatRainPrecise(value, settings.rain))}</span>`;   // v11k: Windy gibi tür + virgüllü değer
     markActivePType(info ? info.type : null);
+  } else if (key === 'snow') {
+    lab.innerHTML = `<span class="pl">Yeni kar</span><span class="pv">${esc(formatUnitValue(q, value, settings[q], true))}</span>`;
   } else lab.textContent = formatUnitValue(q, value, settings[q], true);
   ptr.style.display = 'block';
   lastPointer = { key, value, info: info || null };
@@ -2767,7 +2890,12 @@ function localLayerValue(lat, lon, key) {
       if (vl === true || (vl === null && isLandAt(lat, lon))) return null;
       return interpolateDenseValue(lat, lon, 'wave');
     }
-    return interpolateDenseValue(lat, lon, key);
+    if (key === 'lightning' || key === 'storm') {                                          // v11m: ham alanlardan, GPU ile aynı formül
+      const r = interpolateDenseValue(lat, lon, 'rain'), g = interpolateDenseValue(lat, lon, 'gust'), c = interpolateDenseValue(lat, lon, 'capeJ');
+      if (r == null || g == null || c == null) return interpolateDenseValue(lat, lon, key);
+      return (key === 'lightning' ? lightningSmooth : stormSmooth)(Math.max(r, 0), Math.max(g, 0), Math.max(c, 0));
+    }
+    return interpolateDenseValue(lat, lon, key === 'snow' ? 'snowNew' : key);
   } catch (_) { return null; }
 }
 let pointerTimer = null, pointerSeq = 0;
