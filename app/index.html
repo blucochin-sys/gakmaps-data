@@ -437,6 +437,70 @@ html,body,.leaflet-container{background:#0a1220}
   #menuPanel{right:124px;width:min(calc(100vw - 134px),372px)}
 }
 @media(max-width:760px){.leaflet-control-zoom{display:none!important}.hm{display:none}}
+
+/* v11l: ince ve net renk skalası (Windy gibi) */
+@media(min-width:761px){#scale{width:min(440px,calc(100vw - 440px));min-width:280px}}
+#scale{padding:3px;border-radius:9px;background:rgba(8,14,26,.84)}
+#scale .sunit{min-width:40px;padding:0 7px;border-radius:6px;font-size:10.5px;gap:3px;line-height:1}
+#scale .sunit i{font-size:8px}
+#scale .sbarwrap{margin-left:4px;height:20px}
+#scale .sgrad{border-radius:6px}
+#scale .stick{font-size:10.5px;font-weight:800;line-height:1;color:#fff;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;
+  text-shadow:0 0 1.5px #000,0 0 2.5px rgba(0,0,0,.92),0 1px 1px rgba(0,0,0,.7)}
+#scale .sptr{top:-3px;bottom:-3px}
+#scale .sptr b{margin-bottom:2px;padding:1px 6px;font-size:10px;border-radius:5px;gap:4px;line-height:1.25}
+#scale .sptr b .pl{font-size:10px}
+#scale .sptr b .pv{font-size:10.5px;padding-left:5px}
+@media(max-width:760px){#scale{bottom:calc(var(--bottombar-h) + 6px)}}
+
+/* v11l: telefon yan (kısa ekran) düzeni: sıkı üst çubuk, 3x3 ikon ızgarası, tek satır alt çubuk */
+@media(max-height:480px){
+  :root{--topbar-h:42px;--bottombar-h:74px}
+  body.radarbar{--bottombar-h:74px}
+  #topbar{gap:8px;padding:0 8px}
+  #brand img{width:26px;height:26px}
+  #brand b,#brand small{display:none}
+  #searchWrap{max-width:300px}
+  #searchBox{padding:5px 11px}
+  #searchInp{font-size:13px}
+  #clockBox{display:none}
+  #mapStatus{top:46px;left:50%;right:auto;transform:translateX(-50%);max-width:calc(100vw - 340px);font-size:10.5px;padding:5px 9px}
+  #sidebar{display:grid;grid-template-columns:repeat(3,38px);gap:5px;padding:5px;top:calc(var(--topbar-h) + 4px);right:6px;max-height:none;overflow:visible}
+  .lbtn{width:38px;height:38px;border-radius:11px;padding:0;gap:0}
+  .lbtn .lb{display:none}
+  .lbtn .ic,.lbtn .ic svg{width:20px;height:20px}
+  .lbtn.new::after{display:none}
+  .lbtn.kitos{margin-top:0}
+  .leaflet-control-zoom{display:none!important}
+  #scale{left:8px;right:152px;width:auto;min-width:0;max-width:520px;bottom:calc(var(--bottombar-h) + 6px)}
+  #legend{left:8px;top:calc(var(--topbar-h) + 4px);bottom:auto;min-width:0;max-width:210px;padding:6px 9px;
+    max-height:calc(100vh - var(--topbar-h) - var(--bottombar-h) - 14px);max-height:calc(100dvh - var(--topbar-h) - var(--bottombar-h) - 14px);overflow-y:auto}
+  .leaflet-bottom.leaflet-right{margin-bottom:calc(var(--bottombar-h) + 8px);margin-right:152px}
+  #menuScrim{bottom:0}
+  #menuPanel{top:calc(var(--topbar-h) + 4px);right:150px;width:min(372px,calc(100vw - 170px));
+    max-height:calc(100vh - var(--topbar-h) - 12px);max-height:calc(100dvh - var(--topbar-h) - 12px)}
+  #bottombar{display:grid;grid-template-columns:auto 1fr;justify-content:stretch;align-content:end;align-items:center;padding:0 0 2px}
+  #modelRow{grid-column:1;grid-row:1;padding:3px 8px;gap:5px}
+  .mbtn{padding:3px 9px;font-size:10.5px;border-radius:8px}
+  .mbtn small{display:none}
+  #hourRow{grid-column:2;grid-row:1;padding:0 8px 0 0;gap:8px;min-width:0}
+  #hourLbl{min-width:84px;font-size:11px}
+  #hourRange{height:20px}
+  #hourNow{padding:3px 9px;font-size:10.5px}
+  #timelineRow{grid-column:1/-1;grid-row:2;padding:2px 8px;gap:8px}
+  #playBtn{width:28px;height:28px}
+  .tstep{min-width:50px;padding:3px 3px;font-size:10.5px;border-radius:8px;white-space:nowrap}
+  .tstep b{display:inline;font-size:10.5px;margin-right:3px}
+  #attrib{grid-column:1/-1;grid-row:3;padding:0 8px;font-size:9px;line-height:1.2}
+  #legend{max-width:236px}
+  #legend h4{margin-bottom:5px}
+  #legend .lhint{display:none}
+  .tlv{grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px}
+  .tlv .tl{padding:4px 2px 3px}
+  .tlv .tl .app-icon{width:20px;height:20px}
+  .tlv .tl b{font-size:9.5px}
+  .tlv .tl small{font-size:8.5px}
+}
 </style>
 </head>
 <body>
@@ -518,7 +582,7 @@ html,body,.leaflet-container{background:#0a1220}
   </div>
   <div id="attrib">
     <span id="attribData">Hava verisi yükleniyor…</span>
-    <span id="attribCred">GakMaps v11k · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
+    <span id="attribCred">GakMaps v11l · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
   </div>
 </div>
 
@@ -2262,7 +2326,7 @@ function updateLegendClassic() {
     const hint = isWave
       ? (localGribGrid?.realWave ? 'ECMWF IFS dalga modeli (HRES-WAM) · deniz noktaları.' : 'Kaba tahmin: rüzgârdan türetilmiştir (rüzgâr denizi yaklaşımı), gerçek dalga modeli değildir.')
       : 'Yıldırım sensörü verisi değildir; atmosferik kararsızlık (CAPE), yağış ve gök gürültüsü koduna göre hesaplanır.';
-    el.innerHTML = `<h4>${iconSvg(isWave ? 'wave' : 'lightning', 15)}<span>${isWave ? 'Dalga Yüksekliği (m)' : 'Şimşek Olasılığı (tahmin)'}</span></h4><div class="bar" style="background:${grad};height:10px"></div><div class="sc"><span>${isWave ? '0' : 'Düşük'}</span><span>${isWave ? '9+' : 'Yüksek'}</span></div><div style="margin-top:7px;max-width:220px;color:var(--mu);font-size:10px;line-height:1.35">${hint}</div>${isWave ? '' : lightningLevelsHtml()}`;
+    el.innerHTML = `<h4>${iconSvg(isWave ? 'wave' : 'lightning', 15)}<span>${isWave ? 'Dalga Yüksekliği (m)' : 'Şimşek Olasılığı (tahmin)'}</span></h4><div class="bar" style="background:${grad};height:10px"></div><div class="sc"><span>${isWave ? '0' : 'Düşük'}</span><span>${isWave ? '9+' : 'Yüksek'}</span></div><div class="lhint" style="margin-top:7px;max-width:220px;color:var(--mu);font-size:10px;line-height:1.35">${hint}</div>${isWave ? '' : lightningLevelsHtml()}`;
     return;
   }
   if (L_ === 'storm' || L_ === 'snow') {
@@ -3002,8 +3066,8 @@ function renderSettingsView() {
     <div class="msecT">Harita Ayarları</div>
     <button class="mrow" data-act="toggle" data-k="particles"><span><b>Rüzgâr animasyonu</b><small>Akan parçacıkları aç / kapat</small></span><span class="sp">${tg(settings.particles)}</span></button>
     <button class="mrow" data-act="toggle" data-k="borders"><span><b>Sınır çizgileri</b><small>Ülke ve il sınırlarını göster</small></span><span class="sp">${tg(settings.borders)}</span></button>
-    <button class="mrow" data-act="toggle" data-k="fade"><span><b>Yakınlaşınca rengi soldur</b><small>Yakın zumda altlık haritası net görünür</small></span><span class="sp">${tg(settings.fade !== false)}</span></button>
-    <button class="mrow" data-act="toggle" data-k="relief"><span><b>Kabartma ve kara katmanı</b><small>Karada kabartma, denizde canlı renk (Windy tarzı)</small></span><span class="sp">${tg(settings.relief !== false)}</span></button>
+    <button class="mrow" data-act="toggle" data-k="fade"><span><b>Yakınlaşınca rengi soldur</b><small>Yakın Zoom'da altlık haritası net görünür</small></span><span class="sp">${tg(settings.fade !== false)}</span></button>
+    <button class="mrow" data-act="toggle" data-k="relief"><span><b>Kabartma ve kara katmanı</b><small>Karada kabartma, denizde canlı renk</small></span><span class="sp">${tg(settings.relief !== false)}</span></button>
     <div class="mrow" style="display:block"><b>Birimler</b>
       <div class="unitgrid" style="margin-top:8px"><span>Rüzgâr</span>${seg('wind')}<span>Sıcaklık</span>${seg('temp')}<span>Yağış</span>${seg('rain')}<span>Dalga</span>${seg('wave')}</div></div>
 
