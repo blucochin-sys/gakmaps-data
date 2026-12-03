@@ -286,6 +286,20 @@ body.radarbar{--bottombar-h:104px}
   #hourRow{padding-left:14px}
 }
 
+/* v11k: yağış değer balonu (tür + virgüllü değer), şimşek seviyeleri */
+#scale .sptr b{display:flex;align-items:center;gap:5px}
+#scale .sptr b .pl{font-weight:700;font-size:11px}
+#scale .sptr b .pv{font-weight:800;font-size:12px;padding-left:6px;border-left:1px solid rgba(11,18,32,.28)}
+#scale .sptr.edgeL b{left:0;transform:none;margin-left:-6px}
+#scale .sptr.edgeR b{left:auto;right:0;transform:none;margin-right:-6px}
+.tlv{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px}
+.tlv .tl{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 4px 5px;border:1px solid var(--bd2);border-radius:9px;background:rgba(255,255,255,.035)}
+.tlv .tl .app-icon{width:24px;height:24px}
+.tlv .tl.l0 .app-icon{color:#a78bfa}.tlv .tl.l1 .app-icon{color:#c084fc}.tlv .tl.l2 .app-icon{color:#fcd34d}.tlv .tl.l3 .app-icon{color:#fff7a8}
+.tlv .tl b{font-size:10.5px;color:var(--tx)}.tlv .tl small{font-size:9.5px;color:var(--mu2)}
+.gm-pick .pk-ic{display:inline-flex;vertical-align:-6px;margin-right:6px}
+.gm-pick .pk-ic .app-icon{color:var(--cy)}
+
 /* Menü */
 #menuPanel{width:372px;right:84px}
 #menuPanel .mhead{gap:8px;padding:2px 4px 10px}
@@ -504,7 +518,7 @@ html,body,.leaflet-container{background:#0a1220}
   </div>
   <div id="attrib">
     <span id="attribData">Hava verisi yükleniyor…</span>
-    <span id="attribCred">GakMaps v11j · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
+    <span id="attribCred">GakMaps v11k · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
   </div>
 </div>
 
@@ -590,7 +604,11 @@ const SVG_ICON_PATHS = {
   wave: '<path d="M2 9c2.4-2.6 4.8-2.6 7.2 0s4.8 2.6 7.2 0 3-1.6 5.6-.6M2 15c2.4-2.6 4.8-2.6 7.2 0s4.8 2.6 7.2 0 3-1.6 5.6-.6"/>',
   brain: '<path d="M9 5.2a3 3 0 0 0-5.6 1.5A3.2 3.2 0 0 0 3 12a3.2 3.2 0 0 0 1.8 5.3A3 3 0 0 0 9 19.8M15 5.2a3 3 0 0 1 5.6 1.5A3.2 3.2 0 0 1 21 12a3.2 3.2 0 0 1-1.8 5.3 3 3 0 0 1-4.2 2.5M9 5.2v14.6M15 5.2v14.6M9 9H6.5M15 9h2.5M9 15H6.5M15 15h2.5"/>',
   snowRain: '<path d="M5 13.5h12a3.5 3.5 0 0 0 .2-7 5.5 5.5 0 0 0-10.5-1.2A4.1 4.1 0 0 0 5 13.5Z"/><path d="m8 16-1 2M12 16l-1 2M16 16l-1 2M12 18.5v3M10.5 19.3l3 1.7M10.5 21l3-1.7"/>',
-  ice: '<path d="M12 2.8v18.4M4 7.4l16 9.2M4 16.6l16-9.2M9.5 4.2 12 6.7l2.5-2.5M9.5 19.8 12 17.3l2.5 2.5"/>'
+  ice: '<path d="M12 2.8v18.4M4 7.4l16 9.2M4 16.6l16-9.2M9.5 4.2 12 6.7l2.5-2.5M9.5 19.8 12 17.3l2.5 2.5"/>',
+  thunderLight: '<path d="M13.3 5.5L8.1 13.0L11.7 13.0L10.4 18.5L15.9 10.7L12.3 10.7Z"/>',
+  thunderShower: '<path d="M11.7 3.5L4.9 13.3L9.6 13.3L7.9 20.5L15.1 10.3L10.4 10.3Z"/><path d="m17.4 6.2-1.1 3.2M21 11.4l-1.1 3.2M17.2 15.4l-1.1 3.2"/>',
+  thunderHeavy: '<path d="M7.8 3.8L1.3 13.2L5.8 13.2L4.2 20.2L11.1 10.4L6.6 10.4Z"/><path d="M19.4 3.8L12.9 13.2L17.4 13.2L15.8 20.2L22.7 10.4L18.2 10.4Z"/>',
+  thunderExtreme: '<path d="M3.8 10.2L0.5 15.0L2.8 15.0L1.9 18.6L5.5 13.6L3.2 13.6Z" fill="currentColor" stroke-width="0.9"/><path d="M13.8 3.2L6.7 13.3L11.6 13.3L9.8 20.8L17.3 10.2L12.4 10.2Z" fill="currentColor" stroke-width="0.9"/><path d="M21.8 5.4L18.5 10.2L20.8 10.2L19.9 13.8L23.5 8.8L21.2 8.8Z" fill="currentColor" stroke-width="0.9"/>'
 };
 function iconSvg(name, size = 15) {
   const key = SVG_ICON_PATHS[name] ? name : 'radar';
@@ -983,7 +1001,7 @@ function showOwmLayer(key) {
 /* ---------------- Yardımcılar ---------------- */
 
 /* ---------------- Windy tarzı meteorolojik raster alanlar ---------------- */
-let forecastLayer = null;
+let forecastLayer = null, forecastLayerGL = false;
 let weatherDataVersion = 0;
 let denseWeatherGrid = null;
 let windAnimationFrame = null;
@@ -1160,6 +1178,8 @@ function buildGribGrid(raw) {
   typed.gust = gust;
   if (rain) typed.rain = rain;                                              // mm/sa
   if (snow) typed.snow = snow;
+  if (snowCm) typed.snowCm = snowCm;                                        // v11k: ham kar (su eşdeğeri, mm/sa) yağış türü için
+  if (capeJ) typed.capeJ = capeJ;
   if (storm) { typed.storm = storm; typed.lightning = lightning; }
   if (period) typed.period = period;
   return {
@@ -1945,6 +1965,249 @@ const ForecastSurfaceGrid = L.GridLayer.extend({
   }
 });
 
+/* ================= v11k: WebGL2 yağış katmanı =================
+   Model ızgarası (0,5°/1°) float dokuya yüklenir; her ekran pikseli için Mercator'dan enlem/boylam bulunur,
+   Mitchell-Netravali bikübik çekirdekle (karekök uzayında) enterpole edilir ve renk tablosundan (LUT) boyanır.
+   Böylece piksel/blok görünümü kalkar. Kaynak veri çözünürlüğü artmaz; yalnızca geçişler yumuşak ve doğal olur.
+   Yağış türü (kar, sulu kar, karla karışık, ayaz, donan yağmur, dolu) piksel başına sınıflanır ve GLSL ile matematiksel (resimsiz) ince desenle işaretlenir. */
+const GL_VS = `#version 300 es
+in vec2 aPos;
+void main() { gl_Position = vec4(aPos, 0., 1.); }`;
+function glFragSrc() {
+  return `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uData, uLut;
+uniform vec2 uView;        // tuval boyutu (CSS px)
+uniform float uDpr, uDpp;  // cihaz oranı, piksel başına derece
+uniform float uLon0, uMy0, uInvSq, uAlpha;
+uniform vec4 uGrid;        // lonStep, latStep, gridRef, xBase
+uniform ivec3 uSize;       // sütun, satır, bayraklar (1: sarma, 2: mercator)
+uniform vec2 uPatOff;
+uniform float uCell;
+out vec4 oc;
+float mk(float x) {
+  x = abs(x);
+  const float B = 1. / 3., C = 1. / 3.;
+  if (x < 1.) return ((12. - 9. * B - 6. * C) * x * x * x + (-18. + 12. * B + 6. * C) * x * x + (6. - 2. * B)) / 6.;
+  if (x < 2.) return ((-B - 6. * C) * x * x * x + (6. * B + 30. * C) * x * x + (-12. * B - 48. * C) * x + (8. * B + 24. * C)) / 6.;
+  return 0.;
+}
+float sdSeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.); return length(pa - ba * h); }
+float flakeD(vec2 p, float r) {
+  float d = 1e3;
+  for (int k = 0; k < 3; k++) { float a = float(k) * 1.0471976; vec2 q = vec2(cos(a), sin(a)) * r; d = min(d, sdSeg(p, -q, q)); }
+  return d - .75;
+}
+float dropD(vec2 p) {
+  float dc = length(p - vec2(0., 1.4)) - 2.4;
+  float dw = max(abs(p.x) - .33 * (p.y + 4.4), max(-(p.y + 4.4), p.y - 1.4));
+  return min(dc, dw);
+}
+// Yağış türü deseni: resim yok, tamamen matematik (SDF). ty: 1 karla karışık, 2 sulu kar, 3 kar, 4 ayaz, 5 dolu, 6 donan yağmur
+float patD(int ty, vec2 p, vec2 id) {
+  if (ty == 1) return mod(id.x + id.y, 2.) < .5 ? dropD(p) : flakeD(p, 3.3);
+  if (ty == 2) return min(flakeD(p + vec2(1.8, 0.), 3.6), length(p - vec2(4.4, 3.2)) - 1.35);
+  if (ty == 3) return min(flakeD(p, 4.6), length(p) - 1.1);
+  if (ty == 4) return sdSeg(p, vec2(0., -4.6), vec2(0., 4.6)) - .85;
+  if (ty == 5) return abs(length(p) - 2.9) - .7;
+  return min(sdSeg(p, vec2(-3., -3.), vec2(3., 3.)), sdSeg(p, vec2(-3., 3.), vec2(3., -3.))) - .75;
+}
+void main() {
+  vec2 css = vec2(gl_FragCoord.x, uView.y * uDpr - gl_FragCoord.y) / uDpr;
+  float lonOff = css.x * uDpp;
+  float mY = uMy0 - css.y * uDpp;
+  float x = mod(uGrid.w + lonOff, 360.) / uGrid.x;
+  bool wrap = (uSize.z & 1) != 0, merc = (uSize.z & 2) != 0;
+  float y;
+  if (merc) y = (mY - uGrid.z) / uGrid.y;
+  else y = (degrees(atan(sinh(radians(mY)))) - uGrid.z) / uGrid.y;
+  int cols = uSize.x, rows = uSize.y;
+  if (!(y >= 0.) || y > float(rows - 1) || x > float(cols - 1)) { oc = vec4(0.); return; }
+  int c0 = min(cols - 2, int(floor(x))), r0 = min(rows - 2, int(floor(y)));
+  float fx = x - float(c0), fy = y - float(r0);
+  int cm = c0 > 0 ? c0 - 1 : (wrap ? cols - 2 : 0);
+  int cp = c0 + 2 < cols ? c0 + 2 : (wrap ? 1 : cols - 1);
+  int cc[4] = int[4](cm, c0, c0 + 1, cp);
+  int rr[4] = int[4](max(r0 - 1, 0), r0, r0 + 1, min(r0 + 2, rows - 1));
+  float wx[4] = float[4](mk(1. + fx), mk(fx), mk(1. - fx), mk(2. - fx));
+  float wy[4] = float[4](mk(1. + fy), mk(fy), mk(1. - fy), mk(2. - fy));
+  vec4 acc = vec4(0.);
+  for (int j = 0; j < 4; j++) {
+    vec4 row = vec4(0.);
+    for (int i = 0; i < 4; i++) row += wx[i] * texelFetch(uData, ivec2(cc[i], rr[j]), 0);
+    acc += wy[j] * row;
+  }
+  float s = max(acc.r, 0.);
+  float t = clamp(s * uInvSq, 0., 1.);
+  vec4 col = texture(uLut, vec2((t * 1023. + .5) / 1024., .5));
+  if (col.a < .004) { oc = vec4(0.); return; }
+  col.a *= uAlpha;
+  float rain = s * s;
+  float sw = max(acc.g, 0.); sw *= sw;
+  float frac = clamp(sw / max(rain, .001), 0., 1.);
+  float tc = acc.b, cape = acc.a * 1000.;
+  int ty = 0;
+  if (rain >= ${PT.min.toFixed(2)}) {
+    if (cape >= ${PT.hailCape.toFixed(1)} && rain >= ${PT.hailRain.toFixed(1)} && frac < ${PT.mix.toFixed(2)} && tc >= ${PT.hailTmin.toFixed(1)} && tc <= ${PT.hailTmax.toFixed(1)}) ty = 5;
+    else if (frac >= ${PT.snow.toFixed(2)} && tc <= ${PT.snowTmax.toFixed(1)}) ty = 3;
+    else if (frac >= ${PT.sleet.toFixed(2)}) ty = 2;
+    else if (frac >= ${PT.mix.toFixed(2)}) ty = 1;
+    else if (tc <= ${PT.frzMax.toFixed(2)} && tc >= ${PT.frzMin.toFixed(1)} && rain < ${PT.frzRain.toFixed(1)}) ty = 6;
+    else if (tc > ${PT.frzMax.toFixed(2)} && tc <= ${PT.frostMax.toFixed(2)}) ty = 4;
+  }
+  vec3 base = col.rgb * col.a;
+  float a = col.a;
+  if (ty > 0) {
+    vec2 q = (css + uPatOff) / uCell;
+    q.x += mod(floor(q.y), 2.) * .5;                       // şaşırtmalı (tuğla) dizilim
+    vec2 id = floor(q);
+    vec2 p = (fract(q) - .5) * uCell;
+    float sc = mix(.82, 1.18, smoothstep(.15, 4., rain));  // şiddet arttıkça işaret büyür
+    float d = patD(ty, p / sc, id) * sc;
+    float cov = clamp(.5 - d * uDpr, 0., 1.);
+    vec3 tint = ty == 4 ? vec3(1., .87, .97) : ty == 5 ? vec3(1., .95, .75) : ty == 6 ? vec3(.79, 1., .96) : vec3(1.);
+    float pa = cov * smoothstep(.12, .45, col.a) * .66;
+    base = base * (1. - pa) + tint * pa;
+    a = a * (1. - pa) + pa;
+  }
+  oc = vec4(base, a);
+}`;
+}
+let glProbeState = null;     // null: denenmedi, true/false
+function glMakeProgram(gl) {
+  const mk = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader'); return s; };
+  const p = gl.createProgram();
+  gl.attachShader(p, mk(gl.VERTEX_SHADER, GL_VS));
+  gl.attachShader(p, mk(gl.FRAGMENT_SHADER, glFragSrc()));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'link');
+  return p;
+}
+function glRainSupported() {
+  if (glProbeState !== null) return glProbeState;
+  glProbeState = false;
+  try {
+    if (/[?&]gl=0\b/.test(location.search)) return false;
+    const c = document.createElement('canvas'); c.width = c.height = 4;
+    const gl = c.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false });
+    if (!gl) return false;
+    glMakeProgram(gl);
+    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 2, 2, 0, gl.RGBA, gl.FLOAT, new Float32Array(16));
+    if (gl.getError() !== gl.NO_ERROR) return false;
+    glProbeState = true;
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+  } catch (e) { console.warn('WebGL yağış katmanı kullanılamıyor, CPU çizimine dönülüyor:', e); glProbeState = false; }
+  return glProbeState;
+}
+const GLForecastLayer = L.Layer.extend({
+  options: { pane: 'weatherPane' },
+  initialize: function (opts) { L.setOptions(this, opts || {}); },
+  onAdd: function (map) {
+    this._map = map;
+    const c = this._canvas = L.DomUtil.create('canvas', 'forecast-gl' + (map._zoomAnimated ? ' leaflet-zoom-animated' : ''));
+    c.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none';
+    map.getPane(this.options.pane).appendChild(c);
+    const gl = this._gl = c.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false, preserveDrawingBuffer: false });
+    this._lostFn = ev => { ev.preventDefault(); glProbeState = false; try { renderMarkers(); } catch (_) {} };
+    c.addEventListener('webglcontextlost', this._lostFn);
+    this._prog = glMakeProgram(gl);
+    gl.useProgram(this._prog);
+    const U = this._u = {};
+    ['uData', 'uLut', 'uView', 'uDpr', 'uDpp', 'uLon0', 'uMy0', 'uInvSq', 'uAlpha', 'uGrid', 'uSize', 'uPatOff', 'uCell'].forEach(n => { U[n] = gl.getUniformLocation(this._prog, n); });
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(this._prog, 'aPos');
+    gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    this._texData = gl.createTexture(); this._texLut = gl.createTexture();
+    gl.uniform1i(U.uData, 0); gl.uniform1i(U.uLut, 1);
+    this._gridRef = null; this._lutRef = null;
+    this._reset();
+  },
+  onRemove: function () {
+    if (this._raf) cancelAnimationFrame(this._raf);
+    this._raf = 0;
+    try { this._canvas.removeEventListener('webglcontextlost', this._lostFn); } catch (_) {}
+    try { this._gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch (_) {}
+    L.DomUtil.remove(this._canvas);
+    this._canvas = this._gl = null; this._map = null;
+  },
+  getEvents: function () {
+    const ev = { move: this._onMove, zoom: this._onMove, moveend: this._onMove, resize: this._onMove };
+    if (this._map && this._map._zoomAnimated) ev.zoomanim = this._animateZoom;
+    return ev;
+  },
+  _onMove: function () {
+    if (this._raf) return;
+    this._raf = requestAnimationFrame(() => { this._raf = 0; if (this._map) this._reset(); });
+  },
+  _animateZoom: function (e) {
+    try {
+      const map = this._map, scale = map.getZoomScale(e.zoom);
+      const nw = this._nw || map.containerPointToLatLng([0, 0]);
+      const offset = map._latLngToNewLayerPoint(nw, e.zoom, e.center);
+      L.DomUtil.setTransform(this._canvas, offset, scale);
+    } catch (_) {}
+  },
+  redraw: function () { if (this._map) this._draw(); return this; },
+  _reset: function () {
+    const map = this._map; if (!map || !this._canvas) return;
+    L.DomUtil.setPosition(this._canvas, map.containerPointToLayerPoint([0, 0]));
+    this._nw = map.containerPointToLatLng([0, 0]);
+    this._draw();
+  },
+  _upload: function (grid) {
+    const gl = this._gl, T = grid.typed, n = grid.rows * grid.cols, d = new Float32Array(n * 4);
+    const rain = T.rain, snow = T.snowCm || null, tmp = T.temp || null, cape = T.capeJ || null;
+    for (let i = 0, o = 0; i < n; i++, o += 4) {
+      const r = rain[i], s = snow ? snow[i] : 0, t = tmp ? tmp[i] : 5, c = cape ? cape[i] : 0;
+      d[o] = r > 0 ? Math.sqrt(r) : 0;                       // karekök uzayı: renk ölçeğiyle aynı, taşma/halka yok
+      d[o + 1] = s > 0 ? Math.sqrt(s) : 0;
+      d[o + 2] = Number.isFinite(t) ? t : 5;
+      d[o + 3] = c > 0 ? c / 1000 : 0;
+    }
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this._texData);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, grid.cols, grid.rows, 0, gl.RGBA, gl.FLOAT, d);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this._gridRef = grid;
+  },
+  _uploadLut: function (lut) {
+    const gl = this._gl;
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this._texLut);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, LUT_N, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(lut.bytes.buffer, lut.bytes.byteOffset, lut.bytes.byteLength));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this._lutRef = lut;
+  },
+  _draw: function () {
+    const gl = this._gl, map = this._map, c = this._canvas;
+    if (!gl || !map || gl.isContextLost()) return;
+    const size = map.getSize(), dpr = Math.min(window.devicePixelRatio || 1, 2), W = Math.max(1, Math.round(size.x * dpr)), H = Math.max(1, Math.round(size.y * dpr));
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; c.style.width = size.x + 'px'; c.style.height = size.y + 'px'; }
+    gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    const grid = getCurrentDenseGrid();
+    if (!grid || !grid.typed || !grid.typed.rain) return;
+    if (this._gridRef !== grid) this._upload(grid);
+    const zoom = map.getZoom(), lut = getLayerLut('rain', zoom);
+    if (this._lutRef !== lut) this._uploadLut(lut);
+    const world = map.options.crs.scale(zoom), org = map.getPixelBounds().min, U = this._u;
+    const lon0 = org.x / world * 360 - 180, my0 = 180 * (1 - 2 * org.y / world), dpp = 360 / world;
+    const merc = !!grid.merc, wrap = !!grid.wrapLon, lonStep = grid.spec.lonStep, latStep = grid.spec.latStep;
+    const xBase = (((lon0 - grid.minLon) % 360) + 360) % 360, cell = 22;
+    gl.uniform2f(U.uView, size.x, size.y); gl.uniform1f(U.uDpr, dpr); gl.uniform1f(U.uDpp, dpp);
+    gl.uniform1f(U.uLon0, lon0); gl.uniform1f(U.uMy0, my0); gl.uniform1f(U.uInvSq, 1 / Math.sqrt(lut.range)); gl.uniform1f(U.uAlpha, 1);
+    gl.uniform4f(U.uGrid, lonStep, latStep, merc ? grid.minM : grid.minLat, xBase);
+    gl.uniform3i(U.uSize, grid.cols, grid.rows, (wrap ? 1 : 0) | (merc ? 2 : 0));
+    gl.uniform2f(U.uPatOff, ((org.x % cell) + cell) % cell, ((org.y % cell) + cell) % cell);
+    gl.uniform1f(U.uCell, cell);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+});
+
 /* ---------------- Rüzgâr parçacıkları: istasyon işareti değil, hareket akışı ---------------- */
 function initWindParticleCanvas() {
   windParticleCanvas = document.getElementById('windParticles');
@@ -1966,11 +2229,19 @@ function renderMarkersBase() {
   clearMarkers();
   const needsSurface = state.layer !== 'radar' || state.radarUnavailable;
   if (needsSurface) {
-    if (!forecastLayer) forecastLayer = new ForecastSurfaceGrid({
-      pane: 'weatherPane', tileSize: 256, opacity: 1, maxNativeZoom: 11, updateWhenIdle: true, updateWhenZooming: false, keepBuffer: 1
-    });
-    if (!map.hasLayer(forecastLayer)) forecastLayer.addTo(map);
-    else forecastLayer.redraw();
+    const wantGL = (state.layer === 'radar' || state.layer === 'rain') && glRainSupported();     // v11k: yağış GPU'da (WebGL2), diğerleri karo
+    if (forecastLayer && forecastLayerGL !== wantGL) { try { if (map.hasLayer(forecastLayer)) map.removeLayer(forecastLayer); } catch (_) {} forecastLayer = null; }
+    if (!forecastLayer) {
+      forecastLayerGL = wantGL;
+      forecastLayer = wantGL ? new GLForecastLayer({ pane: 'weatherPane' }) : new ForecastSurfaceGrid({
+        pane: 'weatherPane', tileSize: 256, opacity: 1, maxNativeZoom: 11, updateWhenIdle: true, updateWhenZooming: false, keepBuffer: 1
+      });
+    }
+    try { if (!map.hasLayer(forecastLayer)) forecastLayer.addTo(map); else forecastLayer.redraw(); }
+    catch (err) {
+      console.warn('Yağış katmanı çizilemedi, CPU çizimine dönülüyor:', err);
+      if (forecastLayerGL) { glProbeState = false; try { map.removeLayer(forecastLayer); } catch (_) {} forecastLayer = null; renderMarkersBase(); return; }
+    }
     ensureDenseWeatherGrid();                  // seçili modelin geçerli adımı (önbellekten ya da ağdan)
   } else if (forecastLayer && map.hasLayer(forecastLayer)) {
     map.removeLayer(forecastLayer);
@@ -1991,7 +2262,7 @@ function updateLegendClassic() {
     const hint = isWave
       ? (localGribGrid?.realWave ? 'ECMWF IFS dalga modeli (HRES-WAM) · deniz noktaları.' : 'Kaba tahmin: rüzgârdan türetilmiştir (rüzgâr denizi yaklaşımı), gerçek dalga modeli değildir.')
       : 'Yıldırım sensörü verisi değildir; atmosferik kararsızlık (CAPE), yağış ve gök gürültüsü koduna göre hesaplanır.';
-    el.innerHTML = `<h4>${iconSvg(isWave ? 'wave' : 'lightning', 15)}<span>${isWave ? 'Dalga Yüksekliği (m)' : 'Şimşek Olasılığı (tahmin)'}</span></h4><div class="bar" style="background:${grad};height:10px"></div><div class="sc"><span>${isWave ? '0' : 'Düşük'}</span><span>${isWave ? '9+' : 'Yüksek'}</span></div><div style="margin-top:7px;max-width:220px;color:var(--mu);font-size:10px;line-height:1.35">${hint}</div>`;
+    el.innerHTML = `<h4>${iconSvg(isWave ? 'wave' : 'lightning', 15)}<span>${isWave ? 'Dalga Yüksekliği (m)' : 'Şimşek Olasılığı (tahmin)'}</span></h4><div class="bar" style="background:${grad};height:10px"></div><div class="sc"><span>${isWave ? '0' : 'Düşük'}</span><span>${isWave ? '9+' : 'Yüksek'}</span></div><div style="margin-top:7px;max-width:220px;color:var(--mu);font-size:10px;line-height:1.35">${hint}</div>${isWave ? '' : lightningLevelsHtml()}`;
     return;
   }
   if (L_ === 'storm' || L_ === 'snow') {
@@ -2292,10 +2563,77 @@ function convertUnit(q, v, u) {
 function formatUnitValue(q, v, u, withUnit) {
   const c = convertUnit(q, v, u);
   if (!Number.isFinite(c)) return '–';
-  const dec = q === 'rain' ? (u === 'in' ? 2 : (Math.abs(c) < 1 ? 1 : 0)) : q === 'wave' ? 1 : (q === 'wind' && u === 'm/s') ? 1 : 0;
+  const dec = q === 'rain' ? (u === 'in' ? 2 : (Math.abs(c) < 10 ? 1 : 0)) : q === 'wave' ? 1 : (q === 'wind' && u === 'm/s') ? 1 : 0;
   const text = String(parseFloat(c.toFixed(dec))).replace('.', ',');
   return withUnit ? `${text} ${u}` : text;
 }
+
+/* ================= v11k: yağış türü, şimşek seviyeleri, virgüllü mm ================= */
+const PTYPES = {
+  none:      { label: 'Yağış yok',            icon: 'drop',         color: '#8694ab' },
+  rain:      { label: 'Yağmur',               icon: 'drop',         color: '#38bdf8' },
+  rainSnow:  { label: 'Karla karışık yağmur', icon: 'rainSnow',     color: '#7cc8ff' },
+  sleet:     { label: 'Sulu kar',             icon: 'sleet',        color: '#9be7ff' },
+  snow:      { label: 'Kar',                  icon: 'snowfall',     color: '#e3f6ff' },
+  frost:     { label: 'Yağış ve ayaz',        icon: 'frostWarn',    color: '#f5a3ff' },
+  hail:      { label: 'Dolu',                 icon: 'hail',         color: '#ffd36b' },
+  freezing:  { label: 'Donan yağmur',         icon: 'freezingRain', color: '#6fe3d3' },
+  cropFrost: { label: 'Zirai don',            icon: 'cropFrost',    color: '#a3e635' }
+};
+/* Eşikler hem JS (imleç/balon) hem GLSL (harita deseni) tarafından kullanılır. Bunlar model alanlarından (toplam yağış, kar
+   su eşdeğeri, 2 m sıcaklık, CAPE) türetilen yaklaşımlardır; gözlem veya üst hava (850 hPa) sondajı değildir. */
+const PT = { min: .1, snow: .65, snowTmax: 3, sleet: .35, mix: .1, hailCape: 900, hailRain: 3, hailTmin: 4, hailTmax: 28,
+  frzMin: -6, frzMax: -.3, frzRain: 3, frostMax: 1.2, cropMin: -8, cropMax: .5, cropWind: 20 };
+function cropSeason(lat, month) { return lat >= 0 ? (month >= 3 && month <= 5) : (month >= 9 && month <= 11); }
+function forecastMonth() { try { return parseInt(targetForecastHour(state.dayIndex).slice(5, 7), 10); } catch (_) { return new Date().getMonth() + 1; } }
+function classifyPrecip(o) {
+  const rain = o.rain, t = o.t;
+  if (!(rain >= PT.min)) {
+    if (Number.isFinite(t) && t <= PT.cropMax && t >= PT.cropMin && !(o.wind > PT.cropWind) && cropSeason(o.lat, o.month)) return 'cropFrost';
+    return 'none';
+  }
+  const frac = clamp((o.snowWE || 0) / Math.max(rain, .001), 0, 1);
+  if (o.cape >= PT.hailCape && rain >= PT.hailRain && frac < PT.mix && t >= PT.hailTmin && t <= PT.hailTmax) return 'hail';
+  if (frac >= PT.snow && !(t > PT.snowTmax)) return 'snow';
+  if (frac >= PT.sleet) return 'sleet';
+  if (frac >= PT.mix) return 'rainSnow';
+  if (t <= PT.frzMax && t >= PT.frzMin && rain < PT.frzRain) return 'freezing';
+  if (t > PT.frzMax && t <= PT.frostMax) return 'frost';
+  return 'rain';
+}
+function localPrecipInfo(lat, lon) {
+  const g = getCurrentDenseGrid();
+  if (!g || !g.typed || !g.typed.rain) return null;
+  const rain = interpolateDenseValue(lat, lon, 'rain', g);
+  if (rain == null) return null;
+  const val = k => (g.typed[k] ? interpolateDenseValue(lat, lon, k, g) : null);
+  const o = { rain, snowWE: val('snowCm') || 0, t: val('temp'), cape: val('capeJ') || 0, wind: val('wind'), lat, month: forecastMonth() };
+  const type = classifyPrecip(o);
+  return { type, rain, t: o.t, snowWE: o.snowWE, cape: o.cape };
+}
+function formatRainPrecise(v, u) {
+  const c = convertUnit('rain', v, u);
+  if (!Number.isFinite(c)) return '–';
+  if (u === 'in') return `${c.toFixed(2).replace('.', ',')} in`;
+  if (c < .05) return `0 ${u}`;
+  return `${c.toFixed(c < 100 ? 1 : 0).replace('.', ',')} ${u}`;
+}
+const THUNDER_LEVELS = [
+  { min: .12, icon: 'thunderLight',   label: 'Hafif gök gürültüsü',          short: 'Hafif' },
+  { min: .32, icon: 'thunderShower',  label: 'Gök gürültülü sağanak yağış',  short: 'Sağanak' },
+  { min: .55, icon: 'thunderHeavy',   label: 'Yoğun gök gürültüsü',          short: 'Yoğun' },
+  { min: .80, icon: 'thunderExtreme', label: 'Çok yoğun şimşekler',          short: 'Çok yoğun' }
+];
+function thunderLevel(v) {
+  let lv = -1;
+  if (Number.isFinite(v)) for (let i = 0; i < THUNDER_LEVELS.length; i++) if (v >= THUNDER_LEVELS[i].min) lv = i;
+  return lv;
+}
+function lightningLevelsHtml() {
+  return `<div class="tlv">${THUNDER_LEVELS.map((l, i) => `<div class="tl l${i}" title="${esc(l.label)}">${iconSvg(l.icon, 24)}<b>${esc(l.short)}</b><small>%${Math.round(l.min * 100)}+</small></div>`).join('')}</div>`;
+}
+function renderPTypes() { $('ptypes')?.classList.remove('on'); }          // v11k: yağış türü simgesi yok; tür etiketi balonda metin, haritada GPU deseni
+function markActivePType() {}
 
 /* ---------- Skala (Windy tarzı renk çubuğu) ---------- */
 const SCALE_TICKS = {
@@ -2334,7 +2672,7 @@ function renderScale() {
     } catch (_) {}
   });
   $('scaleUnit').onclick = () => cycleUnit(q);
-  if (lastPointer && lastPointer.key === key) setScalePointer(lastPointer.value);
+  if (lastPointer && lastPointer.key === key) setScalePointer(lastPointer.value, lastPointer.info);
 }
 function cycleUnit(q, to) {
   const opts = UNIT_OPTS[q], cur = opts.indexOf(settings[q]);
@@ -2343,15 +2681,20 @@ function cycleUnit(q, to) {
   if (menuView === 'weather') renderWeatherView();
 }
 let lastPointer = null;
-function setScalePointer(value) {
+function setScalePointer(value, info) {
   const key = scaleLayerKey(), ptr = $('scalePtr'), lab = $('scaleVal');
   if (!key || !ptr || !lab) return;
-  if (value == null || !Number.isFinite(value)) { ptr.style.display = 'none'; return; }
-  const q = quantityOf(key);
-  ptr.style.left = `${clamp(layerNorm(key, value) * 100, 0, 100)}%`;
-  lab.textContent = formatUnitValue(q, value, settings[q], true);
+  if (value == null || !Number.isFinite(value)) { ptr.style.display = 'none'; if (key === 'rain') markActivePType(null); return; }
+  const q = quantityOf(key), pos = clamp(layerNorm(key, value) * 100, 0, 100);
+  ptr.style.left = `${pos}%`;
+  ptr.classList.toggle('edgeL', pos < 24); ptr.classList.toggle('edgeR', pos > 76);
+  if (key === 'rain') {
+    const type = info ? info.type : 'none', p = PTYPES[type] || PTYPES.none;
+    lab.innerHTML = `<span class="pl">${esc(p.label)}</span><span class="pv">${esc(formatRainPrecise(value, settings.rain))}</span>`;   // v11k: Windy gibi tür + virgüllü değer
+    markActivePType(info ? info.type : null);
+  } else lab.textContent = formatUnitValue(q, value, settings[q], true);
   ptr.style.display = 'block';
-  lastPointer = { key, value };
+  lastPointer = { key, value, info: info || null };
 }
 function localLayerValue(lat, lon, key) {
   try {
@@ -2372,28 +2715,41 @@ async function updateScalePointer(latlng, pick) {
   const v = localLayerValue(lat, lon, key);                  // tüm değerler yerel ızgaradan okunur; ağ isteği yok
   if (seq !== pointerSeq) return v;
   if (key === 'wave' && v == null) { setScalePointer(null); return v; }
-  setScalePointer(v);
+  setScalePointer(v, key === 'rain' ? localPrecipInfo(lat, lon) : null);
   return v;
 }
 function onMapPick(e) {
+  if (!e.latlng) return;
   const key = scaleLayerKey();
-  if (!key || !e.latlng) return;
+  const t = targetForecastHour(state.dayIndex).replace('T', ' ');
+  const open = html => { try { L.popup({ className: 'gm-pick', closeButton: false, autoPan: false, offset: [0, -2] }).setLatLng(e.latlng).setContent(html).openOn(map); } catch (_) {} };
+  const foot = name => `<span style="color:var(--mu)">${esc(name)} · ${esc(MODEL_LABEL[state.gset] || '')} · ${esc(t)}</span>`;
+  if (!key) {
+    if (state.layer === 'lightning') {                               // v11k: şimşek seviyesi (ikonlu)
+      const v = localLayerValue(clamp(e.latlng.lat, -85, 85), normLon(e.latlng.lng), 'lightning'), lv = thunderLevel(v);
+      const body = v == null ? 'Veri alınamadı' : lv < 0 ? `<b>Şimşek beklenmiyor</b>` : `<span class="pk-ic">${iconSvg(THUNDER_LEVELS[lv].icon, 24)}</span><b>${esc(THUNDER_LEVELS[lv].label)}</b><br>Olasılık yaklaşık %${Math.round(v * 100)}`;
+      open(`${body}<br>${foot('Şimşek olasılığı (tahmin)')}`);
+    }
+    return;
+  }
   updateScalePointer(e.latlng, true).then(v => {
-    const q = quantityOf(key);
+    const q = quantityOf(key), lat = clamp(e.latlng.lat, -85, 85), lon = normLon(e.latlng.lng);
+    if (key === 'rain' && v != null) {
+      const info = localPrecipInfo(lat, lon), p = PTYPES[info ? info.type : 'none'];
+      const tt = info && Number.isFinite(info.t) ? ` · ${formatUnitValue('temp', info.t, settings.temp, false)}°` : '';
+      open(`<b>${esc(p.label)}</b><br><b>${esc(formatRainPrecise(v, settings.rain))}</b>${esc(tt)}<br>${foot('Yağış')}`);
+      return;
+    }
     const body = v == null ? (key === 'wave' ? 'Kara / veri yok' : 'Veri alınamadı') : `<b>${esc(formatUnitValue(q, v, settings[q], true))}</b>`;
-    const t = targetForecastHour(state.dayIndex).replace('T', ' ');
-    try {
-      L.popup({ className: 'gm-pick', closeButton: false, autoPan: false, offset: [0, -2] }).setLatLng(e.latlng)
-        .setContent(`${body}<br><span style="color:var(--mu)">${esc(LAYER_TITLE[key])} · ${esc(MODEL_LABEL[state.gset] || '')} · ${esc(t)}</span>`).openOn(map);
-    } catch (_) {}
+    open(`${body}<br>${foot(LAYER_TITLE[key])}`);
   });
 }
 
 /* legend: sayısal katmanlarda skala, diğerlerinde eski panel */
 function updateLegend() {
   const el = $('legend'), key = scaleLayerKey();
-  if (key) { if (el) el.style.display = 'none'; renderScale(); return; }
-  $('scale')?.classList.remove('on');
+  if (key) { if (el) el.style.display = 'none'; renderScale(); renderPTypes(); return; }
+  $('scale')?.classList.remove('on'); $('ptypes')?.classList.remove('on');
   if (el) el.style.display = '';
   updateLegendClassic();
 }
@@ -2960,7 +3316,7 @@ function seriesDaysHtml(data) {
     const l = (d.tmin - lo) / span * 100, w = Math.max(6, (d.tmax - d.tmin) / span * 100);
     const T = v => formatUnitValue('temp', v, settings.temp, false) + '°';
     const snowy = d.snow >= .5 && d.snow * 1 >= .5 * d.rain, wet = d.rain >= .1 || d.snow >= .1;
-    const pr = !wet ? '<span class="dim">—</span>' : snowy ? `❄ ${esc(String(parseFloat(d.snow.toFixed(d.snow < 10 ? 1 : 0))).replace('.', ','))} cm` : `💧 ${esc(formatUnitValue('rain', d.rain, settings.rain, true))}`;
+    const pr = !wet ? '<span class="dim">—</span>' : snowy ? `${esc(String(parseFloat(d.snow.toFixed(d.snow < 10 ? 1 : 0))).replace('.', ','))} cm kar` : `${esc(formatUnitValue('rain', d.rain, settings.rain, true))}`;
     return `<div class="wxd${k >= shown ? ' more' : ''}"><div class="dn"><b>${name}</b><small>${dd.getUTCDate()} ${TR_MON[dd.getUTCMonth()]}</small></div>`
       + `<div class="dt"><span>${T(d.tmin)}</span><div class="bar"><i style="left:${l.toFixed(1)}%;width:${w.toFixed(1)}%;background:linear-gradient(90deg,rgb(${c1}),rgb(${c2}))"></i></div><span>${T(d.tmax)}</span></div>`
       + `<div class="dp">${pr}</div><div class="dw">${esc(formatUnitValue('wind', d.wmax, settings.wind, true))}</div></div>`;
