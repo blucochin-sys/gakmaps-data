@@ -226,13 +226,10 @@ def write_set(out, cfg, run, steps_fields, now, origin, base, far, near_until):
     entries, total = [], 0
     for s in sorted(steps_fields):
         fields = {k: v for k, v in steps_fields[s].items() if np.isfinite(v).any()}
-        snowacc = fields.pop("snowacc", None)                   # v11m: toplam kar ayrı (8 bit) yazılır
         if not fields:
             continue
         grid = base if s <= near_until else far
         rows, cols = int(round(180 / grid)) + 1, int(round(360 / grid)) + 1
-        if snowacc is not None and snowacc.shape != (rows, cols):
-            snowacc = None
         for k, arr in fields.items():
             if arr.shape != (rows, cols):
                 raise ValueError(f"T+{s} {k}: boyut {arr.shape} != {(rows, cols)}")
@@ -255,9 +252,6 @@ def write_set(out, cfg, run, steps_fields, now, origin, base, far, near_until):
             "layers": layers,
             "fields": {key: bg.encode(arr, key) for key, arr in fields.items()},
         }
-        if snowacc is not None:
-            payload["fields8"] = {"snowacc": bg.snowacc_pack(snowacc)}
-            payload["cap8"] = {"snowacc": bg.SNOWACC_CAP}
         rel = f"steps/s{s:03d}.json"
         write_json(out / rel, payload)
         size = (out / rel).stat().st_size
@@ -269,7 +263,7 @@ def write_set(out, cfg, run, steps_fields, now, origin, base, far, near_until):
     past = [e for e in entries if dt.datetime.strptime(e["valid"], "%Y-%m-%dT%H:%M:%SZ").replace(
         tzinfo=dt.timezone.utc) <= now]
     cur = past[-1] if past else entries[0]
-    used = sorted({k for s in steps_fields.values() for k in s if k in bg.FIELDS})        # snowacc ayrı (fields8) yazılır
+    used = sorted({k for s in steps_fields.values() for k in s})
     manifest = {
         "version": 3, "model": cfg["id"], "label": cfg["label"], "run": iso(run), "generated": iso(now),
         "origin": origin, "attribution": cfg["attribution"], "current": cur["step"],
@@ -385,7 +379,7 @@ def assemble_gfs(raw):
     """raw: {adım: {anahtar: temel ızgarada dizi}} -> {adım: {alan: dizi}}"""
     rain = rate_from_cum({s: r["apcp"] for s, r in raw.items() if "apcp" in r})
     fields = {}
-    snow_cum, snow_prev = None, 0                               # v11m: başlangıçtan beri toplam kar (cm)
+    snow_cum, snow_prev = None, 0                               # başlangıçtan beri toplam kar (cm)
     for s, r in sorted(raw.items()):
         f = {"t2m": r["t2m"] - 273.15, "u10": r["u10"], "v10": r["v10"]}
         if "gust" in r:
@@ -653,7 +647,7 @@ def build_icon(tmp_out, now, a):
                         f["snow"] = b(np.clip((snow - prev_snow) / float(s - prev_s), 0, None))
                     prev_s, prev_tot = s, tot
                     prev_snow = snow if snow is not None else prev_snow
-            if snow is not None:                                  # v11m: ICON birikimli kar alanını (mm su = cm kar) doğrudan verir
+            if snow is not None:                                  # ICON birikimli kar alanını (mm su = cm kar) doğrudan verir
                 f["snowacc"] = b(np.clip(snow, 0, None))
             check_fields(f, f"ICON T+{s}")
             fields[s] = f

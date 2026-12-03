@@ -63,6 +63,7 @@ FIELDS = {
     "gust": (10,  "m/s",    0.0,  150.0),
     "rain": (100, "mm/h",   0.0,  300.0),   # önceki ara adımın ortalama yağış hızı
     "snow": (100, "cm/h",   0.0,  300.0),   # 10:1 oranıyla kar yüksekliği (1 mm su eşdeğeri = 1 cm kar)
+    "snowacc": (10, "cm",   0.0, 3000.0),   # başlangıçtan beri TOPLAM kar (10:1); uygulama "şimdi -> seçilen zaman" farkını alır
     "cape": (1,   "J/kg",   0.0, 30000.0),  # en kararsız CAPE (mucape)
     "swh":  (100, "m",      0.0,   30.0),   # anlamlı dalga yüksekliği
     "mwp":  (100, "s",      0.0,   40.0),   # ortalama dalga periyodu
@@ -180,20 +181,10 @@ def regrid(values, lats, lons, lat_t, lon_t):
 # ---------------------------------------------------------------------------
 # Türetilmiş alanlar
 # ---------------------------------------------------------------------------
-SNOWACC_CAP = 400.0                         # cm; uint8 karekök sıkıştırmanın tavanı
-
-
 def accum_step(cum, rate, prev_s, s):
     """Birikimli alanı (cm) bir adım ilerletir: cum += hız (cm/sa) x aralık (sa). NaN = 0 sayılır."""
     inc = np.nan_to_num(np.asarray(rate, dtype=np.float32), nan=0.0) * float(s - prev_s)
     return inc if cum is None else (cum + inc).astype(np.float32)
-
-
-def snowacc_pack(arr):
-    """Birikimli kar (cm) -> uint8 (karekök sıkıştırma, 0..SNOWACC_CAP cm) -> base64. Çözme: cm = CAP * (q/255)^2."""
-    a = np.clip(np.nan_to_num(np.asarray(arr, dtype=np.float64), nan=0.0), 0.0, SNOWACC_CAP)
-    q = np.rint(255.0 * np.sqrt(a / SNOWACC_CAP)).astype(np.uint8)
-    return base64.b64encode(q.tobytes()).decode("ascii")
 
 
 def rate_from_accum(accum, to_mm):
@@ -220,7 +211,7 @@ def build_step_fields(acc, step, rain, snow):
     if g("2t") is not None:
         f["t2m"] = g("2t") - 273.15
     for short, key in (("10u", "u10"), ("10v", "v10"), ("10fg", "gust"), ("mucape", "cape"),
-                       ("swh", "swh"), ("mwp", "mwp"), ("mwd", "mwd")):
+                       ("swh", "swh"), ("mwp", "mwp")):                  # mwd (dalga yönü) uygulamada kullanılmıyor: yer toplam kara (snowacc) açıldı
         if g(short) is not None:
             f[key] = g(short)
     if step in rain:
@@ -290,7 +281,7 @@ def process(messages, out, base, near_until, far, source_label, now):
     steps = sorted(acc["2t"])
     kfar = int(round(far / base))
     entries, total_bytes = [], 0
-    snow_cum, snow_prev = None, 0                            # v11m: başlangıçtan beri toplam kar (cm), uygulama "şimdi -> seçilen zaman" farkını alır
+    snow_cum, snow_prev = None, 0                            # başlangıçtan beri toplam kar (cm)
     for s in steps:
         k = 1 if s <= near_until else kfar
         grid = base * k
@@ -303,7 +294,6 @@ def process(messages, out, base, near_until, far, source_label, now):
         if snow_cum is not None:
             base_f["snowacc"] = snow_cum
         fields = {key: arr[::k, ::k] for key, arr in base_f.items()}
-        snowacc = fields.pop("snowacc", None)
         rows, cols = len(lat_t[::k]), len(lon_t[::k])
         layers = layers_for(fields)
         payload = {
@@ -325,9 +315,6 @@ def process(messages, out, base, near_until, far, source_label, now):
             "layers": layers,
             "fields": {key: encode(arr, key) for key, arr in fields.items()},
         }
-        if snowacc is not None:
-            payload["fields8"] = {"snowacc": snowacc_pack(snowacc)}      # 8 bit karekök sıkıştırmalı toplam kar
-            payload["cap8"] = {"snowacc": SNOWACC_CAP}
         rel = f"steps/s{s:03d}.json"
         write_json(out / rel, payload)
         size = (out / rel).stat().st_size
