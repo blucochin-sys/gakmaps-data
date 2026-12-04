@@ -602,7 +602,7 @@ html,body,.leaflet-container{background:#0a1220}
   </div>
   <div id="attrib">
     <span id="attribData">Hava verisi yükleniyor…</span>
-    <span id="attribCred">GakMaps v11q · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
+    <span id="attribCred">GakMaps v11r · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
   </div>
 </div>
 
@@ -1741,14 +1741,24 @@ function bmClassify(bmp) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 256;
   const g = cv.getContext('2d', { willReadFrequently: true });
   g.drawImage(bmp, 0, 0, 256, 256);
-  const im = g.getImageData(0, 0, 256, 256), d = im.data;
-  for (let i = 0; i < d.length; i += 4) {
+  const im = g.getImageData(0, 0, 256, 256), d = im.data, L = new Uint8Array(65536);
+  for (let i = 0, k = 0; i < d.length; i += 4, k++) {
     const lum = (d[i] + d[i + 1] + d[i + 2]) / 3;
-    d[i + 3] = lum <= 40 ? 0 : lum >= 60 ? 255 : Math.round((lum - 40) * 12.75);     // deniz ≈ 36-38, kara ≥ 59: aradaki kıyı piksellerinde yumuşak geçiş
-    d[i] = d[i + 1] = d[i + 2] = 255;
+    L[k] = lum <= 40 ? 0 : lum >= 60 ? 255 : Math.round((lum - 40) * 12.75);          // deniz ≈ 36-38, kara ≥ 59: aradaki kıyı piksellerinde yumuşak geçiş
   }
+  const O = bmOpen3(L);                                                                // 1-2 px'lik çizgiler (kesik çizgili deniz sınırı vb.) kara değildir
+  for (let i = 0, k = 0; i < d.length; i += 4, k++) { d[i + 3] = O[k]; d[i] = d[i + 1] = d[i + 2] = 255; }
   g.putImageData(im, 0, 0);
   return cv;
+}
+/* 3x3 kare ile morfolojik açma (256x256): aşındır (min), sonra genişlet (max); kenarlar tekrarlanır. */
+function bmOpen3(a) {
+  const n = 256, t = new Uint8Array(65536), e = new Uint8Array(65536);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x; let v = a[i]; const l = x > 0 ? a[i - 1] : v, r = x < n - 1 ? a[i + 1] : v; if (l < v) v = l; if (r < v) v = r; t[i] = v; }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x; let v = t[i]; const u = y > 0 ? t[i - n] : v, w = y < n - 1 ? t[i + n] : v; if (u < v) v = u; if (w < v) v = w; e[i] = v; }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x; let v = e[i]; const l = x > 0 ? e[i - 1] : v, r = x < n - 1 ? e[i + 1] : v; if (l > v) v = l; if (r > v) v = r; t[i] = v; }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x; let v = t[i]; const u = y > 0 ? t[i - n] : v, w = y < n - 1 ? t[i + n] : v; if (u > v) v = u; if (w > v) v = w; e[i] = v; }
+  return e;
 }
 function bmFetch(e) {
   return fetch(BM.url + e.z + '/' + e.y + '/' + e.x, { mode: 'cors' })
