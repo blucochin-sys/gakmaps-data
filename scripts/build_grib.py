@@ -667,6 +667,22 @@ def deployed_run(url):
 APP_DIR = Path(__file__).resolve().parent.parent / "app"
 
 
+def nest_flat_app_files(out):
+    """app/ içine düz yüklenen 'klasor__alt__dosya.ext' adlı dosyaları iç içe klasörlere taşır.
+    Örn. app/hava-olaylari__dolu__index.html -> site/hava-olaylari/dolu/index.html
+    (GitHub web arayüzü klasör yapısı yüklemeyi desteklemediği için statik sayfalar düz adla tutulur.)"""
+    n = 0
+    for p in sorted(out.glob("*__*")):
+        if not p.is_file():
+            continue
+        dest = out.joinpath(*p.name.split("__"))
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(p), str(dest))
+        n += 1
+    if n:
+        log(f"Statik sayfa/varlık dosyası iç içe klasörlere yerleştirildi: {n}")
+
+
 def write_site_extras(out, manifest):
     """Pages için .nojekyll; app/ klasörü varsa harita uygulaması (app/index.html) siteye kopyalanır,
     yoksa basit bir karşılama sayfası yazılır."""
@@ -674,6 +690,7 @@ def write_site_extras(out, manifest):
     if (APP_DIR / "index.html").is_file():
         shutil.copytree(APP_DIR, out, dirs_exist_ok=True)
         log("Uygulama (app/) siteye kopyalandı.")
+        nest_flat_app_files(out)
         return
     page = (
         '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
