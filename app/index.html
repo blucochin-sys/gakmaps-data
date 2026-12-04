@@ -2926,7 +2926,7 @@ vec4 hrSample(float lonOff, float mY) {
   float v;
   if (cpp >= 1.) {
     vec2 uv = vec2((xx + .5) / colsF, (yy + .5) / rowsF);
-    v = textureLod(uHRtex, uv, max(0., log2(cpp) - 1.)).r;     // uzaklaşınca GPU mip: ince doku korunur, taneleşme olmaz
+    v = textureLod(uHRtex, uv, max(0., log2(cpp) + .25)).r;     // uzaklaşınca GPU mip: piksel ayak izine uygun ortalama, taneleşme olmaz
   } else {
     int cols = int(colsF), rows = int(rowsF);
     int c0 = int(floor(xx)), r0 = int(floor(yy));
