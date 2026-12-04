@@ -31,8 +31,6 @@ a{color:inherit}
 /* Windy tarzı nötr altlık: meteorolojik renk katmanları haritadan bağımsız kalır. */
 .leaflet-layer.base-tiles img{filter:none}
 .leaflet-layer.hi-tiles img{filter:invert(1) hue-rotate(180deg) brightness(1.12) contrast(.95) saturate(.4)}
-.leaflet-layer.hi-tiles-c img,.leaflet-layer.hi-label-tiles img{filter:none}
-.hi-label-tiles{opacity:1}
 .gm-tint,.gm-tint2{display:none!important}
 #windParticles{position:fixed;inset:0;width:100vw;height:100vh;display:none;pointer-events:none;z-index:650}
 .forecast-raster-tile{image-rendering:auto}
@@ -975,32 +973,15 @@ function initMap() {
     /* v11g: Esri Koyu Gri karoları z16'dan sonra "Map data not yet available" yer tutucusu döndürür.
        z17-19'da (mahalle/sokak, ~0,3 m/piksel) gerçek ayrıntılı Esri Sokak Haritası karolarına geçilir ve koyu temaya çevrilir. */
     if (index === 0) {
-      /* v11n: z17+ karoları CARTO koyu temadan (yazı ayrı katman, @2x): Esri'nin yakın zumda büyütülmüş bulanık karoları yerine her zumda keskin yazı ve yol.
-         CARTO açılamazsa eski Esri sokak haritasına geri döner. */
-      const CARTO = 'https://{s}.basemaps.cartocdn.com/';
-      const co = { subdomains: 'abcd', maxZoom: 19, maxNativeZoom: 20, keepBuffer: 2, updateWhenIdle: true };
-      const hiCarto = L.tileLayer(CARTO + 'dark_nolabels/{z}/{x}/{y}@2x.png', { ...co, className: 'hi-tiles-c', attribution: '&copy; OpenStreetMap contributors &copy; CARTO' });
-      const hiLab = L.tileLayer(CARTO + 'dark_only_labels/{z}/{x}/{y}@2x.png', { ...co, pane: 'labelsPane', className: 'hi-label-tiles' });
-      const hiEsri = L.tileLayer(ESRI + 'World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      const hi = L.tileLayer(ESRI + 'World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
         className: 'hi-tiles', maxZoom: 19, maxNativeZoom: 19, keepBuffer: 2, updateWhenIdle: true,
         attribution: 'Tiles &copy; Esri, HERE, Garmin, OpenStreetMap contributors'
       });
-      const hi = L.layerGroup();
       activeHiLayer = hi;
-      let cartoErr = 0, useEsri = false, shown = null;
-      hiCarto.on('tileerror', () => { if (++cartoErr === 8 && !useEsri) { useEsri = true; shown = null; syncHi(); } });
       const syncHi = () => {
         if (activeHiLayer !== hi) { map.off('zoomend', syncHi); return; }
-        const z = map.getZoom(), deep = z >= 17;
-        if (deep) {
-          const want = useEsri ? 'e' : 'c';
-          if (shown !== want || !map.hasLayer(hi)) {
-            hi.clearLayers();
-            if (useEsri) hi.addLayer(hiEsri); else { hi.addLayer(hiCarto); hi.addLayer(hiLab); }
-            shown = want;
-          }
-          if (!map.hasLayer(hi)) hi.addTo(map);
-        } else if (map.hasLayer(hi)) map.removeLayer(hi);
+        const z = map.getZoom(), deep = z >= 16.5;
+        if (deep && !map.hasLayer(hi)) hi.addTo(map); else if (!deep && map.hasLayer(hi)) map.removeLayer(hi);
         const lab = activeLabelLayer;
         if (lab) { if (deep && map.hasLayer(lab)) map.removeLayer(lab); else if (!deep && !map.hasLayer(lab)) lab.addTo(map); }
         const rp = map.getPane('reliefPane'); if (rp) rp.style.display = z >= 15 ? 'none' : '';
