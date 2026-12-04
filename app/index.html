@@ -1325,9 +1325,13 @@ function syncRelief() {
   const want = settings.relief !== false && (window.__baseIdx === 0 || window.__baseIdx == null);
   if (want && !reliefLayer) {
     reliefLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}',
-      { pane: 'reliefPane', className: 'relief-tiles', maxZoom: 19, maxNativeZoom: 13, opacity: .3, keepBuffer: 1, updateWhenIdle: true, attribution: 'Relief &copy; Esri' }).addTo(map);
+      { pane: 'reliefPane', className: 'relief-tiles', minZoom: 4, maxZoom: 19, maxNativeZoom: 13, opacity: .3, keepBuffer: 1, updateWhenIdle: true, attribution: 'Relief &copy; Esri' }).addTo(map);
+    reliefOpacity();
+    if (!window.__reliefBound) { window.__reliefBound = true; map.on('zoom zoomend', reliefOpacity); }
   } else if (!want && reliefLayer) { try { map.removeLayer(reliefLayer); } catch (_) {} reliefLayer = null; }
 }
+/* v13: dünya ölçeğinde (z<4) arazi gölgesi yok: renk alanı Windy gibi pürüzsüz; yakınlaştıkça kabartma yavaşça gelir. */
+function reliefOpacity() { try { if (reliefLayer && map) reliefLayer.setOpacity(.3 * smooth01(4, 6.2, map.getZoom())); } catch (_) {} }
 
 /* ---------------- RainViewer Radar ---------------- */
 async function loadRadar() {
@@ -1974,6 +1978,52 @@ function buildLandPolys(geo) {
   try { if (forecastLayer && map?.hasLayer(forecastLayer) && (state.layer === 'wave' || state.layer === 'snow' || LAND_VEIL[state.layer])) forecastLayer.redraw(); } catch (_) {}
   try { worldLines && worldLines.redraw(); } catch (_) {}
 }
+/* v13: kıyı halkaları için ayrıntı düzeyi (LOD). Her 2^k dünya-birimi toleransı için halka bir kez seyreltilir ve saklanır
+   (Chebyshev ölçütü, ilk ve son nokta korunur). Çizim yalnızca ekranda görülebilecek ayrıntıyı işler. */
+const _ringLvMap = new WeakMap();
+function ringLv(ring, tol) {
+  const n = ring.xs.length;
+  if (n < 300 || !(tol > 0)) return ring;
+  const lv = Math.floor(Math.log2(tol));
+  if (lv < -22) return ring;
+  let M = _ringLvMap.get(ring);
+  if (!M) { M = new Map(); _ringLvMap.set(ring, M); }
+  const hit = M.get(lv);
+  if (hit) return hit;
+  let src = ring;
+  for (let d = 1; d <= 8; d++) { const f = M.get(lv - d); if (f) { src = f; break; } }
+  const t = Math.pow(2, lv), sx = src.xs, sy = src.ys, m = sx.length;
+  const ox = new Float64Array(m), oy = new Float64Array(m);
+  let lx = sx[0], ly = sy[0], c = 1;
+  ox[0] = lx; oy[0] = ly;
+  for (let i = 1; i < m - 1; i++) {
+    const x = sx[i], y = sy[i];
+    if (Math.abs(x - lx) >= t || Math.abs(y - ly) >= t) { ox[c] = x; oy[c] = y; c++; lx = x; ly = y; }
+  }
+  ox[c] = sx[m - 1]; oy[c] = sy[m - 1]; c++;
+  const res = { xs: ox.slice(0, c), ys: oy.slice(0, c) };
+  M.set(lv, res);
+  return res;
+}
+/* v13: halkayı ekran piksellerine çevirir; ekranın aynı kenarının dışında kalan ardışık noktalar ilk+son nokta ile temsil edilir
+   (ekrandaki dolgu ve çizgi birebir aynı kalır, yol çok kısalır). Sonuç _scX/_scY içinde, nokta sayısı döner. */
+let _scX = new Float64Array(8192), _scY = new Float64Array(8192);
+function ringScreen(ring, k, world, x0, y0, lo, hiX, hiY) {
+  const xs = ring.xs, ys = ring.ys, m = xs.length;
+  if (_scX.length < m) { _scX = new Float64Array(m * 2); _scY = new Float64Array(m * 2); }
+  const X = _scX, Y = _scY;
+  let qx = (xs[0] + k) * world - x0, qy = ys[0] * world - y0, px = 0, py = 0, pend = false, c = 1;
+  let rm = (qx < lo ? 1 : qx > hiX ? 2 : 0) | (qy < lo ? 4 : qy > hiY ? 8 : 0);
+  X[0] = qx; Y[0] = qy;
+  for (let i = 1; i < m; i++) {
+    qx = (xs[i] + k) * world - x0; qy = ys[i] * world - y0;
+    const qm = (qx < lo ? 1 : qx > hiX ? 2 : 0) | (qy < lo ? 4 : qy > hiY ? 8 : 0);
+    if (i < m - 1 && (rm & qm) !== 0) { rm &= qm; px = qx; py = qy; pend = true; continue; }
+    if (pend) { X[c] = px; Y[c] = py; c++; pend = false; }
+    X[c] = qx; Y[c] = qy; c++; rm = qm;
+  }
+  return c;
+}
 /* Çizilmiş dalga karosunun kara kısmını siler (vektör, kenar yumuşatmalı). */
 function clipLandFromTile(ctx, coords, alpha) {
   const T = TILE_PX, nT = Math.pow(2, coords.z), n = nT * T;
@@ -2133,12 +2183,12 @@ function bmKick() {
   }, 60);
 }
 /* Görünür alanı (dünya pikseli org, boyut w×h, zoom) karolardan ctx'e çizer: kara = beyaz, alfa = kara oranı. Henüz inmeyen karo için üst düzey karo büyütülür. */
-function bmDraw(ctx, orgX, orgY, w, h, zoom, ms, rects, prop) {
+function bmDraw(ctx, orgX, orgY, w, h, zoom, ms, rects, prop, opt) {
   const tz = clamp(Math.round(zoom), 0, 16), n = Math.pow(2, tz), ts = 256 * Math.pow(2, zoom - tz);
   const i0 = Math.floor(orgX / ts), i1 = Math.floor((orgX + w - 1e-6) / ts);
   const j0 = Math.max(0, Math.floor(orgY / ts)), j1 = Math.min(n - 1, Math.floor((orgY + h - 1e-6) / ts));
   if (i1 - i0 > 64 || j1 - j0 > 64) return { bad: true };
-  let bad = false;
+  let bad = false, partial = false;
   for (let j = j0; j <= j1; j++) {
     const py0 = Math.round((j * ts - orgY) * ms), py1 = Math.round(((j + 1) * ts - orgY) * ms);
     for (let i = i0; i <= i1; i++) {
@@ -2146,18 +2196,19 @@ function bmDraw(ctx, orgX, orgY, w, h, zoom, ms, rects, prop) {
       const px0 = Math.round((i * ts - orgX) * ms), px1 = Math.round(((i + 1) * ts - orgX) * ms);
       if (px1 <= px0 || py1 <= py0) continue;
       let ok = false;
-      if (e.st === 1) { ctx.drawImage(prop === 'ed' ? bmEdgeOf(e) : e.cv, px0, py0, px1 - px0, py1 - py0); ok = true; }
+      if (e.st === 1) { if (opt && opt.clear) ctx.clearRect(px0, py0, px1 - px0, py1 - py0); ctx.drawImage(prop === 'ed' ? bmEdgeOf(e) : e.cv, px0, py0, px1 - px0, py1 - py0); ok = true; }
       else {
-        for (let d = 1; d <= 6 && d <= tz; d++) {
+        if (e.st !== 2) partial = true;
+        if (!(opt && opt.direct)) for (let d = 1; d <= 6 && d <= tz; d++) {
           const pe = BM.cache.get(bmKey(tz - d, x >> d, j >> d));
-          if (pe && pe.st === 1) { const sw = 256 / (1 << d); ctx.drawImage(prop === 'ed' ? bmEdgeOf(pe) : pe.cv, (x & ((1 << d) - 1)) * sw, (j & ((1 << d) - 1)) * sw, sw, sw, px0, py0, px1 - px0, py1 - py0); ok = true; break; }
+          if (pe && pe.st === 1) { const sw = 256 / (1 << d); if (opt && opt.clear) ctx.clearRect(px0, py0, px1 - px0, py1 - py0); ctx.drawImage(prop === 'ed' ? bmEdgeOf(pe) : pe.cv, (x & ((1 << d) - 1)) * sw, (j & ((1 << d) - 1)) * sw, sw, sw, px0, py0, px1 - px0, py1 - py0); ok = true; break; }
         }
         if (!ok && e.st === 2) bad = true;
       }
       if (ok && rects) rects.push(px0, py0, px1 - px0, py1 - py0);
     }
   }
-  return { bad };
+  return { bad, partial };
 }
 let _bmA = null, _bmB = null, _bmC = null, _bmD = null, _bmE = null;
 const _bmCv = (slot, w, h) => {
@@ -2207,9 +2258,9 @@ function bmRelief(srcCanvas, mw, mh, ms, strength) {
       A2[y * w2 + x] = (A[y0 * mw + x0] + A[y0 * mw + x1] + A[y1 * mw + x0] + A[y1 * mw + x1]) >> 2;
     }
   }
-  const B2 = bmBoxBlur(A2, w2, h2, Math.max(2, Math.round(2.6 * ms)), 2);     // gölge / aydınlık
+  const B2 = bmBoxBlur(A2, w2, h2, Math.max(1, Math.round(1.2 * ms)), 2);     // gölge / aydınlık (v13: dar; kıyıda kalın koyu halka yok)
   const E = _bmCv(4, mw, mh), out = E.g.createImageData(mw, mh), q = out.data;
-  const SH = .56 * strength, HL = .17 * strength;
+  const SH = .26 * strength, HL = .07 * strength;
   for (let y = 0, i = 0, o = 0; y < mh; y++) for (let x = 0, rb = (y >> 1) * w2; x < mw; x++, i++, o += 4) {
     const a = A[i] / 255, b = B2[rb + (x >> 1)];
     let r, gg, bb, al;
@@ -2231,7 +2282,8 @@ function bmClipLand(ctx, cw, ch, orgX, orgY, w, h, zoom, er, coastCss, bevel) {
   const ms = w * h > 1.4e6 ? Math.sqrt(1.4e6 / (w * h)) : 1;
   const mw = Math.max(2, Math.round(w * ms)), mh = Math.max(2, Math.round(h * ms));
   const A = _bmCv(0, mw, mh), g = A.g, c1 = A.c;
-  const r = bmDraw(g, orgX, orgY, w, h, zoom, ms, null);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, mw, mh);                           // v13: henüz inmeyen karo alanı "kara" sayılır: çizgiler silinmez, yükleme sırasında dikdörtgen delik/çizgi oluşmaz
+  const r = bmDraw(g, orgX, orgY, w, h, zoom, ms, null, undefined, { clear: true });
   if (r.bad) return false;
   const B = _bmCv(1, mw, mh), g2 = B.g, c2 = B.c;
   g2.drawImage(c1, 0, 0);                                                    // c2 = kara oranı (kopya)
@@ -2244,7 +2296,7 @@ function bmClipLand(ctx, cw, ch, orgX, orgY, w, h, zoom, er, coastCss, bevel) {
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'destination-in';
   ctx.drawImage(c1, 0, 0, mw, mh, 0, 0, cw, ch);
   ctx.globalCompositeOperation = 'source-over';
-  if (bevel > 0) {
+  if (bevel > 0 && !r.partial) {                                             // v13: karolar tam inmeden kabartma çizilmez (eksik alan kalın bulanık halka gibi görünüyordu)
     try {
       const rel = bmRelief(c2, mw, mh, ms, bevel);
       ctx.globalCompositeOperation = 'destination-over';                     // çizgilerin ALTINA
@@ -2252,7 +2304,7 @@ function bmClipLand(ctx, cw, ch, orgX, orgY, w, h, zoom, er, coastCss, bevel) {
       ctx.globalCompositeOperation = 'source-over';
     } catch (e) { console.warn('Kıyı kabartması:', e?.message || e); }
   }
-  if (coastCss > 0) bmDraw(ctx, orgX, orgY, w, h, zoom, cw / w, null, 'ed');             // kıyı çizgisi: karo çözünürlüğünde, ekran çözünürlüğünde çizilir (bulanık değil)
+  if (coastCss > 0) bmDraw(ctx, orgX, orgY, w, h, zoom, cw / w, null, 'ed', { direct: true });             // kıyı çizgisi: karo çözünürlüğünde, ekran çözünürlüğünde çizilir (bulanık değil)
   ctx.restore();
   return true;
 }
@@ -2908,13 +2960,20 @@ float dropD(vec2 p) {
   return min(dc, dw);
 }
 // Yağış türü deseni: resim yok, tamamen matematik (SDF). ty: 1 karla karışık, 2 sulu kar, 3 kar, 4 ayaz, 5 dolu, 6 donan yağmur
+float sdUneven(vec2 p, float r1, float r2, float h) {          // v13: eşit olmayan kapsül (ünlem çubuğu): alt ucu r1, üst ucu r2
+  p.x = abs(p.x);
+  float b = (r1 - r2) / h, a = sqrt(1. - b * b), k = dot(p, vec2(-b, a));
+  if (k < 0.) return length(p) - r1;
+  if (k > a * h) return length(p - vec2(0., h)) - r2;
+  return dot(p, vec2(a, b)) - r1;
+}
 float patD(int ty, vec2 p, vec2 id) {
   if (ty == 1) return mod(id.x + id.y, 2.) < .5 ? dropD(p) : flakeD(p, 3.3);
   if (ty == 2) return min(flakeD(p + vec2(1.8, 0.), 3.6), length(p - vec2(4.4, 3.2)) - 1.35);
   if (ty == 3) return min(flakeD(p, 4.6), length(p) - 1.1);
-  if (ty == 4) return sdSeg(p, vec2(0., -4.6), vec2(0., 4.6)) - .85;
+  if (ty == 4) return min(sdUneven(vec2(p.x, 1.2 - p.y), .75, 1.45, 5.4), length(p - vec2(0., 4.1)) - 1.15);        // v13: dikkat işareti (!)
   if (ty == 5) return abs(length(p) - 2.9) - .7;
-  return min(sdSeg(p, vec2(-3., -3.), vec2(3., 3.)), sdSeg(p, vec2(-3., 3.), vec2(3., -3.))) - .75;
+  return min(abs(dropD((p + vec2(2.4, -.2)) * .8) / .8) - .72, flakeD(p - vec2(4.9, 2.4), 1.8));            // v13: donan yağmur = içi boş damla + küçük kar kristali
 }
 vec4 hrSample(float lonOff, float mY) {
   float hs = uHR.x, rowsF = uHR.y, colsF = uHR.z;
@@ -3112,11 +3171,28 @@ const GLForecastLayer = L.Layer.extend({
     this._canvas = this._gl = null; this._map = null;
   },
   getEvents: function () {
-    const ev = { move: this._onMove, zoom: this._onMove, moveend: this._onMove, resize: this._onMove };
+    const ev = { move: this._onMove, zoom: this._onMove, moveend: this._onMoveEnd, resize: this._onMove, zoomstart: this._zStart, zoomend: this._zEnd };
     if (this._map && this._map._zoomAnimated) ev.zoomanim = this._animateZoom;
     return ev;
   },
-  _onMove: function () {
+  _zStart: function () { this._zm = true; },
+  _zEnd: function () { this._zm = false; },
+  _onMoveEnd: function (e) {
+    this._zm = false; this._fk = '';
+    if (this._qLow) { this._qLow = false; this._maskKey = ''; this._maskBase = ''; }         // v13: zum sırasında düşük çözünürlük / göl atlanmıştı; şimdi tam kalite bir kez çizilir
+    this._onMove(e);
+  },
+  _onMove: function (e) {
+    const map = this._map;
+    if (e && e.flyTo && map) {                                                                 // v13: ülkeye uçuşta altlıkla aynı karede çiz (bir kare gecikme = kayma)
+      let key = '';
+      try { const po = map.getPixelBounds().min; key = map._zoom + '|' + po.x + '|' + po.y; } catch (_) {}
+      if (key && key === this._fk) return;                                                     // 'zoom' + 'move' çifti aynı kare
+      this._fk = key;
+      if (this._raf) { cancelAnimationFrame(this._raf); this._raf = 0; }
+      this._reset();
+      return;
+    }
     if (this._raf) return;
     this._raf = requestAnimationFrame(() => { this._raf = 0; if (this._map) this._reset(); });
   },
@@ -3180,7 +3256,7 @@ const GLForecastLayer = L.Layer.extend({
         if ((poly.maxX + k) * world - org.x < -3 || (poly.minX + k) * world - org.x > size.x + 3 || poly.maxY * world - org.y < -3 || poly.minY * world - org.y > size.y + 3) continue;
         ctx.beginPath();
         for (const ring of poly.rings) {
-          const xs = ring.xs, ys = ring.ys, m = xs.length;
+          const rg = ringLv(ring, .5 / world), xs = rg.xs, ys = rg.ys, m = xs.length;
           let lx = (xs[0] + k) * world - org.x, ly = ys[0] * world - org.y;
           ctx.moveTo(lx, ly);
           for (let i = 1; i < m; i++) {
@@ -3197,8 +3273,9 @@ const GLForecastLayer = L.Layer.extend({
   },
   _updateMask: function (world, org, size, dpr, lakes) {
     // v12: maske, görünür alanın etrafında pay bırakılarak bir kez çizilir ve GPU'ya bir kez yüklenir; kaydırmada yalnızca kaydırma değeri (uniform) değişir.
-    const zoom = this._map.getZoom(), lk = !!(lakes && LAND && hiGeoState === 2), gl = this._gl;
-    const base = [zoom, LAND ? LAND.polys.length : 0, lk ? 1 : 0].join('|'), ver = BM.ver + '|' + BM.bad, key = base + '|' + ver;
+    const zoom = this._map.getZoom(), lk = !!(lakes && LAND && hiGeoState === 2), gl = this._gl, low = !!this._zm;
+    if (low) this._qLow = true;
+    const base = [zoom, LAND ? LAND.polys.length : 0, lk ? 1 : 0, low ? 'L' : 'H'].join('|'), ver = BM.ver + '|' + BM.bad, key = base + '|' + ver;
     const R = this._mr, inside = R && org.x >= R.x0 && org.y >= R.y0 && org.x + size.x <= R.x0 + R.w && org.y + size.y <= R.y0 + R.h;
     if (inside && this._maskKey === key) { if (Math.abs(org.x - (this._po ? this._po.x : org.x)) > 40 || Math.abs(org.y - (this._po ? this._po.y : org.y)) > 40 || !this._po) this._po = { x: org.x, y: org.y }; return true; }
     if (inside && this._maskBase === base && performance.now() - this._maskT < 220) {      // yalnızca yeni karolar geldi: art arda gelenleri tek yeniden çizimde topla
@@ -3209,7 +3286,7 @@ const GLForecastLayer = L.Layer.extend({
     const kx = dxm > 2 ? [.08, .5] : dxm < -2 ? [.5, .08] : [.25, .25], ky = dym > 2 ? [.08, .5] : dym < -2 ? [.5, .08] : [.25, .25];
     const pxl = Math.round(size.x * kx[0]), pxr = Math.round(size.x * kx[1]), pyt = Math.round(size.y * ky[0]), pyb = Math.round(size.y * ky[1]);
     const x0 = Math.floor(org.x) - pxl, y0 = Math.floor(org.y) - pyt, w = size.x + pxl + pxr + 2, h = size.y + pyt + pyb + 2;
-    const area = w * h, ms = area > 9e6 ? Math.sqrt(9e6 / area) : 1;
+    const area = w * h, cap = low ? 2.4e6 : 9e6, ms = area > cap ? Math.sqrt(cap / area) : 1;
     const mw = Math.max(2, Math.round(w * ms)), mh = Math.max(2, Math.round(h * ms));
     const mc = this._maskCanvas || (this._maskCanvas = document.createElement('canvas'));
     if (mc.width !== mw || mc.height !== mh) { mc.width = mw; mc.height = mh; }
@@ -3222,7 +3299,7 @@ const GLForecastLayer = L.Layer.extend({
       for (let i = 0; i < rects.length; i += 4) ctx.fillRect(rects[i], rects[i + 1], rects[i + 2], rects[i + 3]);
       ctx.globalCompositeOperation = 'source-over';
     }
-    if (lk) this._lakesIntoMask(ctx, mw, mh, ms, world, ro, rs, zoom);
+    if (lk) this._lakesIntoMask(ctx, mw, mh, ms, world, ro, rs, zoom, low);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this._texMask);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mc);
@@ -3231,12 +3308,12 @@ const GLForecastLayer = L.Layer.extend({
     return true;
   },
   /* Dalga: kara poligonunun kıyıdan ~2,5 km içeri kısmı (göller dahil) kara sayılır; kıyıdaki ince şerit altlığa bırakılır. Böylece göllerde dalga rengi çıkmaz. */
-  _lakesIntoMask: function (ctx, mw, mh, ms, world, org, size, zoom) {
+  _lakesIntoMask: function (ctx, mw, mh, ms, world, org, size, zoom, low) {
     // v12: kıyı şeridi + göl maskesi her karede yeniden çizilmez; kenar payı olan bir önbellekten kopyalanır (görüntü birebir aynı).
     let C = this._lkc;
     const nP = LAND ? LAND.polys.length : 0;
     const fits = C && C.zoom === zoom && C.ms === ms && C.nP === nP && C.world === world && org.x >= C.x0 && org.y >= C.y0 && org.x + size.x <= C.x0 + C.w && org.y + size.y <= C.y0 + C.h;
-    if (!fits) C = this._lakesBuild(ms, world, org, size, zoom);
+    if (!fits) { if (low) { this._qLow = true; return; } C = this._lakesBuild(ms, world, org, size, zoom); }   // v13: zum/uçuş sırasında göl maskesi yeniden üretilmez
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over';
     const sx = clamp(Math.round((org.x - C.x0) * ms), 0, Math.max(0, C.cv.width - mw)), sy = clamp(Math.round((org.y - C.y0) * ms), 0, Math.max(0, C.cv.height - mh));
     ctx.drawImage(C.cv, sx, sy, mw, mh, 0, 0, mw, mh);
@@ -3251,18 +3328,18 @@ const GLForecastLayer = L.Layer.extend({
     const g = lc.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, cw, ch);
     const mpp = 156543.03392 * Math.cos(this._map.getCenter().lat * Math.PI / 180) / Math.pow(2, zoom), er = clamp(2500 / mpp, 4, 40);
-    const fp = new Path2D(), sp = new Path2D(), k0 = Math.floor(x0 / world), k1 = Math.floor((x0 + w) / world);
+    const fp = new Path2D(), sp = new Path2D(), k0 = Math.floor(x0 / world), k1 = Math.floor((x0 + w) / world), tolW = clamp(er * .12, .6, 3) / world;
     const lo = -er - 2, hiX = w + er + 2, hiY = h + er + 2;
     if (LAND) for (let k = k0; k <= k1; k++) {
       for (const poly of LAND.polys) {
         if ((poly.maxX + k) * world - x0 < -er || (poly.minX + k) * world - x0 > w + er || poly.maxY * world - y0 < -er || poly.minY * world - y0 > h + er) continue;
+        if (Math.max((poly.maxX - poly.minX) * world, (poly.maxY - poly.minY) * world) < er * 2) continue;       // v13: er genişliğinde kıyı şeridi bu kadar küçük adayı zaten tamamen siler; binlerce küçük alt yol yüzlerce ms tutuyordu
         for (const ring of poly.rings) {
-          const xs = ring.xs, ys = ring.ys, m = xs.length;
-          let lx = (xs[0] + k) * world - x0, ly = ys[0] * world - y0, pen = false;
+          const rg = ringLv(ring, tolW), cn = ringScreen(rg, k, world, x0, y0, lo, hiX, hiY), SX = _scX, SY = _scY;
+          let lx = SX[0], ly = SY[0], pen = false;
           fp.moveTo(lx * ms, ly * ms);
-          for (let i = 1; i < m; i++) {
-            const qx = (xs[i] + k) * world - x0, qy = ys[i] * world - y0;
-            if (i < m - 1 && Math.abs(qx - lx) < .5 && Math.abs(qy - ly) < .5) continue;
+          for (let i = 1; i < cn; i++) {
+            const qx = SX[i], qy = SY[i];
             fp.lineTo(qx * ms, qy * ms);
             if ((lx < lo && qx < lo) || (lx > hiX && qx > hiX) || (ly < lo && qy < lo) || (ly > hiY && qy > hiY)) pen = false;   // ekran dışı kısım çizgiye eklenmez
             else { if (!pen) { sp.moveTo(lx * ms, ly * ms); pen = true; } sp.lineTo(qx * ms, qy * ms); }
@@ -3347,7 +3424,7 @@ function stopWindParticles() {
   if (windParticleCanvas) windParticleCanvas.style.display = 'none';
   if (windParticleCtx && windParticleCanvas) windParticleCtx.clearRect(0, 0, windParticleCanvas.width, windParticleCanvas.height);
   if (PartGL.ok) { PartGL.clear(); PartGL.show(false); }
-  particleView = null;
+  particleView = null; partFade = 0;
 }
 
 window.addEventListener('resize', resizeWindParticleCanvas);
@@ -3838,9 +3915,50 @@ function classifyPrecip(o) {
   if (t > PT.frzMax && t <= PT.frostMax) return 'frost';
   return 'rain';
 }
+/* v13: GPU gölgelendiricisinin birebir kopyası (karekök uzayında Mitchell bikübik). Balondaki tür ve değer, haritada görünen simgeyle aynı hesaptan çıkar. */
+function mkW(x) {
+  x = Math.abs(x); const B = 1 / 3, C = 1 / 3;
+  if (x < 1) return ((12 - 9 * B - 6 * C) * x * x * x + (-18 + 12 * B + 6 * C) * x * x + (6 - 2 * B)) / 6;
+  if (x < 2) return ((-B - 6 * C) * x * x * x + (6 * B + 30 * C) * x * x + (-12 * B - 48 * C) * x + (8 * B + 24 * C)) / 6;
+  return 0;
+}
+function glPrecipSample(g, lat, lon) {
+  const T = g.typed, rn = T.rain;
+  if (!rn || !g.spec) return null;
+  const sn = T.snowCm || null, tp = T.temp || null, cpe = T.capeJ || null;
+  const cols = g.cols, rows = g.rows, wrap = !!g.wrapLon;
+  const y = gridRowOf(g, lat), x = (((lon - g.minLon) % 360) + 360) % 360 / g.spec.lonStep;
+  if (!(y >= 0) || y > rows - 1 || !(x <= cols - 1)) return null;
+  const c0 = Math.min(cols - 2, Math.floor(x)), r0 = Math.min(rows - 2, Math.floor(y)), fx = x - c0, fy = y - r0;
+  const cm = c0 > 0 ? c0 - 1 : (wrap ? cols - 2 : 0), cq = c0 + 2 < cols ? c0 + 2 : (wrap ? 1 : cols - 1);
+  const cc = [cm, c0, c0 + 1, cq], rr = [Math.max(r0 - 1, 0), r0, r0 + 1, Math.min(r0 + 2, rows - 1)];
+  const wx = [mkW(1 + fx), mkW(fx), mkW(1 - fx), mkW(2 - fx)], wy = [mkW(1 + fy), mkW(fy), mkW(1 - fy), mkW(2 - fy)];
+  let a0 = 0, a1 = 0, a2 = 0, a3 = 0;
+  for (let j = 0; j < 4; j++) {
+    const ro = rr[j] * cols; let b0 = 0, b1 = 0, b2 = 0, b3 = 0;
+    for (let i = 0; i < 4; i++) {
+      const id = ro + cc[i], w = wx[i], r = rn[id], sv = sn ? sn[id] : 0, t = tp ? tp[id] : 5, c = cpe ? cpe[id] : 0;
+      b0 += w * (r > 0 ? Math.sqrt(r) : 0);
+      b1 += w * (sv > 0 ? Math.sqrt(sv) : 0);
+      b2 += w * (Number.isFinite(t) ? t : 5);
+      b3 += w * (c > 0 ? c / 1000 : 0);
+    }
+    a0 += wy[j] * b0; a1 += wy[j] * b1; a2 += wy[j] * b2; a3 += wy[j] * b3;
+  }
+  const sr = Math.max(a0, 0), sw = Math.max(a1, 0);
+  return { rain: sr * sr, snowWE: sw * sw, t: a2, cape: a3 * 1000 };
+}
 function localPrecipInfo(lat, lon) {
   const g = getCurrentDenseGrid();
   if (!g || !g.typed || !g.typed.rain) return null;
+  try {
+    const o = glPrecipSample(g, lat, lon);
+    if (o) {
+      const wv = g.typed.wind ? interpolateDenseValue(lat, lon, 'wind', g) : null;
+      const type = classifyPrecip({ rain: o.rain, snowWE: o.snowWE, t: o.t, cape: o.cape, wind: wv, lat, month: forecastMonth() });
+      return { type, rain: o.rain, t: o.t, snowWE: o.snowWE, cape: o.cape };
+    }
+  } catch (_) {}
   const rain = interpolateDenseValue(lat, lon, 'rain', g);
   if (rain == null) return null;
   const val = k => (g.typed[k] ? interpolateDenseValue(lat, lon, k, g) : null);
@@ -3954,6 +4072,10 @@ function localLayerValue(lat, lon, key) {
       return (key === 'lightning' ? lightningSmooth : stormSmooth)(Math.max(r, 0), Math.max(g, 0), Math.max(c, 0));
     }
     if (key === 'snow') return interpolateDenseValue(lat, lon, 'snowNew', snowGridNow() || undefined);
+    if (key === 'rain') {                                                                  // v13: yağış değeri de haritadaki rengi/simgeyi veren GPU hesabıyla aynı
+      const g = getCurrentDenseGrid();
+      if (g && g.typed && g.typed.rain) { try { const o = glPrecipSample(g, lat, lon); if (o) return o.rain; } catch (_) {} }
+    }
     return interpolateDenseValue(lat, lon, key);
   } catch (_) { return null; }
 }
@@ -3962,7 +4084,7 @@ function schedulePointer(delay = 900) { clearTimeout(pointerTimer); pointerTimer
 async function updateScalePointer(latlng, pick) {
   const key = scaleLayerKey();
   if (!key || !map) return null;
-  const c = latlng || map.getCenter(), lat = clamp(c.lat, -85, 85), lon = normLon(c.lng), seq = ++pointerSeq;
+  const c = latlng || (pickPin && pickPin.latlng) || map.getCenter(), lat = clamp(c.lat, -85, 85), lon = normLon(c.lng), seq = ++pointerSeq;
   const v = localLayerValue(lat, lon, key);                  // tüm değerler yerel ızgaradan okunur; ağ isteği yok
   if (seq !== pointerSeq) return v;
   if (key === 'wave' && v == null) { setScalePointer(null); return v; }
@@ -4177,14 +4299,14 @@ void main(){
   }
   function clear() { if (!ok) return; for (let i = 0; i < 2; i++) { gl.bindFramebuffer(gl.FRAMEBUFFER, fbo[i]); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); n = 0; }
   // Önceki kareyi (kaydırma ile) alıp azaltarak yeni hedefe yaz: a' = max(a*k - c, 0). c, 8 bitlik tabanı geçtiği için iz kesin sıfıra iner.
-  function step(dt, dx, dy) {
+  function step(dt, dx, dy, kf, cf) {
     const sx = dx * dpr + carryX, sy = dy * dpr + carryY, ix = Math.round(sx), iy = Math.round(sy);
     carryX = sx - ix; carryY = sy - iy;
     const nxt = 1 - cur;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo[nxt]); gl.viewport(0, 0, W, H); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
     gl.useProgram(pFade); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[cur]); gl.uniform1i(U.fade.t, 0);
     gl.uniform2f(U.fade.shift, ix / W, -iy / H);
-    gl.uniform2f(U.fade.k, Math.pow(.932, dt), .0048 * dt);
+    gl.uniform2f(U.fade.k, Math.pow(kf || .938, dt), (cf || .0048) * dt);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     cur = nxt; n = 0;
     if (!data) data = new Float32Array(6 * 8192);
@@ -4228,7 +4350,9 @@ let particleSizeKey = '';
 /* ---------- Rüzgâr parçacıkları (yeni): iz bırakan, sabit yoğunluklu, hareket sırasında durur ---------- */
 const PARTICLE_AGE = 120;
 let particleFrameT = 0, particlesHold = false, particleView = null;
-function seedParticle(p, w, h) { p.x = Math.random() * w; p.y = Math.random() * h; p.age = Math.random() * PARTICLE_AGE * .6; }
+function seedParticle(p, w, h, fresh) { p.x = Math.random() * w; p.y = Math.random() * h; p.age = fresh ? 0 : Math.random() * PARTICLE_AGE * .85; }   // v13: yeniden doğan parçacık yaşı 0'dan başlar, yavaşça belirir (ışınlanma yok)
+let partFade = 1;                                                           // v13: iz temizlenince (zum, katman değişimi) tüm parçacıklar yavaşça belirir
+const WAVE_PART_A = [.5, .62, .75, .88], WAVE_PART_W = [.85, .95, 1.05, 1.15];
 function particleViewNow() {                                               // sol-üst köşenin dünya piksel koordinatı (geçerli zumda)
   const z = Number(map.getZoom()), S = 256 * Math.pow(2, z);
   const nw = map.containerPointToLatLng([0, 0]);
@@ -4253,13 +4377,13 @@ function resizeWindParticleCanvas() {
   const key = w + 'x' + h;
   if (key !== particleSizeKey || !windParticles.length) {
     particleSizeKey = key;
-    const count = clamp(Math.round(w * h / 1150), 600, 4200);  // v11n: Windy gibi sık ama ince çizgiler
+    const count = clamp(Math.round(w * h / 1000), 700, 4800);  // v13: solma/belirme ortalama görünürlüğü düşürdüğü için biraz daha sık
     windParticles = Array.from({ length: count }, () => { const p = {}; seedParticle(p, w, h); return p; });
   }
 }
 function particlesWanted() {
   const l = state.layer;
-  return ((l === 'wind' || l === 'gust') && !!settings.particles) || (l === 'wave' && settings.waveParticles !== false);
+  return ((l === 'wind' || l === 'gust') && !!settings.particles) || (l === 'wave' && settings.wavePart !== false);
 }
 function updateWindParticles() {
   const enabled = particlesWanted();
@@ -4288,6 +4412,7 @@ function drawWindParticles() {
   let dt = particleFrameT ? (now - particleFrameT) / 16.667 : 1;
   particleFrameT = now; dt = clamp(dt, .4, 2.2);
   if (particlesHold) { windAnimationFrame = requestAnimationFrame(drawWindParticles); return; }
+  partFade = Math.min(1, partFade + dt / 12);
   let view = null;
   try { view = particleViewNow(); } catch (_) { view = null; }
   if (!view || !Number.isFinite(view.x0) || !Number.isFinite(view.y0) || !(view.S > 0)) { windAnimationFrame = requestAnimationFrame(drawWindParticles); return; }
@@ -4298,6 +4423,7 @@ function drawWindParticles() {
     if (Math.abs(pv.z - view.z) > 1e-4) {
       const k = view.S / pv.S;
       for (const p of windParticles) { p.x = (pv.x0 + p.x) * k - view.x0; p.y = (pv.y0 + p.y) * k - view.y0; }
+      partFade = 0;
       if (gpu) PartGL.clear(); else ctx.clearRect(0, 0, w, h);
     } else {
       let dx = pv.x0 - view.x0; dx -= view.S * Math.round(dx / view.S);
@@ -4307,13 +4433,13 @@ function drawWindParticles() {
         if (Math.abs(dx) < w && Math.abs(dy) < h) {
           if (gpu) { shX = dx; shY = dy; }
           else { ctx.save(); ctx.globalCompositeOperation = 'copy'; ctx.drawImage(windParticleCanvas, 0, 0, windParticleCanvas.width, windParticleCanvas.height, dx, dy, w, h); ctx.restore(); }
-        } else if (gpu) PartGL.clear(); else ctx.clearRect(0, 0, w, h);
+        } else { partFade = 0; if (gpu) PartGL.clear(); else ctx.clearRect(0, 0, w, h); }
       }
     }
   }
   const grid = particleGrid(), U = grid && grid.typed ? grid.typed.u : null, V = grid && grid.typed ? grid.typed.v : null;
   const wavePart = state.layer === 'wave', WV = wavePart && grid && grid.typed ? grid.typed.wave : null;
-  if (gpu) PartGL.step(dt, shX, shY);              // v12: GPU'da kaydır + azalt + sıfıra indir (8 bit artık iz kalmaz)
+  if (gpu) { if (wavePart) PartGL.step(dt, shX, shY, .4, .03); else PartGL.step(dt, shX, shY); }              // v12: GPU'da kaydır + azalt + sıfıra indir (8 bit artık iz kalmaz); v13: dalga = kısa çizgi, uzun iz yok
   else {                                           // yedek yol (WebGL2 yoksa): eski tuval sönümü
     ctx.globalCompositeOperation = 'destination-out';
     ctx.fillStyle = `rgba(0,0,0,${(0.068 * Math.min(dt, 1.6)).toFixed(3)})`;
@@ -4344,28 +4470,34 @@ function drawWindParticles() {
         q = WV[j]; if (q === q && q >= 0) { sw += w10; sv += q * w10; }
         q = WV[j + 1]; if (q === q && q >= 0) { sw += w11; sv += q * w11; }
         if (sw < .5 || speed < .3) return null;
-        const hw = sv / sw, k = 1 / speed, sp = clamp(4 + hw * 7, 4, 60);
-        return [u * k * sp, v * k * sp, sp];
+        const hw = sv / sw, k = 1 / speed, sp = clamp(5 + hw * 7, 5, 60);
+        return [u * k * sp, v * k * sp, sp, hw];
       }
       return [u, v, speed];
     };
     const faint = gpu ? null : new Path2D(), weak = gpu ? null : new Path2D(), mid = gpu ? null : new Path2D(), strong = gpu ? null : new Path2D();
+    const PA = wavePart ? WAVE_PART_A : WIND_PART_A, PW = wavePart ? WAVE_PART_W : WIND_PART_W;
     for (let k = 0; k < windParticles.length; k++) {
       const p = windParticles[k];
       let f = sample(p.x, p.y), tries = 0;
-      while (!f && tries++ < 4) { seedParticle(p, w, h); f = sample(p.x, p.y); }
+      while (!f && tries++ < 4) { seedParticle(p, w, h, true); f = sample(p.x, p.y); }
       if (!f) { p.age = PARTICLE_AGE; continue; }
       const speed = f[2];
       const step = Math.min((0.04 + speed * 0.03) * zg, 4.0) * dt;
       const inv = speed > .01 ? step / speed : 0;
       const nx = p.x + f[0] * inv, ny = p.y - f[1] * inv;
-      if (speed >= 3) {                              // <3 km/sa = iz çizme
+      const ag = p.age, env = Math.min(1, ag / 10) * (ag > PARTICLE_AGE - 16 ? Math.max(0, (PARTICLE_AGE - ag) / 16) : 1) * partFade;   // v13: belirme/solma zarfı
+      if (speed >= 3 && (env > .03 || !gpu)) {       // <3 km/sa = iz çizme
         const c = speed < 9 ? 0 : speed < 18 ? 1 : speed < 42 ? 2 : 3;
-        if (gpu) PartGL.seg(p.x, p.y, nx, ny, WIND_PART_A[c], WIND_PART_W[c]);
-        else { const path = c === 0 ? faint : c === 1 ? weak : c === 2 ? mid : strong; path.moveTo(p.x, p.y); path.lineTo(nx, ny); }
+        if (gpu) {
+          if (wavePart) {                              // dalga: akış yönünde sabit boylu beyaz çizgi (Windy gibi)
+            const ux = f[0] / speed, uy = -f[1] / speed, Ld = clamp(8 + f[3] * 3.2, 9, 22);
+            PartGL.seg(nx - ux * Ld, ny - uy * Ld, nx, ny, PA[c] * env, PW[c]);
+          } else PartGL.seg(p.x, p.y, nx, ny, PA[c] * env, PW[c]);
+        } else { const path = c === 0 ? faint : c === 1 ? weak : c === 2 ? mid : strong; path.moveTo(p.x, p.y); path.lineTo(nx, ny); }
       }
       p.x = nx; p.y = ny; p.age += dt;
-      if (p.age > PARTICLE_AGE || nx < -6 || nx > w + 6 || ny < -6 || ny > h + 6) seedParticle(p, w, h);
+      if (p.age > PARTICLE_AGE || nx < -6 || nx > w + 6 || ny < -6 || ny > h + 6) seedParticle(p, w, h, true);
     }
     if (gpu) PartGL.flush();
     else {
@@ -4385,7 +4517,7 @@ function drawWindParticles() {
 }
 function bindParticleEvents() {
   // Kaydırmada durma/yeniden doğma yok (parçacıklar haritayla kayar). Yalnızca zum animasyonu sırasında bekle; zum bitince ölçeklenir.
-  map.on('zoomstart', () => { particlesHold = true; try { if (PartGL.ok) PartGL.clear(); else windParticleCtx && windParticleCtx.clearRect(0, 0, window.innerWidth, window.innerHeight); } catch (_) {} });
+  map.on('zoomstart', () => { particlesHold = true; partFade = 0; try { if (PartGL.ok) PartGL.clear(); else windParticleCtx && windParticleCtx.clearRect(0, 0, window.innerWidth, window.innerHeight); } catch (_) {} });
   map.on('zoomend', () => { particlesHold = false; });
 }
 
@@ -5557,7 +5689,7 @@ function handleMenuAct(act, el) {
       else if (k === 'borders') setBorders(!settings.borders);
       else if (k === 'fade') setFade(settings.fade === false);
       else if (k === 'relief') setRelief(settings.relief === false);
-      else if (k === 'waveParticles') setWaveParticles(settings.waveParticles === false);
+      else if (k === 'wavePart') setWaveParticles(settings.wavePart === false);
       refreshSettingsView(); break;
     }
     case 'unit': cycleUnit(el.dataset.q, el.dataset.u); break;
@@ -5603,7 +5735,7 @@ function bindMenu() {
 
 /* ---------- Ayarlar (v12): palet düzenleyici, bildirim, dalga parçacığı anahtarı ---------- */
 function setWaveParticles(on) {
-  settings.waveParticles = !!on; saveSettings();
+  settings.wavePart = !!on; delete settings.waveParticles; saveSettings();
   try { updateWindParticles(); } catch (_) {}
 }
 function renderSettingsView() {
@@ -5613,7 +5745,7 @@ function renderSettingsView() {
   $('mSub').innerHTML = `
     <div class="msecT">Harita Ayarları</div>
     <button class="mrow" data-act="toggle" data-k="particles"><span><b>Rüzgâr animasyonu</b><small>Akan parçacıkları aç / kapat</small></span><span class="sp">${tg(settings.particles)}</span></button>
-    <button class="mrow" data-act="toggle" data-k="waveParticles"><span><b>Dalga Parçacıklarını Kapat</b><small>GTX 1650 / RX 580 altı ekran kartları için önerilir</small></span><span class="sp">${tg(settings.waveParticles === false)}</span></button>
+    <button class="mrow" data-act="toggle" data-k="wavePart"><span><b>Dalga çizgileri</b><small>Dalga haritasında akan beyaz çizgiler; zayıf ekran kartlarında kapatın</small></span><span class="sp">${tg(settings.wavePart !== false)}</span></button>
     <button class="mrow" data-act="toggle" data-k="borders"><span><b>Sınır çizgileri</b><small>Ülke ve il sınırlarını göster</small></span><span class="sp">${tg(settings.borders)}</span></button>
     <button class="mrow" data-act="toggle" data-k="fade"><span><b>Yakınlaşınca rengi soldur</b><small>Yakın Zoom'da altlık haritası net görünür</small></span><span class="sp">${tg(settings.fade !== false)}</span></button>
     <button class="mrow" data-act="toggle" data-k="relief"><span><b>Kabartma ve kara katmanı</b><small>Karada kabartma, denizde canlı renk</small></span><span class="sp">${tg(settings.relief !== false)}</span></button>
