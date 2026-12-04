@@ -602,7 +602,7 @@ html,body,.leaflet-container{background:#0a1220}
   </div>
   <div id="attrib">
     <span id="attribData">Hava verisi yükleniyor…</span>
-    <span id="attribCred">GakMaps v11t · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
+    <span id="attribCred">GakMaps v11u · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
   </div>
 </div>
 
@@ -2382,7 +2382,7 @@ function drawForecastTileHR(ctx, coords, layerKey, hr) {
   const T = TILE_PX, n = Math.pow(2, coords.z) * T;
   const D = hr.data, R = hr.rows, C = hr.cols, G = hr.grid, SC = hr.scale;
   const dpp = 360 / n;                                                     // derece / piksel (boylamda)
-  const kx = Math.max(1, Math.min(4, Math.round(dpp / G)));
+  const kx = 1;                                                            // v11u: ortalama yok, her piksel dogrudan 0,1 derece hucrelerden bilineer (Windy gibi keskin)
   const colA = new Int32Array(T), colB = new Int32Array(T), colF = new Float32Array(T);
   for (let px = 0; px < T; px++) {
     const lon = (coords.x * T + px + .5) / n * 360 - 180;
