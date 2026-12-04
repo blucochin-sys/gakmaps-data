@@ -31,6 +31,8 @@ a{color:inherit}
 /* Windy tarzı nötr altlık: meteorolojik renk katmanları haritadan bağımsız kalır. */
 .leaflet-layer.base-tiles img{filter:none}
 .leaflet-layer.hi-tiles img{filter:invert(1) hue-rotate(180deg) brightness(1.12) contrast(.95) saturate(.4)}
+.leaflet-layer.hi-tiles-c img,.leaflet-layer.hi-label-tiles img{filter:none}
+.hi-label-tiles{opacity:1}
 .gm-tint,.gm-tint2{display:none!important}
 #windParticles{position:fixed;inset:0;width:100vw;height:100vh;display:none;pointer-events:none;z-index:650}
 .forecast-raster-tile{image-rendering:auto}
@@ -299,6 +301,21 @@ body.radarbar{--bottombar-h:104px}
 .tlv .tl b{font-size:10.5px;color:var(--tx)}.tlv .tl small{font-size:9.5px;color:var(--mu2)}
 .gm-pick .pk-ic{display:inline-flex;vertical-align:-6px;margin-right:6px}
 .gm-pick .pk-ic .app-icon{color:var(--cy)}
+.gm-pin-wrap{background:none;border:0;width:0;height:0}
+.gm-pin{position:absolute;left:0;top:0;width:0;height:0}
+.gm-pin .pn-dot{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid #0b1220;box-shadow:0 0 0 1px rgba(255,255,255,.6),0 1px 4px rgba(0,0,0,.6)}
+.gm-pin .pn-line{position:absolute;left:-1px;top:-56px;width:2px;height:54px;background:#fff;box-shadow:0 0 3px rgba(0,0,0,.7)}
+.gm-pin .pn-box{position:absolute;left:-1px;bottom:55px;min-width:92px;max-width:190px;padding:6px 28px 6px 10px;border-radius:0 9px 9px 9px;background:rgba(13,19,31,.95);color:#fff;border:1px solid rgba(255,255,255,.16);box-shadow:0 5px 16px rgba(0,0,0,.5);pointer-events:auto;white-space:nowrap;line-height:1.25}
+.gm-pin .pn-t{font-size:10px;color:var(--mu)}
+.gm-pin .pn-v{font-size:18px;font-weight:700;letter-spacing:.1px}
+.gm-pin .pn-s{font-size:10.5px;color:#cfd9ea}
+.gm-pin .pn-d{color:var(--mu);font-size:10px}
+.gm-pin .pn-x{position:absolute;right:4px;top:4px;width:21px;height:21px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:15px;line-height:21px;text-align:center;cursor:pointer;padding:0}
+.gm-pin .pn-x:hover{background:rgba(255,255,255,.28)}
+.gm-pin.pn-flip .pn-line{top:2px}
+.gm-pin.pn-flip .pn-box{bottom:auto;top:55px;border-radius:9px}
+.gm-pin.pn-left .pn-box{left:auto;right:-1px;border-radius:9px 0 9px 9px}
+.gm-pin.pn-flip.pn-left .pn-box{border-radius:9px}
 
 /* Menü */
 #menuPanel{width:372px;right:84px}
@@ -587,7 +604,7 @@ html,body,.leaflet-container{background:#0a1220}
   </div>
   <div id="attrib">
     <span id="attribData">Hava verisi yükleniyor…</span>
-    <span id="attribCred">GakMaps v11m · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
+    <span id="attribCred">GakMaps v11n · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
   </div>
 </div>
 
@@ -806,9 +823,9 @@ function mapZoomNow(d) {
 function provinceStyle() {                                   // ince açık çizgi (halkanın üstünde)
   const z = mapZoomNow(6);
   return {
-    color: '#eef4ff', fill: false, fillOpacity: 0, lineCap: 'round', lineJoin: 'round', smoothFactor: 1.6,
-    weight: z < 5.5 ? 0.4 : z < 7 ? 0.55 : z < 9 ? 0.7 : 0.9,
-    opacity: (z < 4.5 ? 0 : z < 5.5 ? 0.3 : z < 7 ? 0.42 : 0.55) * (1 - smooth01(7.4, 9.6, z))   // il çizgileri kaba: yakın zumda altlığınki kalsın
+    color: '#b0baca', fill: false, fillOpacity: 0, lineCap: 'round', lineJoin: 'round', smoothFactor: 1.6,
+    weight: z < 5.5 ? 0.5 : z < 7 ? 0.65 : z < 9 ? 0.8 : 1,
+    opacity: (z < 4.5 ? 0 : z < 5.5 ? 0.45 : z < 7 ? 0.58 : 0.68) * (1 - smooth01(8.2, 10.4, z))   // il çizgileri kaba: yakın zumda altlığınki kalsın
   };
 }
 function provinceHaloStyle() {                               // koyu halka: açık renklerde de çizgiyi okutur
@@ -816,7 +833,7 @@ function provinceHaloStyle() {                               // koyu halka: aç�
   return {
     color: '#060b16', fill: false, fillOpacity: 0, lineCap: 'round', lineJoin: 'round', smoothFactor: 1.6,
     weight: z < 5.5 ? 1.1 : z < 7 ? 1.4 : z < 9 ? 1.7 : 2.0,
-    opacity: (z < 4.5 ? 0 : z < 5.5 ? 0.14 : z < 7 ? 0.2 : 0.26) * (1 - smooth01(7.4, 9.6, z))
+    opacity: (z < 4.5 ? 0 : z < 5.5 ? 0.12 : z < 7 ? 0.17 : 0.22) * (1 - smooth01(8.2, 10.4, z))
   };
 }
 function makeTurkeyBoundary(geo) {
@@ -858,6 +875,8 @@ function initMap() {
   map.createPane('weatherPane');
   map.getPane('weatherPane').style.zIndex = '430';
   map.getPane('weatherPane').style.pointerEvents = 'none';
+  map.createPane('linesPane');                                   // v11n: kıyı + ülke sınırları: hava renklerinin üstünde, yazıların altında
+  map.getPane('linesPane').style.zIndex = '455'; map.getPane('linesPane').style.pointerEvents = 'none';
   map.createPane('worldBoundaryPane');
   map.getPane('worldBoundaryPane').style.zIndex = '450';
   map.getPane('worldBoundaryPane').style.pointerEvents = 'none';
@@ -956,15 +975,32 @@ function initMap() {
     /* v11g: Esri Koyu Gri karoları z16'dan sonra "Map data not yet available" yer tutucusu döndürür.
        z17-19'da (mahalle/sokak, ~0,3 m/piksel) gerçek ayrıntılı Esri Sokak Haritası karolarına geçilir ve koyu temaya çevrilir. */
     if (index === 0) {
-      const hi = L.tileLayer(ESRI + 'World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      /* v11n: z17+ karoları CARTO koyu temadan (yazı ayrı katman, @2x): Esri'nin yakın zumda büyütülmüş bulanık karoları yerine her zumda keskin yazı ve yol.
+         CARTO açılamazsa eski Esri sokak haritasına geri döner. */
+      const CARTO = 'https://{s}.basemaps.cartocdn.com/';
+      const co = { subdomains: 'abcd', maxZoom: 19, maxNativeZoom: 20, keepBuffer: 2, updateWhenIdle: true };
+      const hiCarto = L.tileLayer(CARTO + 'dark_nolabels/{z}/{x}/{y}@2x.png', { ...co, className: 'hi-tiles-c', attribution: '&copy; OpenStreetMap contributors &copy; CARTO' });
+      const hiLab = L.tileLayer(CARTO + 'dark_only_labels/{z}/{x}/{y}@2x.png', { ...co, pane: 'labelsPane', className: 'hi-label-tiles' });
+      const hiEsri = L.tileLayer(ESRI + 'World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
         className: 'hi-tiles', maxZoom: 19, maxNativeZoom: 19, keepBuffer: 2, updateWhenIdle: true,
         attribution: 'Tiles &copy; Esri, HERE, Garmin, OpenStreetMap contributors'
       });
+      const hi = L.layerGroup();
       activeHiLayer = hi;
+      let cartoErr = 0, useEsri = false, shown = null;
+      hiCarto.on('tileerror', () => { if (++cartoErr === 8 && !useEsri) { useEsri = true; shown = null; syncHi(); } });
       const syncHi = () => {
         if (activeHiLayer !== hi) { map.off('zoomend', syncHi); return; }
         const z = map.getZoom(), deep = z >= 17;
-        if (deep && !map.hasLayer(hi)) hi.addTo(map); else if (!deep && map.hasLayer(hi)) map.removeLayer(hi);
+        if (deep) {
+          const want = useEsri ? 'e' : 'c';
+          if (shown !== want || !map.hasLayer(hi)) {
+            hi.clearLayers();
+            if (useEsri) hi.addLayer(hiEsri); else { hi.addLayer(hiCarto); hi.addLayer(hiLab); }
+            shown = want;
+          }
+          if (!map.hasLayer(hi)) hi.addTo(map);
+        } else if (map.hasLayer(hi)) map.removeLayer(hi);
         const lab = activeLabelLayer;
         if (lab) { if (deep && map.hasLayer(lab)) map.removeLayer(lab); else if (!deep && !map.hasLayer(lab)) lab.addTo(map); }
         const rp = map.getPane('reliefPane'); if (rp) rp.style.display = z >= 15 ? 'none' : '';
@@ -978,6 +1014,9 @@ function initMap() {
 
   // Türkiye'yi başlangıçta olabildiğince geniş ama arayüz kontrollerine taşmadan göster.
   turkeyBoundaryLayer = makeTurkeyBoundary(TURKEY_GEOJSON).addTo(map);
+  worldLines = new WorldLinesLayer().addTo(map);
+  pickBindMove();
+  map.on('zoomend', () => { try { if (map.getZoom() >= 5) loadHiGeo(); } catch (_) {} });
 
   L.control.zoom({ position: 'bottomright' }).addTo(map);
   map.on('zoomend', applyBoundaryStyles);
@@ -1236,7 +1275,7 @@ function buildGribGrid(raw) {
   }
   if (useGust) { blur3(gust, rows, cols, !!raw.global); for (let i = 0; i < count; i++) if (gust[i] < wind[i]) gust[i] = wind[i]; }
   if (swh) {                                                                // kıyı şeridindeki boş deniz hücreleri komşu deniz değerleriyle dolsun (kıyı vektörle kesilir)
-    const reach = Math.max(2, Math.round(1.6 / Math.max(latStep, lonStep)));
+    const reach = Math.max(3, Math.round(2.6 / Math.max(latStep, lonStep)));
     dilateNaN(wave, rows, cols, reach, !!raw.global);
     if (period) dilateNaN(period, rows, cols, reach, !!raw.global);
   }
@@ -1596,10 +1635,11 @@ function applyWorldBorderStyles() {
   const st = worldBorderStyles();
   g._halo.setStyle(st.halo); g._line.setStyle(st.line); if (g._coast) g._coast.setStyle(st.coast);
 }
-function syncBorderPanes() {                                            // çizgiler görünmezken (yakın zum) bölmeyi tamamen gizle
+function syncBorderPanes() {
+  try { worldLines && worldLines.setVisible(settings.borders !== false); } catch (_) {}                                            // çizgiler görünmezken (yakın zum) bölmeyi tamamen gizle
   const z = mapZoomNow(3), on = settings.borders !== false;
   try { const p = map.getPane('worldBoundaryPane'); if (p) p.style.display = on && z < 9.6 ? '' : 'none'; } catch (_) {}
-  try { const p = map.getPane('turkeyBoundaryPane'); if (p) p.style.display = on && z < 9.8 ? '' : 'none'; } catch (_) {}
+  try { const p = map.getPane('turkeyBoundaryPane'); if (p) p.style.display = on && z < 10.6 ? '' : 'none'; } catch (_) {}
 }
 
 /* Kıyı poligonları (Natural Earth ülke şekilleri): [0,1] Mercator koordinatında saklanır. */
@@ -1634,7 +1674,8 @@ function buildLandPolys(geo) {
   }
   if (polys.length < 50) return;
   LAND = { polys };
-  try { if (forecastLayer && map?.hasLayer(forecastLayer) && (state.layer === 'wave' || LAND_VEIL[state.layer])) forecastLayer.redraw(); } catch (_) {}
+  try { if (forecastLayer && map?.hasLayer(forecastLayer) && (state.layer === 'wave' || state.layer === 'snow' || LAND_VEIL[state.layer])) forecastLayer.redraw(); } catch (_) {}
+  try { worldLines && worldLines.redraw(); } catch (_) {}
 }
 /* Çizilmiş dalga karosunun kara kısmını siler (vektör, kenar yumuşatmalı). */
 function clipLandFromTile(ctx, coords, alpha) {
@@ -1709,6 +1750,129 @@ function dilateNaN(arr, rows, cols, passes, wrap) {
   }
 }
 
+
+/* ================= v11n: vektör çizgi katmanı =================
+   Kıyı çizgisi (kara poligonlarından) ve ülke sınırları tek tuvalde, hava renklerinin ÜSTÜNDE ve yazıların altında çizilir.
+   Yakınlaştırınca Natural Earth 10 m verisi gelir: çizgiler altlıkla aynı yerde kalır, "üste çizilmiş" kaba çizgi görünmez. */
+let worldLines = null, hiGeoState = 0;
+function linesToNorm(lines) {
+  const out = [];
+  for (const ln of lines) {
+    const m = ln.length;
+    if (m < 2) continue;
+    const xs = new Float64Array(m), ys = new Float64Array(m);
+    let minX = 1, maxX = 0, minY = 1, maxY = 0;
+    for (let i = 0; i < m; i++) {
+      const p = mercNorm(ln[i][0], ln[i][1]);
+      xs[i] = p[0]; ys[i] = p[1];
+      if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0]; if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1];
+    }
+    out.push({ xs, ys, minX, maxX, minY, maxY });
+  }
+  return out;
+}
+const WorldLinesLayer = L.Layer.extend({
+  options: { pane: 'linesPane' },
+  initialize: function () { this._lines = []; this._hi = false; this._vis = true; },
+  onAdd: function (map) {
+    this._map = map;
+    const c = this._canvas = L.DomUtil.create('canvas', 'world-lines' + (map._zoomAnimated ? ' leaflet-zoom-animated' : ''));
+    c.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none';
+    map.getPane(this.options.pane).appendChild(c);
+    this._reset();
+  },
+  onRemove: function () { try { L.DomUtil.remove(this._canvas); } catch (_) {} this._canvas = null; this._map = null; },
+  getEvents: function () {
+    const ev = { moveend: this._onEnd, zoomend: this._onEnd, resize: this._onEnd };
+    if (this._map && this._map._zoomAnimated) ev.zoomanim = this._animateZoom;
+    return ev;
+  },
+  _pad: function () { const s = this._map.getSize(); return { x: Math.round(s.x * .3), y: Math.round(s.y * .3) }; },
+  _onEnd: function () { this._reset(); },
+  _animateZoom: function (e) {
+    try {
+      const map = this._map, scale = map.getZoomScale(e.zoom), nw = this._nw || map.containerPointToLatLng([0, 0]);
+      L.DomUtil.setTransform(this._canvas, map._latLngToNewLayerPoint(nw, e.zoom, e.center), scale);
+    } catch (_) {}
+  },
+  _reset: function () {
+    const map = this._map; if (!map || !this._canvas) return;
+    const pad = this._pad(), tl = L.point(-pad.x, -pad.y);
+    L.DomUtil.setPosition(this._canvas, map.containerPointToLayerPoint(tl));
+    this._nw = map.containerPointToLatLng(tl);
+    this._draw();
+  },
+  redraw: function () { if (this._map) this._draw(); return this; },
+  setVisible: function (on) { this._vis = !!on; if (this._map) this._draw(); },
+  setLines: function (lines, hi) {
+    if (this._hi && !hi) return;                         // 10 m sınırlar geldiyse 50 m ile ezme
+    this._lines = lines; this._hi = !!hi;
+    if (this._map) this._draw();
+  },
+  _ring: function (path, xs, ys, k, world, ox, oy) {
+    const m = xs.length;
+    let lx = (xs[0] + k) * world - ox, ly = ys[0] * world - oy;
+    path.moveTo(lx, ly);
+    for (let i = 1; i < m; i++) {
+      const px = (xs[i] + k) * world - ox, py = ys[i] * world - oy;
+      const art = (xs[i] < 2e-5 && xs[i - 1] < 2e-5) || (xs[i] > .99998 && xs[i - 1] > .99998) || (ys[i] > .997 && ys[i - 1] > .997);   // tarih değişim çizgisi / kutup kenarı
+      if (art) { path.moveTo(px, py); lx = px; ly = py; continue; }
+      if (Math.abs(px - lx) < .6 && Math.abs(py - ly) < .6) continue;
+      path.lineTo(px, py); lx = px; ly = py;
+    }
+  },
+  _draw: function () {
+    const map = this._map, c = this._canvas;
+    if (!map || !c) return;
+    const size = map.getSize(), dpr = Math.min(window.devicePixelRatio || 1, 2), pad = this._pad();
+    const W = size.x + 2 * pad.x, H = size.y + 2 * pad.y, cw = Math.round(W * dpr), ch = Math.round(H * dpr);
+    if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; c.style.width = W + 'px'; c.style.height = H + 'px'; }
+    const ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    if (!this._vis) return;
+    const z = map.getZoom(), world = map.options.crs.scale(z), org = map.getPixelBounds().min, ox = org.x - pad.x, oy = org.y - pad.y;
+    const k0 = Math.floor(ox / world), k1 = Math.floor((ox + W) / world);
+    const coast = new Path2D(), border = new Path2D();
+    for (let k = k0; k <= k1; k++) {
+      if (LAND) for (const poly of LAND.polys) {
+        if ((poly.maxX + k) * world - ox < -3 || (poly.minX + k) * world - ox > W + 3 || poly.maxY * world - oy < -3 || poly.minY * world - oy > H + 3) continue;
+        for (const ring of poly.rings) this._ring(coast, ring.xs, ring.ys, k, world, ox, oy);
+      }
+      for (const ln of this._lines) {
+        if ((ln.maxX + k) * world - ox < -3 || (ln.minX + k) * world - ox > W + 3 || ln.maxY * world - oy < -3 || ln.minY * world - oy > H + 3) continue;
+        this._ring(border, ln.xs, ln.ys, k, world, ox, oy);
+      }
+    }
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const bw = z < 3 ? .55 : z < 6 ? .75 : z < 10 ? .95 : 1.15, cwid = z < 3 ? .65 : z < 5 ? .85 : z < 8 ? 1 : z < 11 ? 1.15 : 1.3;
+    ctx.lineWidth = bw + 1.3; ctx.strokeStyle = 'rgba(6,10,18,.26)'; ctx.stroke(border);        // ince koyu gölge: parlak renklerde de okunur
+    ctx.lineWidth = bw; ctx.strokeStyle = 'rgba(176,186,202,.68)'; ctx.stroke(border);
+    ctx.lineWidth = cwid; ctx.strokeStyle = 'rgba(6,10,18,.82)'; ctx.stroke(coast);
+  }
+});
+/* Yakın zumda (z>=5) ya da dalga/kar katmanında Natural Earth 10 m kara ve kara sınırı çizgileri bir kez yüklenir (tarayıcı önbelleğinde kalır). */
+async function loadHiGeo() {
+  if (hiGeoState) return;
+  hiGeoState = 1;
+  try {
+    const base = 'https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@master/geojson/';
+    const get = async n => { const r = await fetch(base + n, { mode: 'cors', cache: 'force-cache' }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); };
+    const [land, bl] = await Promise.all([get('ne_10m_land.geojson'), get('ne_10m_admin_0_boundary_lines_land.geojson').catch(() => null)]);
+    if (bl && bl.features) {
+      const lines = [];
+      for (const f of bl.features) {
+        const g = f && f.geometry;
+        if (!g) continue;
+        if (g.type === 'LineString') lines.push(g.coordinates);
+        else if (g.type === 'MultiLineString') for (const l of g.coordinates) lines.push(l);
+      }
+      worldLines && worldLines.setLines(linesToNorm(lines), true);
+    }
+    buildLandPolys(land);
+    hiGeoState = 2;
+  } catch (e) { hiGeoState = 3; console.warn('Ayrıntılı kıyı verisi alınamadı:', e?.message || e); }
+}
+
 /* ---------------- Dünya ülke sınırları (internet varsa; yoksa sessizce atlanır) ---------------- */
 let worldBoundaryLayer = null;
 const WORLD_BOUNDARY_URLS = [
@@ -1723,9 +1887,7 @@ async function loadWorldBoundaries() {
       const geo = await response.json();
       if (geo?.type !== 'FeatureCollection' || !Array.isArray(geo.features) || geo.features.length < 100) throw new Error('GeoJSON geçersiz');
       if (!WORLD_COUNTRIES.length) buildCountryList(geo);
-      const layer = makeWorldBorderGroup(geo).addTo(map);
-      if (worldBoundaryLayer && map.hasLayer(worldBoundaryLayer)) map.removeLayer(worldBoundaryLayer);
-      worldBoundaryLayer = layer;
+      try { worldLines && worldLines.setLines(linesToNorm(splitCountryEdges(geo).borders), false); } catch (e) { console.warn('Ülke sınırları çizilemedi:', e?.message || e); }
       try { buildLandPolys(geo); } catch (e) { console.warn('Kıyı poligonları hazırlanamadı:', e?.message || e); }
     } catch (error) {
       console.warn('Dünya sınırları alınamadı:', url, error?.message || error);
@@ -1811,7 +1973,7 @@ function interpolateDenseValue(lat, lon, key, grid = getCurrentDenseGrid()) {
 
 /* ---------------- Katman stili: değer → renk tablosu (LUT) ---------------- */
 const LAYER_STYLE = {
-  temp: { min: -40, max: 50, sqrt: false }, rain: { min: 0, max: 36, sqrt: true },
+  temp: { min: -40, max: 50, sqrt: false }, rain: { min: 0, max: 50, sqrt: true },
   wind: { min: 0, max: 150, sqrt: false }, gust: { min: 0, max: 150, sqrt: false },
   storm: { min: 0, max: 1, sqrt: false }, snow: { min: 0, max: 150, sqrt: true },
   lightning: { min: 0, max: 1, sqrt: false }, wave: { min: 0, max: 12, sqrt: true }
@@ -1821,8 +1983,8 @@ function smooth01(a, b, v) { const t = clamp((v - a) / (b - a), 0, 1); return t 
 function layerAlpha(key, v) {
   if (key === 'rain') return v < .04 ? 0 : smooth01(.04, .3, v) * .52 + clamp(v / 8, 0, 1) * .34;   // yumuşak kenar, keskin çekirdek
   if (key === 'temp') return .84;
-  if (key === 'wind') return clamp(.82 + v / 100 * .12, .82, .95);   // v11j: canlı, opak renk (Windy gibi)
-  if (key === 'gust') return clamp(.82 + v / 120 * .12, .82, .95);
+  if (key === 'wind') return clamp(.7 + v / 100 * .14, .7, .84);    // v11n: altlık dokusu (kabartma, kıyı) görünsün
+  if (key === 'gust') return clamp(.7 + v / 120 * .14, .7, .84);
   if (key === 'wave') return v < .03 ? 0 : clamp(.55 + v / 8 * .35, .5, .92);
   if (key === 'snow') return v < .05 ? 0 : clamp(smooth01(.05, .6, v) * .6 + clamp(v / 12, 0, 1) * .3, 0, .93);   // v11m: toplam yeni kar (cm)
   return smooth01(.1, .22, v) * clamp(.4 + v * .5, .4, .9);                                          // storm / lightning
@@ -1880,13 +2042,13 @@ function rampGradientCss(key) {
 function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
 const RASTER_RAMPS = {
   temp: [[-40,150,90,200],[-25,90,70,205],[-15,65,90,225],[0,60,175,245],[8,40,205,170],[16,95,215,95],[23,250,220,45],[30,247,124,34],[40,220,45,55],[48,150,20,60]],
-  rain: [[.1,70,120,235],[.5,45,150,255],[1,35,195,225],[2,60,200,110],[4,232,226,60],[7,250,150,40],[12,236,60,46],[20,205,50,170],[35,150,50,205]],
+  rain: [[.1,64,108,236],[.6,44,140,255],[1,40,165,246],[2,30,204,214],[3,66,216,216],[4.5,140,240,230],[6,90,196,150],[7.5,30,148,52],[9,130,190,52],[12,250,226,48],[15,246,150,44],[19.5,228,44,44],[24,194,46,126],[28,152,52,206],[32,214,170,238],[38,255,255,255],[45,255,255,255],[50,255,255,255]],
   wind: [[0,64,96,210],[8,45,126,214],[16,40,176,176],[26,60,196,96],[36,140,208,60],[46,244,206,50],[58,255,140,40],[72,238,60,90],[90,200,50,190],[115,140,70,230],[150,225,210,255]],
   gust: [[0,64,96,210],[8,45,126,214],[16,40,176,176],[26,60,196,96],[36,140,208,60],[46,244,206,50],[58,255,140,40],[72,238,60,90],[90,200,50,190],[115,140,70,230],[150,225,210,255]],
   storm: [[.12,48,95,190],[.28,28,175,225],[.45,35,200,130],[.62,240,224,54],[.8,255,134,35],[1,236,38,51]],
   lightning: [[.12,70,60,150],[.3,120,90,220],[.5,200,120,255],[.7,255,200,60],[1,255,255,200]],
   wave: [[0,40,70,170],[.5,38,145,255],[1,32,210,185],[2,210,230,60],[3.5,255,145,28],[6,238,47,38],[9,166,48,200]],
-  snow: [[.2,175,218,255],[1,125,188,255],[3,72,138,250],[7,62,92,236],[12,122,72,232],[20,192,72,216],[35,236,98,186],[60,255,172,216],[100,255,232,246],[150,255,255,255]]
+  snow: [[.2,196,214,255],[1,120,160,255],[2,64,112,244],[5,48,168,238],[10,46,204,172],[20,128,216,76],[35,242,226,60],[50,250,160,42],[75,236,60,60],[100,208,52,190],[150,255,236,255]]
 };
 function rampColor(value, ramp) {
   if (value <= ramp[0][0]) return ramp[0].slice(1);
@@ -2055,8 +2217,10 @@ uniform float uDpr, uDpp;  // cihaz oranı, piksel başına derece
 uniform float uLon0, uMy0, uInvSq, uAlpha;
 uniform vec4 uGrid;        // lonStep, latStep, gridRef, xBase
 uniform ivec3 uSize;       // sütun, satır, bayraklar (1: sarma, 2: mercator)
-uniform vec2 uPatOff;
-uniform float uCell;
+uniform vec2 uPatOff, uPatOff2;
+uniform float uCell, uCell2;
+uniform sampler2D uMask;
+uniform int uUseMask;
 uniform int uMode;         // 0 yağış, 1 şimşek, 2 fırtına, 3 yeni kar, 4 sıcaklık
 uniform float uMin, uInvR;
 out vec4 oc;
@@ -2135,6 +2299,8 @@ void main() {
   }
   vec4 col = texture(uLut, vec2((t * 1023. + .5) / 1024., .5));
   if (col.a < .004) { oc = vec4(0.); return; }
+  float msk = 1.;
+  if (uUseMask != 0) { msk = texture(uMask, vec2(gl_FragCoord.x / (uView.x * uDpr), 1. - gl_FragCoord.y / (uView.y * uDpr))).a; if (msk < .004) { oc = vec4(0.); return; } }
   col.a *= uAlpha;
   float rain = s * s;
   float sw = max(acc.g, 0.); sw *= sw;
@@ -2152,19 +2318,20 @@ void main() {
   vec3 base = col.rgb * col.a;
   float a = col.a;
   if (ty > 0) {
-    vec2 q = (css + uPatOff) / uCell;
+    float cellT = ty == 3 ? uCell2 : uCell;                 // v11n: kar simgeleri daha sık
+    vec2 q = (css + (ty == 3 ? uPatOff2 : uPatOff)) / cellT;
     q.x += mod(floor(q.y), 2.) * .5;                       // şaşırtmalı (tuğla) dizilim
     vec2 id = floor(q);
-    vec2 p = (fract(q) - .5) * uCell;
+    vec2 p = (fract(q) - .5) * cellT;
     float sc = mix(.82, 1.18, smoothstep(.15, 4., rain));  // şiddet arttıkça işaret büyür
     float d = patD(ty, p / sc, id) * sc;
     float cov = clamp(.5 - d * uDpr, 0., 1.);
     vec3 tint = ty == 4 ? vec3(1., .87, .97) : ty == 5 ? vec3(1., .95, .75) : ty == 6 ? vec3(.79, 1., .96) : vec3(1.);
-    float pa = cov * smoothstep(.12, .45, col.a) * .66;
+    float pa = cov * smoothstep(.12, .45, col.a) * (ty == 3 ? .8 : .66);
     base = base * (1. - pa) + tint * pa;
     a = a * (1. - pa) + pa;
   }
-  oc = vec4(base, a);
+  oc = vec4(base * msk, a * msk);
 }`;
 }
 let glProbeState = null;     // null: denenmedi, true/false
@@ -2210,14 +2377,19 @@ const GLForecastLayer = L.Layer.extend({
     this._prog = glMakeProgram(gl);
     gl.useProgram(this._prog);
     const U = this._u = {};
-    ['uData', 'uLut', 'uView', 'uDpr', 'uDpp', 'uLon0', 'uMy0', 'uInvSq', 'uAlpha', 'uGrid', 'uSize', 'uPatOff', 'uCell', 'uMode', 'uMin', 'uInvR'].forEach(n => { U[n] = gl.getUniformLocation(this._prog, n); });
+    ['uData', 'uLut', 'uView', 'uDpr', 'uDpp', 'uLon0', 'uMy0', 'uInvSq', 'uAlpha', 'uGrid', 'uSize', 'uPatOff', 'uCell', 'uMode', 'uMin', 'uInvR', 'uPatOff2', 'uCell2', 'uMask', 'uUseMask'].forEach(n => { U[n] = gl.getUniformLocation(this._prog, n); });
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(this._prog, 'aPos');
     gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     this._texData = gl.createTexture(); this._texLut = gl.createTexture();
-    gl.uniform1i(U.uData, 0); gl.uniform1i(U.uLut, 1);
-    this._gridRef = null; this._lutRef = null;
+    gl.uniform1i(U.uData, 0); gl.uniform1i(U.uLut, 1); gl.uniform1i(U.uMask, 2);
+    this._texMask = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this._texMask);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this._gridRef = null; this._lutRef = null; this._maskKey = '';
     this._reset();
   },
   onRemove: function () {
@@ -2280,6 +2452,43 @@ const GLForecastLayer = L.Layer.extend({
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     this._gridRef = grid; this._modeRef = mode; this._verRef = grid.glVer || 0;
   },
+  /* v11n: kar yalnızca karada çizilir: kara poligonları görünümle aynı dönüşümle bir maske tuvaline boyanıp dokuya yüklenir. */
+  _updateMask: function (world, org, size, dpr) {
+    const gl = this._gl;
+    if (!LAND) return false;
+    const key = `${LAND.polys.length}|${LAND.polys[0] && LAND.polys[0].rings[0].xs.length}|${world}|${org.x}|${org.y}|${size.x}|${size.y}`;
+    if (this._maskKey === key) return true;
+    const ms = Math.max(.6, Math.min(1, dpr * .6)), mw = Math.max(2, Math.round(size.x * ms)), mh = Math.max(2, Math.round(size.y * ms));
+    const mc = this._maskCanvas || (this._maskCanvas = document.createElement('canvas'));
+    if (mc.width !== mw || mc.height !== mh) { mc.width = mw; mc.height = mh; }
+    const ctx = mc.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, mw, mh);
+    ctx.setTransform(ms, 0, 0, ms, 0, 0); ctx.fillStyle = '#fff';
+    const k0 = Math.floor(org.x / world), k1 = Math.floor((org.x + size.x) / world);
+    for (let k = k0; k <= k1; k++) {
+      for (const poly of LAND.polys) {
+        if ((poly.maxX + k) * world - org.x < -3 || (poly.minX + k) * world - org.x > size.x + 3 || poly.maxY * world - org.y < -3 || poly.minY * world - org.y > size.y + 3) continue;
+        ctx.beginPath();
+        for (const ring of poly.rings) {
+          const xs = ring.xs, ys = ring.ys, m = xs.length;
+          let lx = (xs[0] + k) * world - org.x, ly = ys[0] * world - org.y;
+          ctx.moveTo(lx, ly);
+          for (let i = 1; i < m; i++) {
+            const px = (xs[i] + k) * world - org.x, py = ys[i] * world - org.y;
+            if (i < m - 1 && Math.abs(px - lx) < .5 && Math.abs(py - ly) < .5) continue;
+            ctx.lineTo(px, py); lx = px; ly = py;
+          }
+          ctx.closePath();
+        }
+        ctx.fill('evenodd');
+      }
+    }
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this._texMask);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mc);
+    this._maskKey = key;
+    return true;
+  },
   _uploadLut: function (lut) {
     const gl = this._gl;
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this._texLut);
@@ -2312,6 +2521,10 @@ const GLForecastLayer = L.Layer.extend({
     gl.uniform3i(U.uSize, grid.cols, grid.rows, (wrap ? 1 : 0) | (merc ? 2 : 0));
     gl.uniform2f(U.uPatOff, ((org.x % cell) + cell) % cell, ((org.y % cell) + cell) % cell);
     gl.uniform1f(U.uCell, cell);
+    const cell2 = 15;
+    gl.uniform2f(U.uPatOff2, ((org.x % cell2) + cell2) % cell2, ((org.y % cell2) + cell2) % cell2); gl.uniform1f(U.uCell2, cell2);
+    const useMask = mode === 3 && this._updateMask(world, org, size, dpr);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this._texMask); gl.uniform1i(U.uUseMask, useMask ? 1 : 0);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
@@ -2479,6 +2692,7 @@ function setLayer(key) {
     else { state.radarUnavailable = true; loadRadar(); }
   } else { showOwmLayer(key); }
   if (key === 'snow') snowPrepare();
+  if (key === 'wave' || key === 'snow') loadHiGeo();
   buildTimeline(); updateLegend(); renderMarkers();
   const names = { radar: 'Radar', temp: 'Sıcaklık', rain: 'Yağmur', wind: 'Rüzgar', gust: 'Ani Rüzgarlar', storm: 'Gök Gürültülü Fırtına', snow: 'Yeni Kar', lightning: 'Şimşek', wave: 'Dalga' };
   document.getElementById('ctxLayer').textContent = names[key] || key;
@@ -2816,7 +3030,7 @@ function markActivePType() {}
 /* ---------- Skala (Windy tarzı renk çubuğu) ---------- */
 const SCALE_TICKS = {
   temp: [-30, -20, -10, 0, 10, 20, 30, 40],
-  rain: [0.1, 0.5, 1, 2, 5, 10, 20, 35],
+  rain: [1, 3, 6, 9, 15, 24, 32, 45],
   wind: [0, 10, 20, 35, 55, 70, 100, 130],
   gust: [0, 10, 20, 35, 55, 70, 100, 130],
   wave: [0, 0.5, 1, 2, 3.5, 6, 9],
@@ -2910,35 +3124,81 @@ async function updateScalePointer(latlng, pick) {
   setScalePointer(v, key === 'rain' ? localPrecipInfo(lat, lon) : null);
   return v;
 }
-function onMapPick(e) {
-  if (!e.latlng) return;
-  const key = scaleLayerKey();
-  const t = targetForecastHour(state.dayIndex).replace('T', ' ');
-  const open = html => { try { L.popup({ className: 'gm-pick', closeButton: false, autoPan: false, offset: [0, -2] }).setLatLng(e.latlng).setContent(html).openOn(map); } catch (_) {} };
-  const foot = name => `<span style="color:var(--mu)">${esc(name)} · ${esc(MODEL_LABEL[state.gset] || '')} · ${esc(t)}</span>`;
-  if (!key) {
-    if (state.layer === 'lightning') {                               // v11k: şimşek seviyesi (ikonlu)
-      const v = localLayerValue(clamp(e.latlng.lat, -85, 85), normLon(e.latlng.lng), 'lightning'), lv = thunderLevel(v);
-      const body = v == null ? 'Veri alınamadı' : lv < 0 ? `<b>Şimşek beklenmiyor</b>` : `<span class="pk-ic">${iconSvg(THUNDER_LEVELS[lv].icon, 24)}</span><b>${esc(THUNDER_LEVELS[lv].label)}</b><br>Olasılık yaklaşık %${Math.round(v * 100)}`;
-      open(`${body}<br>${foot('Şimşek olasılığı (tahmin)')}`);
-    }
-    return;
-  }
-  updateScalePointer(e.latlng, true).then(v => {
-    const q = quantityOf(key), lat = clamp(e.latlng.lat, -85, 85), lon = normLon(e.latlng.lng);
-    if (key === 'rain' && v != null) {
+/* ================= v11n: Windy tarzı seçim iğnesi =================
+   Dokunulan noktada nokta + ince çizgi + küçük değer kutusu; kutuda kapatma çarpısı var.
+   Katman, saat ya da model değişince kutu yeni katmana göre yenilenir; katmanın değeri yoksa (radar vb.) iğne kapanır. */
+let pickPin = null;
+function pickClose() { if (pickPin) { try { map.removeLayer(pickPin.marker); } catch (_) {} pickPin = null; } }
+function pickInfo(ll) {
+  const lat = clamp(ll.lat, -85, 85), lon = normLon(ll.lng), key = scaleLayerKey();
+  const when = `${MODEL_LABEL[state.gset] || ''} · ${dayLabel(state.dayIndex)} ${targetForecastHour(state.dayIndex).slice(11, 16)}`;
+  if (key) {
+    const v = localLayerValue(lat, lon, key), q = quantityOf(key);
+    if (key === 'rain') {
       const info = localPrecipInfo(lat, lon), p = PTYPES[info ? info.type : 'none'];
       const tt = info && Number.isFinite(info.t) ? ` · ${formatUnitValue('temp', info.t, settings.temp, false)}°` : '';
-      open(`<b>${esc(p.label)}</b><br><b>${esc(formatRainPrecise(v, settings.rain))}</b>${esc(tt)}<br>${foot('Yağış')}`);
-      return;
+      return { title: LAYER_TITLE.rain, value: v == null ? '–' : formatRainPrecise(v, settings.rain), s1: p.label + tt, s2: when };
     }
-    const body = v == null ? (key === 'wave' ? 'Kara / veri yok' : 'Veri alınamadı') : `<b>${esc(formatUnitValue(q, v, settings[q], true))}</b>`;
-    open(`${body}<br>${foot(LAYER_TITLE[key])}`);
-  });
+    if (key === 'wave' && v == null) return { title: LAYER_TITLE.wave, value: 'Kara', s1: '', s2: when };
+    return { title: LAYER_TITLE[key], value: v == null ? '–' : formatUnitValue(q, v, settings[q], true), s1: '', s2: when };
+  }
+  if (state.layer === 'lightning') {
+    const v = localLayerValue(lat, lon, 'lightning');
+    if (v == null) return { title: 'Şimşek', value: '–', s1: '', s2: when };
+    const lv = thunderLevel(v);
+    return { title: 'Şimşek olasılığı', value: lv < 0 ? 'Düşük' : `%${Math.round(v * 100)}`, s1: lv < 0 ? 'Şimşek beklenmiyor' : THUNDER_LEVELS[lv].label, s2: when };
+  }
+  if (state.layer === 'storm') {
+    const v = localLayerValue(lat, lon, 'storm');
+    if (v == null) return { title: 'Fırtına', value: '–', s1: '', s2: when };
+    const lab = v < .12 ? 'Yok' : v < .3 ? 'Zayıf' : v < .5 ? 'Orta' : v < .75 ? 'Güçlü' : 'Çok güçlü';
+    return { title: 'Fırtına tahmini', value: lab, s1: 'Göreli şiddet', s2: when };
+  }
+  return null;
+}
+function pickHtml(i, cls) {
+  return `<div class="gm-pin${cls || ''}"><i class="pn-line"></i><i class="pn-dot"></i><div class="pn-box"><button class="pn-x" type="button" aria-label="Kapat" title="Kapat">×</button>`
+    + `<div class="pn-t">${esc(i.title)}</div><div class="pn-v">${esc(i.value)}</div>${i.s1 ? `<div class="pn-s">${esc(i.s1)}</div>` : ''}${i.s2 ? `<div class="pn-s pn-d">${esc(i.s2)}</div>` : ''}</div></div>`;
+}
+function pickRender() {
+  if (!pickPin) return;
+  const inf = pickInfo(pickPin.latlng);
+  if (!inf) { pickClose(); return; }
+  let cls = '';
+  try {
+    const cp = map.latLngToContainerPoint(pickPin.latlng), sz = map.getSize();
+    if (cp.y < 140) cls += ' pn-flip';
+    if (cp.x > sz.x - 245) cls += ' pn-left';
+  } catch (_) {}
+  const html = pickHtml(inf, cls);
+  if (pickPin.html === html) return;
+  pickPin.html = html;
+  pickPin.marker.setIcon(L.divIcon({ className: 'gm-pin-wrap', html, iconSize: [0, 0], iconAnchor: [0, 0] }));
+  const el = pickPin.marker.getElement();
+  if (!el) return;
+  const box = el.querySelector('.pn-box'), x = el.querySelector('.pn-x');
+  if (box) { L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box); }
+  if (x) L.DomEvent.on(x, 'click', ev => { L.DomEvent.stop(ev); pickClose(); });
+}
+function pickSet(ll) {
+  if (!map) return;
+  if (!pickPin) {
+    const marker = L.marker(ll, { icon: L.divIcon({ className: 'gm-pin-wrap', html: '', iconSize: [0, 0] }), keyboard: false, zIndexOffset: 800 }).addTo(map);
+    pickPin = { latlng: ll, marker, html: '' };
+  } else { pickPin.latlng = ll; pickPin.marker.setLatLng(ll); pickPin.html = ''; }
+  pickRender();
+}
+function pickRefresh() { if (pickPin) { try { pickRender(); } catch (_) {} } }
+function pickBindMove() { try { map.on('moveend zoomend resize', pickRefresh); } catch (_) {} }
+function onMapPick(e) {
+  if (!e.latlng) return;
+  if (scaleLayerKey()) updateScalePointer(e.latlng, true);
+  pickSet(e.latlng);
 }
 
 /* legend: sayısal katmanlarda skala, diğerlerinde eski panel */
 function updateLegend() {
+  pickRefresh();
   const el = $('legend'), key = scaleLayerKey();
   if (key) { if (el) el.style.display = 'none'; renderScale(); renderPTypes(); return; }
   $('scale')?.classList.remove('on'); $('ptypes')?.classList.remove('on');
@@ -3009,7 +3269,7 @@ function resizeWindParticleCanvas() {
     windParticleCanvas.style.width = `${w}px`;
     windParticleCanvas.style.height = `${h}px`;
     windParticleCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const count = clamp(Math.round(w * h / 2600), 500, 1500);   // v11h: daha seyrek akış
+    const count = clamp(Math.round(w * h / 1150), 600, 4200);  // v11n: Windy gibi sık ama ince çizgiler
     windParticles = Array.from({ length: count }, () => { const p = {}; seedParticle(p, w, h); return p; });
   }
 }
@@ -3061,7 +3321,7 @@ function drawWindParticles() {
   const grid = particleGrid(), U = grid && grid.typed ? grid.typed.u : null, V = grid && grid.typed ? grid.typed.v : null;
   // Eski izi yumuşakça sön: uzun, akıcı kuyruklar
   ctx.globalCompositeOperation = 'destination-out';
-  ctx.fillStyle = `rgba(0,0,0,${(0.075 * Math.min(dt, 1.6)).toFixed(3)})`;
+  ctx.fillStyle = `rgba(0,0,0,${(0.068 * Math.min(dt, 1.6)).toFixed(3)})`;
   ctx.fillRect(0, 0, w, h);
   ctx.globalCompositeOperation = 'source-over';
   if (U && V) {
@@ -3101,13 +3361,13 @@ function drawWindParticles() {
       if (p.age > PARTICLE_AGE || nx < -6 || nx > w + 6 || ny < -6 || ny > h + 6) seedParticle(p, w, h);
     }
     ctx.lineCap = 'round';
-    ctx.lineWidth = .7; ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.stroke(faint);
-    ctx.lineWidth = .8; ctx.strokeStyle = 'rgba(255,255,255,.34)'; ctx.stroke(weak);
-    ctx.lineWidth = .95; ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.stroke(mid);
-    ctx.lineWidth = 1.15; ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.stroke(strong);
+    ctx.lineWidth = .65; ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.stroke(faint);
+    ctx.lineWidth = .75; ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.stroke(weak);
+    ctx.lineWidth = .9; ctx.strokeStyle = 'rgba(255,255,255,.58)'; ctx.stroke(mid);
+    ctx.lineWidth = 1.05; ctx.strokeStyle = 'rgba(255,255,255,.78)'; ctx.stroke(strong);
   }
   try {
-    const pw = document.querySelector('.leaflet-popup-content-wrapper');
+    const pw = document.querySelector('.gm-pin .pn-box') || document.querySelector('.leaflet-popup-content-wrapper');
     if (pw) { const r = pw.getBoundingClientRect(); windParticleCtx.clearRect(r.left - 3, r.top - 3, r.width + 6, r.height + 6); }
   } catch (_) {}
   windAnimationFrame = requestAnimationFrame(drawWindParticles);
@@ -3630,7 +3890,7 @@ function bindMenu() {
   $('menuClose').onclick = closeMenu; $('menuScrim').onclick = closeMenu;
   $('menuBack').onclick = () => menuShow(menuView === 'lang' || menuView === 'subs' ? 'settings' : 'home');
   $('menuPanel').addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el) handleMenuAct(el.dataset.act, el); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); pickClose(); } });
   updateFavCount();
 }
 function initV7() {
