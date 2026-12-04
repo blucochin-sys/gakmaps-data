@@ -1,0 +1,135 @@
+/* GakMaps Hava Olayları statik sayfaları: canlı sahneler, arama, görsel bulma (ilerleyen geliştirme) */
+(function () {
+  'use strict';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var fold = function (s) { return String(s).toLocaleLowerCase('tr').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/i̇/g, 'i'); };
+  var reduce = false; try { reduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { }
+  var SEC = 4, FADE = .45;
+  var H = null, minis = [], io = null, raf = 0, last = 0;
+  var ES = (typeof EvScenes !== 'undefined') ? EvScenes : null;
+
+  /* ---------- hero ---------- */
+  function heroInit() {
+    var cv = $('#evHero'); if (!cv || !ES) return;
+    var list = (cv.getAttribute('data-scenes') || 'rain').split(',').filter(function (k) { return ES.make[k]; });
+    if (!list.length) return;
+    H = { cv: cv, ctx: cv.getContext('2d'), list: list, i: 0, t: 0, sc: ES.make[list[0]](), snap: false, fade: 0, w: 0, h: 0, off: document.createElement('canvas') };
+    var dots = $('#evDots');
+    if (dots && list.length > 1) dots.innerHTML = list.map(function (k, i) { return '<button type="button" data-evscene="' + i + '" aria-label="' + esc(ES.names[k]) + '"><i></i></button>'; }).join('');
+    heroLabel();
+  }
+  function heroSnap() { if (!H || !H.w) return; H.off.width = H.w; H.off.height = H.h; H.off.getContext('2d').drawImage(H.cv, 0, 0); H.snap = true; }
+  function heroGo(i) {
+    if (!H) return; var n = H.list.length; heroSnap();
+    H.i = ((i % n) + n) % n; H.sc = ES.make[H.list[H.i]](); H.t = 0; H.fade = FADE; heroLabel();
+  }
+  function heroLabel() {
+    var n = H.list.length, c = $('#evChip');
+    if (c) c.innerHTML = (n > 1 ? '<b>' + (H.i + 1) + ' / ' + n + '</b> ' : '<b>Canlı</b> ') + esc(ES.names[H.list[H.i]]);
+    $$('#evDots button').forEach(function (b, i) { var f = b.firstElementChild; if (f) f.style.width = i < H.i ? '100%' : '0'; });
+  }
+  function heroFrame(dt) {
+    if (!H) return; var cv = H.cv, n = H.list.length;
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.25), w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+    var mx = 1280; if (w > mx) { h = Math.round(h * mx / w); w = mx; }
+    if (!w || !h) return;
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; H.snap = false; }
+    H.w = w; H.h = h; H.t += dt;
+    if (n > 1 && !reduce && H.t >= SEC) heroGo(H.i + 1);
+    H.sc.draw(H.ctx, w, h, dt, H.t);
+    if (H.fade > 0 && H.snap) { H.fade -= dt; H.ctx.save(); H.ctx.globalAlpha = Math.max(0, H.fade / FADE); H.ctx.drawImage(H.off, 0, 0, w, h); H.ctx.restore(); }
+    if (n > 1) { var f = $$('#evDots button')[H.i]; if (f && f.firstElementChild) f.firstElementChild.style.width = Math.min(100, H.t / SEC * 100) + '%'; }
+  }
+
+  /* ---------- kartlardaki küçük sahneler ---------- */
+  function minisInit() {
+    if (!ES) return;
+    var cvs = $$('canvas[data-scene]'); if (!cvs.length) return;
+    if ('IntersectionObserver' in window) io = new IntersectionObserver(function (es) { es.forEach(function (en) { minis.forEach(function (m) { if (m.cv === en.target) m.vis = en.isIntersecting; }); }); }, { rootMargin: '80px' });
+    cvs.forEach(function (cv) {
+      var mk = ES.make[cv.getAttribute('data-scene')]; if (!mk) return;
+      var m = { cv: cv, ctx: cv.getContext('2d'), sc: mk(), w: cv.width, h: cv.height, t: 0, vis: !io };
+      minis.push(m); if (io) io.observe(cv);
+    });
+  }
+
+  /* ---------- tek rAF döngüsü ---------- */
+  function loop(ts) {
+    raf = 0;
+    var dt = last ? Math.min(.05, (ts - last) / 1000) : .016; last = ts;
+    try {
+      heroFrame(dt);
+      minis.forEach(function (m) { if (m.vis) { m.t += dt; m.sc.draw(m.ctx, m.w, m.h, dt, m.t); } });
+    } catch (e) { console.error('ev-page loop', e); return; }
+    raf = requestAnimationFrame(loop);
+  }
+
+  /* ---------- toast ---------- */
+  function toast(m) { var t = $('#evToast'); if (!t) return; t.textContent = m; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove('on'); }, 2600); }
+
+  /* ---------- Nadir: arama ---------- */
+  function filterRare(q) {
+    q = fold(q.trim()); var total = 0;
+    $$('.evc.rare').forEach(function (c) { var ok = !q || (c.getAttribute('data-hay') || '').indexOf(q) >= 0; c.hidden = !ok; });
+    $$('.ev-sec[data-cat]').forEach(function (s) { var v = $$('.evc.rare:not([hidden])', s).length; s.hidden = !v; total += v; });
+    var e = $('#evEmpty'); if (e) e.hidden = total > 0;
+  }
+  /* ---------- Resmi Kurumlar: arama ---------- */
+  function filterInst(q) {
+    q = fold(q.trim()); var total = 0;
+    $$('[data-hay]').forEach(function (el) { var ok = !q || el.getAttribute('data-hay').indexOf(q) >= 0; el.hidden = !ok; });
+    $$('.ev-reg').forEach(function (r) { var v = $$('li:not([hidden])', r).length; r.hidden = !!q && !v; if (!r.hidden) total += q ? v : 1; });
+    var od = $('#diger-ulkeler'); if (od) { var ov = $$('.ev-ag:not([hidden])', od).length; od.hidden = !!q && !ov; total += q ? ov : 1; }
+    var e = $('#evEmpty'); if (e) e.hidden = total > 0;
+  }
+
+  /* ---------- Wikimedia Commons görselleri ---------- */
+  var imgCache = {};
+  function commonsLink(q) { return 'https://commons.wikimedia.org/w/index.php?search=' + encodeURIComponent(q) + '&ns6=1'; }
+  function showImgs(id, q) {
+    var gal = $('#gal-' + id); if (!gal) return; var imgs = imgCache[id] || [];
+    gal.innerHTML = '<div class="evc-gal">' + imgs.map(function (i) { return '<a href="' + esc(i.page) + '" target="_blank" rel="noopener noreferrer" title="' + esc(i.title) + '"><img loading="lazy" src="' + esc(i.src) + '" alt="' + esc(i.title) + '"></a>'; }).join('') +
+      '<small>Kaynak: Wikimedia Commons (lisans ve telif bilgisi için görsele tıkla). <a href="' + commonsLink(q) + '" target="_blank" rel="noopener noreferrer" style="color:var(--cy)">Daha fazlası</a></small></div>';
+  }
+  function findImgs(id, q, btn) {
+    var gal = $('#gal-' + id); if (!gal) return;
+    if (imgCache[id] && imgCache[id].length) { showImgs(id, q); return; }
+    btn.setAttribute('aria-disabled', 'true'); var old = btn.textContent; btn.textContent = 'Aranıyor...';
+    var url = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap') + '&prop=imageinfo&iiprop=url|mime&iiurlwidth=420';
+    var ctl = window.AbortController ? new AbortController() : null; var to = setTimeout(function () { if (ctl) ctl.abort(); }, 9000);
+    fetch(url, ctl ? { signal: ctl.signal } : {}).then(function (r) { clearTimeout(to); if (!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function (j) {
+      var pages = j && j.query && j.query.pages ? Object.keys(j.query.pages).map(function (k) { return j.query.pages[k]; }) : [];
+      pages.sort(function (a, b) { return (a.index || 0) - (b.index || 0); });
+      var imgs = [];
+      pages.forEach(function (p) { var ii = p.imageinfo && p.imageinfo[0]; if (ii && /^image\/(jpeg|png|webp)$/.test(ii.mime || '')) imgs.push({ src: ii.thumburl || ii.url, page: ii.descriptionurl, title: String(p.title || '').replace(/^File:/, '').replace(/\.[a-z0-9]+$/i, '') }); });
+      imgCache[id] = imgs.slice(0, 4);
+      if (!imgCache[id].length) gal.innerHTML = '<div class="evc-gal"><em>Bu olay için görsel bulunamadı.</em><small><a href="' + commonsLink(q) + '" target="_blank" rel="noopener noreferrer" style="color:var(--cy)">Commons\'ta ara</a></small></div>';
+      else showImgs(id, q);
+    }).catch(function () {
+      clearTimeout(to);
+      gal.innerHTML = '<div class="evc-gal"><em>Görseller şu an yüklenemedi (bağlantı ya da erişim sorunu).</em><small><a href="' + commonsLink(q) + '" target="_blank" rel="noopener noreferrer" style="color:var(--cy)">Commons\'ta ara</a></small></div>';
+    }).then(function () { btn.removeAttribute('aria-disabled'); btn.textContent = old; });
+  }
+
+  /* ---------- olaylar ---------- */
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t || !t.closest) return; var b;
+    if ((b = t.closest('[data-evscene]'))) { heroGo(+b.getAttribute('data-evscene')); return; }
+    if ((b = t.closest('[data-findimg]'))) { e.preventDefault(); if (b.getAttribute('aria-disabled') === 'true') return; findImgs(b.getAttribute('data-findimg'), b.getAttribute('data-q') || '', b); return; }
+    if ((b = t.closest('[data-evtoast]'))) { toast(b.getAttribute('data-evtoast')); return; }
+  });
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t && t.id === 'evRareQ') filterRare(t.value);
+    else if (t && t.id === 'evInstQ') filterInst(t.value);
+  });
+
+  function start() {
+    heroInit(); minisInit();
+    if (!raf && (H || minis.length)) raf = requestAnimationFrame(loop);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && !raf && (H || minis.length)) { last = 0; raf = requestAnimationFrame(loop); } });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
