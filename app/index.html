@@ -602,7 +602,7 @@ html,body,.leaflet-container{background:#0a1220}
   </div>
   <div id="attrib">
     <span id="attribData">Hava verisi yükleniyor…</span>
-    <span id="attribCred">GakMaps v11u · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
+    <span id="attribCred">GakMaps v11v · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
   </div>
 </div>
 
@@ -2196,8 +2196,8 @@ function smooth01(a, b, v) { const t = clamp((v - a) / (b - a), 0, 1); return t 
 function layerAlpha(key, v) {
   if (key === 'rain') return v < .04 ? 0 : smooth01(.04, .3, v) * .52 + clamp(v / 8, 0, 1) * .34;   // yumuşak kenar, keskin çekirdek
   if (key === 'temp') return .84;
-  if (key === 'wind') return clamp(.7 + v / 100 * .14, .7, .84);    // v11n: altlık dokusu (kabartma, kıyı) görünsün
-  if (key === 'gust') return clamp(.7 + v / 120 * .14, .7, .84);
+  if (key === 'wind') return clamp(.88 + v / 100 * .06, .88, .94);   // v11v: daha dolgun renk (eskiden .70-.84 saydamdı, kara soluktu)
+  if (key === 'gust') return clamp(.88 + v / 120 * .06, .88, .94);
   if (key === 'wave') return v < .03 ? 0 : clamp(.55 + v / 8 * .35, .5, .92);
   if (key === 'snow') return v < .05 ? 0 : clamp(smooth01(.05, .6, v) * .6 + clamp(v / 12, 0, 1) * .3, 0, .93);   // v11m: toplam yeni kar (cm)
   return smooth01(.1, .22, v) * clamp(.4 + v * .5, .4, .9);                                          // storm / lightning
@@ -2256,8 +2256,8 @@ function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
 const RASTER_RAMPS = {
   temp: [[-40,150,90,200],[-25,90,70,205],[-15,65,90,225],[0,60,175,245],[8,40,205,170],[16,95,215,95],[23,250,220,45],[30,247,124,34],[40,220,45,55],[48,150,20,60]],
   rain: [[.1,64,108,236],[.6,44,140,255],[1,40,165,246],[2,30,204,214],[3,66,216,216],[4.5,140,240,230],[6,90,196,150],[7.5,30,148,52],[9,130,190,52],[12,250,226,48],[15,246,150,44],[19.5,228,44,44],[24,194,46,126],[28,152,52,206],[32,214,170,238],[38,255,255,255],[45,255,255,255],[50,255,255,255]],
-  wind: [[0,64,96,210],[8,45,126,214],[16,40,176,176],[26,60,196,96],[36,140,208,60],[46,244,206,50],[58,255,140,40],[72,238,60,90],[90,200,50,190],[115,140,70,230],[150,225,210,255]],
-  gust: [[0,64,96,210],[8,45,126,214],[16,40,176,176],[26,60,196,96],[36,140,208,60],[46,244,206,50],[58,255,140,40],[72,238,60,90],[90,200,50,190],[115,140,70,230],[150,225,210,255]],
+  wind: [[0,44,56,156],[3,48,80,184],[8,45,124,214],[16,40,176,176],[26,60,196,96],[36,140,208,60],[46,244,206,50],[58,255,140,40],[72,238,60,90],[90,200,50,190],[115,140,70,230],[150,225,210,255]],
+  gust: [[0,44,56,156],[3,48,80,184],[8,45,124,214],[16,40,176,176],[26,60,196,96],[36,140,208,60],[46,244,206,50],[58,255,140,40],[72,238,60,90],[90,200,50,190],[115,140,70,230],[150,225,210,255]],
   storm: [[.12,48,95,190],[.28,28,175,225],[.45,35,200,130],[.62,240,224,54],[.8,255,134,35],[1,236,38,51]],
   lightning: [[.12,70,60,150],[.3,120,90,220],[.5,200,120,255],[.7,255,200,60],[1,255,255,200]],
   wave: [[0,40,70,170],[.5,38,145,255],[1,32,210,185],[2,210,230,60],[3.5,255,145,28],[6,238,47,38],[9,166,48,200]],
@@ -2566,6 +2566,10 @@ uniform sampler2D uMask;
 uniform int uUseMask;      // 0 yok, 1 yalnızca kara, 2 yalnızca deniz (altlık karolarından)
 uniform int uMode;         // 0 yağış, 1 şimşek, 2 fırtına, 3 yeni kar, 4 sıcaklık, 5 dalga (yalnızca deniz)
 uniform float uMin, uInvR;
+uniform sampler2D uHRtex;  // 9 km rüzgâr hızı (uint8 kod, R8)
+uniform vec4 uHR;          // adım (derece), satır, sütun, ölçek
+uniform float uHRBase, uSqrtT, uNeon;
+uniform int uHRon;
 out vec4 oc;
 float mk(float x) {
   x = abs(x);
@@ -2594,10 +2598,43 @@ float patD(int ty, vec2 p, vec2 id) {
   if (ty == 5) return abs(length(p) - 2.9) - .7;
   return min(sdSeg(p, vec2(-3., -3.), vec2(3., 3.)), sdSeg(p, vec2(-3., 3.), vec2(3., -3.))) - .75;
 }
+vec4 hrSample(float lonOff, float mY) {
+  float hs = uHR.x, rowsF = uHR.y, colsF = uHR.z;
+  float lat = degrees(atan(sinh(radians(mY))));
+  float yy = (lat + 90.) / hs;
+  if (!(yy >= 0.) || yy > rowsF - 1.) return vec4(0.);
+  float xx = mod(uHRBase + lonOff, 360.) / hs;
+  float cpp = uDpp / (uDpr * hs);                 // aygıt pikseli başına 9 km hücre sayısı
+  float v;
+  if (cpp >= 1.) {
+    vec2 uv = vec2((xx + .5) / colsF, (yy + .5) / rowsF);
+    v = textureLod(uHRtex, uv, max(0., log2(cpp) - 1.)).r;     // uzaklaşınca GPU mip: ince doku korunur, taneleşme olmaz
+  } else {
+    int cols = int(colsF), rows = int(rowsF);
+    int c0 = int(floor(xx)), r0 = int(floor(yy));
+    float fx = xx - float(c0), fy = yy - float(r0);
+    float wx[4] = float[4](mk(1. + fx), mk(fx), mk(1. - fx), mk(2. - fx));
+    float wy[4] = float[4](mk(1. + fy), mk(fy), mk(1. - fy), mk(2. - fy));
+    float acc = 0.;
+    for (int j = 0; j < 4; j++) {
+      int r = clamp(r0 + j - 1, 0, rows - 1);
+      float rv = 0.;
+      for (int i = 0; i < 4; i++) { int c = ((c0 + i - 1) % cols + cols) % cols; rv += wx[i] * texelFetch(uHRtex, ivec2(c, r), 0).r; }
+      acc += wy[j] * rv;
+    }
+    v = max(acc, 0.);
+  }
+  return vec4(v * 255. * uHR.w, 1., 0., 0.);
+}
 void main() {
   vec2 css = vec2(gl_FragCoord.x, uView.y * uDpr - gl_FragCoord.y) / uDpr;
   float lonOff = css.x * uDpp;
   float mY = uMy0 - css.y * uDpp;
+  vec4 acc = vec4(0.);
+  if (uMode >= 6 && uHRon == 1) {
+    acc = hrSample(lonOff, mY);
+    if (acc.g < .5) { oc = vec4(0.); return; }
+  } else {
   float x = mod(uGrid.w + lonOff, 360.) / uGrid.x;
   bool wrap = (uSize.z & 1) != 0, merc = (uSize.z & 2) != 0;
   float y;
@@ -2613,16 +2650,17 @@ void main() {
   int rr[4] = int[4](max(r0 - 1, 0), r0, r0 + 1, min(r0 + 2, rows - 1));
   float wx[4] = float[4](mk(1. + fx), mk(fx), mk(1. - fx), mk(2. - fx));
   float wy[4] = float[4](mk(1. + fy), mk(fy), mk(1. - fy), mk(2. - fy));
-  vec4 acc = vec4(0.);
   for (int j = 0; j < 4; j++) {
     vec4 row = vec4(0.);
     for (int i = 0; i < 4; i++) row += wx[i] * texelFetch(uData, ivec2(cc[i], rr[j]), 0);
     acc += wy[j] * row;
   }
+  }
   float s = max(acc.r, 0.);
-  if (uMode == 5) { if (acc.g < .5) { oc = vec4(0.); return; } s = max(acc.r / acc.g, 0.); }   // dalga: boş (kara) hücreler ağırlıkla ayıklanır
+  if (uMode == 5 || uMode >= 6) { if (acc.g < .5) { oc = vec4(0.); return; } s = max(acc.r / acc.g, 0.); }   // dalga: boş (kara) hücreler ağırlıkla ayıklanır
   float t;
   if (uMode == 0 || uMode == 3 || uMode == 5) t = clamp(s * uInvSq, 0., 1.);
+  else if (uMode >= 6) { t = clamp((s - uMin) * uInvR, 0., 1.); if (uSqrtT > .5) t = sqrt(t); }
   else if (uMode == 4) t = clamp((acc.r - uMin) * uInvR, 0., 1.);
   else {
     float rn = s, gu = max(acc.g, 0.), cp = max(acc.b, 0.) * 1000.;
@@ -2643,6 +2681,13 @@ void main() {
   }
   vec4 col = texture(uLut, vec2((t * 1023. + .5) / 1024., .5));
   if (col.a < .004) { oc = vec4(0.); return; }
+  if (uNeon > .5) {
+    float lum = dot(col.rgb, vec3(.2126, .7152, .0722));
+    float mx = max(col.r, max(col.g, col.b)), mn = min(col.r, min(col.g, col.b));
+    float sat = (mx - mn) / max(mx, .001);
+    float neon = smoothstep(.62, .95, mx) * smoothstep(.55, .9, sat);
+    col.rgb = mix(col.rgb, mix(vec3(lum), col.rgb, .80), neon) * (1. - .07 * neon);
+  }
   float msk = 1.;
   if (uUseMask != 0) { vec4 mt = texture(uMask, vec2(gl_FragCoord.x / (uView.x * uDpr), 1. - gl_FragCoord.y / (uView.y * uDpr))); msk = (uUseMask == 2 ? 1. - mt.r : mt.r) * mt.a; if (msk < .004) { oc = vec4(0.); return; } }
   col.a *= uAlpha;
@@ -2705,8 +2750,8 @@ function glRainSupported() {
   } catch (e) { console.warn('WebGL yağış katmanı kullanılamıyor, CPU çizimine dönülüyor:', e); glProbeState = false; }
   return glProbeState;
 }
-const GL_MODE_KEYS = ['rain', 'lightning', 'storm', 'snow', 'temp', 'wave'];
-function glModeFor(layer) { return layer === 'radar' || layer === 'rain' ? 0 : layer === 'lightning' ? 1 : layer === 'storm' ? 2 : layer === 'snow' ? 3 : layer === 'temp' ? 4 : layer === 'wave' ? 5 : -1; }
+const GL_MODE_KEYS = ['rain', 'lightning', 'storm', 'snow', 'temp', 'wave', 'wind', 'gust'];
+function glModeFor(layer) { return layer === 'radar' || layer === 'rain' ? 0 : layer === 'lightning' ? 1 : layer === 'storm' ? 2 : layer === 'snow' ? 3 : layer === 'temp' ? 4 : layer === 'wave' ? 5 : layer === 'wind' ? 6 : layer === 'gust' ? 7 : -1; }
 const GLForecastLayer = L.Layer.extend({
   options: { pane: 'weatherPane' },
   initialize: function (opts) { L.setOptions(this, opts || {}); },
@@ -2721,13 +2766,17 @@ const GLForecastLayer = L.Layer.extend({
     this._prog = glMakeProgram(gl);
     gl.useProgram(this._prog);
     const U = this._u = {};
-    ['uData', 'uLut', 'uView', 'uDpr', 'uDpp', 'uLon0', 'uMy0', 'uInvSq', 'uAlpha', 'uGrid', 'uSize', 'uPatOff', 'uCell', 'uMode', 'uMin', 'uInvR', 'uPatOff2', 'uCell2', 'uMask', 'uUseMask'].forEach(n => { U[n] = gl.getUniformLocation(this._prog, n); });
+    ['uData', 'uLut', 'uView', 'uDpr', 'uDpp', 'uLon0', 'uMy0', 'uInvSq', 'uAlpha', 'uGrid', 'uSize', 'uPatOff', 'uCell', 'uMode', 'uMin', 'uInvR', 'uPatOff2', 'uCell2', 'uMask', 'uUseMask', 'uHRtex', 'uHR', 'uHRBase', 'uHRon', 'uSqrtT', 'uNeon'].forEach(n => { U[n] = gl.getUniformLocation(this._prog, n); });
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(this._prog, 'aPos');
     gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     this._texData = gl.createTexture(); this._texLut = gl.createTexture();
     gl.uniform1i(U.uData, 0); gl.uniform1i(U.uLut, 1); gl.uniform1i(U.uMask, 2);
+    this._texHR = gl.createTexture(); this._hrRef = null; gl.uniform1i(U.uHRtex, 3);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this._texHR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(1));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     this._texMask = gl.createTexture();
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this._texMask);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
@@ -2773,6 +2822,9 @@ const GLForecastLayer = L.Layer.extend({
     if (mode === 1 || mode === 2) {                          // ham alanlar: yağış mm/sa, hamle km/sa, CAPE/1000 (skor GPU'da hesaplanır)
       const rn = T.rain, gu = T.gust, cp = T.capeJ;
       for (let i = 0, o = 0; i < n; i++, o += 4) { const r = rn[i], g = gu[i], c = cp[i]; d[o] = r > 0 ? r : 0; d[o + 1] = g > 0 ? g : 0; d[o + 2] = c > 0 ? c / 1000 : 0; }
+    } else if (mode === 6 || mode === 7) {                    // rüzgâr / hamle (km/sa): r = değer, g = geçerlilik
+      const sp = mode === 6 ? T.wind : T.gust;
+      for (let i = 0, o = 0; i < n; i++, o += 4) { const v = sp[i]; if (v === v && v >= 0) { d[o] = v; d[o + 1] = 1; } }
     } else if (mode === 3) {                                  // toplam yeni kar (cm), karekök uzayı
       const sn = T.snowNew;
       for (let i = 0, o = 0; i < n; i++, o += 4) { const v = sn[i]; d[o] = v > 0 ? Math.sqrt(v) : 0; }
@@ -2895,7 +2947,7 @@ const GLForecastLayer = L.Layer.extend({
     gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     const mode = glModeFor(state.layer), grid = mode === 3 ? snowGridNow() : getCurrentDenseGrid(), T = grid && grid.typed;
     if (!T || mode < 0) return;
-    if (!(mode === 0 ? T.rain : mode <= 2 ? (T.rain && T.gust && T.capeJ) : mode === 3 ? T.snowNew : mode === 5 ? T.wave : T.temp)) return;
+    if (!(mode === 0 ? T.rain : mode <= 2 ? (T.rain && T.gust && T.capeJ) : mode === 3 ? T.snowNew : mode === 5 ? T.wave : mode === 6 ? T.wind : mode === 7 ? T.gust : T.temp)) return;
     if (this._gridRef !== grid || this._modeRef !== mode || this._verRef !== (grid.glVer || 0)) this._upload(grid, mode);
     const zoom = map.getZoom(), lut = getLayerLut(GL_MODE_KEYS[mode], zoom);
     if (this._lutRef !== lut) this._uploadLut(lut);
@@ -2912,6 +2964,22 @@ const GLForecastLayer = L.Layer.extend({
     gl.uniform1f(U.uCell, cell);
     const cell2 = 15;
     gl.uniform2f(U.uPatOff2, ((org.x % cell2) + cell2) % cell2, ((org.y % cell2) + cell2) % cell2); gl.uniform1f(U.uCell2, cell2);
+    gl.uniform1f(U.uSqrtT, lut.sqrt ? 1 : 0); gl.uniform1f(U.uNeon, (mode === 1 || mode === 2) ? 0 : 1);
+    const hr9 = (mode === 6 && HR_OK) ? hrCurrent(false) : null;     // v11v: 9 km rüzgâr hız dokusu GPU'da
+    if (hr9) {
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this._texHR);
+      if (this._hrRef !== hr9.data) {
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, hr9.cols, hr9.rows, 0, gl.RED, gl.UNSIGNED_BYTE, hr9.data);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+        this._hrRef = hr9.data;
+      }
+      gl.uniform1i(U.uHRon, 1); gl.uniform4f(U.uHR, hr9.grid, hr9.rows, hr9.cols, hr9.scale);
+      gl.uniform1f(U.uHRBase, (((lon0 + 180) % 360) + 360) % 360);
+    } else gl.uniform1i(U.uHRon, 0);
     const useMask = (mode === 3 || mode === 5) && this._updateMask(world, org, size, dpr, mode === 5);     // kar: yalnızca kara (1), dalga: yalnızca deniz (2)
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this._texMask); gl.uniform1i(U.uUseMask, useMask ? (mode === 5 ? 2 : 1) : 0);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
