@@ -24,6 +24,7 @@ import argparse
 import base64
 import concurrent.futures as cf
 import datetime as dt
+import gzip
 import json
 import os
 import shutil
@@ -55,6 +56,12 @@ SOURCES = {                                  # ecmwf-opendata 'source' adlarıyl
     "google": "https://storage.googleapis.com/ecmwf-open-data",
 }
 
+# v11t: 9 km (0.1°) rüzgar hızı. ECMWF 0.1° açık veri (2026-10-20'den beri) -> tek alan: hız, 8 bit.
+HR_GRID = 0.1
+HR_ROWS, HR_COLS = 1801, 3600            # enlem -90..90, boylam -180..179.9
+HR_SCALE = 1.0                           # km/sa / kod  (kod 0..254; 255 = veri yok)
+HR_NAN = 255
+
 # anahtar: (ölçek, birim, alt, üst)  ->  int16 = round(değer * ölçek);  -32768 = veri yok
 FIELDS = {
     "t2m":  (10,  "°C",   -90.0,   70.0),
@@ -73,7 +80,7 @@ Q_NAN = -32768
 MISSING = 1.0e20
 UA = "gakmaps-data/1.0 (+https://gakmap.online)"
 ATTRIBUTION = ("Contains modified ECMWF open data (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). "
-               "Kaynak: ECMWF IFS 0.25°.")
+               "Kaynak: ECMWF IFS 0.25° (rüzgar hızı 0.1°, ~9 km).")
 
 
 def log(*a):
@@ -495,13 +502,166 @@ def download_run(run, source, workdir, steps, workers=8):
     return sorted(files)
 
 
-def deployed_run(url):
+
+# ---------------------------------------------------------------------------
+# v11t: 9 km rüzgar hızı (hr/sNNN.bin.gz)
+# ---------------------------------------------------------------------------
+def hr_base(root, run, step):
+    d, h = run.strftime("%Y%m%d"), run.strftime("%H")
+    return f"{root}/{d}/{h}z/ifs/0p1/oper/{d}{h}0000-{step}h-oper-fc-sfc"
+
+
+def hr_available(sources, run, step, tries=3):
+    """0.1° dosyası (ECMWF bunu 0.25°'ten ~2 saat sonra yayınlar) hangi kaynaklarda hazır?"""
+    ok = []
+    for src in sources:
+        for i in range(tries):
+            if http_ok(hr_base(SOURCES[src], run, step) + ".index"):
+                ok.append(src)
+                break
+            time.sleep(2 ** i)
+    return ok
+
+
+def fetch_hr_step(root, run, step, dest):
+    """-sfc dosyasından yalnızca 10u ve 10v (.index + HTTP Range) indirir."""
+    base = hr_base(root, run, step)
+    want, parts = ("10u", "10v"), {}
+    for line in http_get(base + ".index", tries=7).decode("utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            m = json.loads(line)
+        except ValueError:
+            continue
+        if m.get("param") in want and m.get("levtype", "sfc") == "sfc":
+            parts[m["param"]] = (int(m["_offset"]), int(m["_length"]))
+    if len(parts) != 2:
+        raise FileNotFoundError(f"0.1° T+{step}: 10u/10v indekste yok ({sorted(parts)})")
+    with open(dest, "wb") as fh:
+        for _, (off, ln) in sorted(parts.items(), key=lambda kv: kv[1][0]):
+            data = http_get(base + ".grib2", {"Range": f"bytes={off}-{off + ln - 1}"}, tries=7)
+            if len(data) != ln:
+                raise IOError(f"0.1° T+{step}: {ln} bayt beklenirken {len(data)} geldi")
+            fh.write(data)
+    return dest
+
+
+def hr_codes(u, v):
+    """u, v (m/s, lat artan, lon -180..179.9) -> uint8 hız kodu (km/sa / HR_SCALE), 255 = yok."""
+    spd = np.hypot(u.astype(np.float32), v.astype(np.float32)) * 3.6
+    code = np.clip(np.rint(spd / HR_SCALE), 0, HR_NAN - 1)
+    code = np.where(np.isfinite(spd), code, HR_NAN)
+    return code.astype(np.uint8)
+
+
+def hr_predict(a):
+    """LOCO-I / MED kestirimi (sol, üst, sol-üst komşudan); uygulamadaki çözücü ile birebir aynı olmalı."""
+    a = a.astype(np.int16)
+    left = np.zeros_like(a)
+    left[:, 1:] = a[:, :-1]
+    up = np.zeros_like(a)
+    up[1:, :] = a[:-1, :]
+    ul = np.zeros_like(a)
+    ul[1:, 1:] = a[:-1, :-1]
+    mx, mn = np.maximum(left, up), np.minimum(left, up)
+    return np.where(ul >= mx, mn, np.where(ul <= mn, mx, left + up - ul))
+
+
+def hr_encode(code):
+    res = ((code.astype(np.int16) - hr_predict(code)) & 255).astype(np.uint8)
+    return gzip.compress(res.tobytes(), 9, mtime=0)
+
+
+def hr_codes_from_grib(path, eccodes=None):
+    u = v = None
+    for m in read_messages(path, eccodes):
+        if m["short"] == "10u":
+            u = m
+        elif m["short"] == "10v":
+            v = m
+    if u is None or v is None:
+        raise RuntimeError("0.1° dosyada 10u/10v okunamadı")
+    arrs = []
+    for m in (u, v):
+        x = m["values"]
+        if x.shape != (HR_ROWS, HR_COLS):                    # beklenmeyen ızgara: 0.1° eksenine oturt
+            lat_t, lon_t = target_axes(HR_GRID)
+            x = regrid(x, m["lats"], m["lons"], lat_t, lon_t)[:, :HR_COLS]
+        arrs.append(x)
+    return hr_codes(arrs[0], arrs[1])
+
+
+def build_hr(run, sources, out, steps, max_mb=100.0, workers=4, eccodes=None):
+    """Dönüş: (manifest['hr'] sözlüğü | None, durum)  durum: ok | unavailable | failed"""
+    avail = hr_available(sources, run, steps[-1])
+    if not avail:
+        log("0.1° (9 km) veri bu çalıştırma için henüz yayında değil; rüzgar 0.5° kalacak.")
+        return None, "unavailable"
+    log(f"9 km rüzgar: {len(steps)} adım, kaynaklar: {', '.join(avail)}, {workers} paralel bağlantı, bütçe {max_mb:.0f} MB")
+    t0 = time.time()
+    tmpdir = tempfile.TemporaryDirectory(prefix="gakhr_")
+
+    def work(s):
+        last = None
+        for src in avail:
+            dest = Path(tmpdir.name) / f"hr_{s:03d}.grib2"
+            try:
+                fetch_hr_step(SOURCES[src], run, s, dest)
+                return s, hr_encode(hr_codes_from_grib(dest, eccodes))
+            except Exception as e:
+                last = e
+            finally:
+                dest.unlink(missing_ok=True)
+        raise RuntimeError(f"T+{s}: {last}")
+
+    got, failed = {}, []
+    try:
+        with cf.ThreadPoolExecutor(max_workers=workers) as ex:
+            futs = [ex.submit(work, s) for s in steps]
+            for i, fut in enumerate(cf.as_completed(futs), 1):
+                try:
+                    s, blob = fut.result()
+                    got[s] = blob
+                except Exception as e:
+                    failed.append(str(e))
+                if i % 10 == 0 or i == len(futs):
+                    log(f"  9 km: {i}/{len(futs)} ({time.time() - t0:.0f} sn, {sum(map(len, got.values())) / 1e6:.0f} MB)")
+    finally:
+        tmpdir.cleanup()
+    if failed:
+        log(f"  9 km: {len(failed)} adım alınamadı: {failed[:2]}")
+    if len(got) < max(1, len(steps) // 2):
+        return None, "failed"
+    entries, total = {}, 0
+    for s in sorted(got):                                    # bütçe: yakın adımlar öncelikli
+        if total + len(got[s]) > max_mb * 1e6:
+            log(f"  9 km: bütçe doldu, T+{s} ve sonrası kaydedilmedi")
+            break
+        rel = f"hr/s{s:03d}.bin.gz"
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+        (out / rel).write_bytes(got[s])
+        entries[str(s)] = rel
+        total += len(got[s])
+    log(f"  9 km: {len(entries)} adım yazıldı, toplam {total / 1e6:.0f} MB, adım başına ort. {total / max(1, len(entries)) / 1e6:.2f} MB")
+    return {"version": 1, "field": "wind", "grid": HR_GRID, "rows": HR_ROWS, "cols": HR_COLS,
+            "minLat": -90.0, "minLon": -180.0, "scale": HR_SCALE, "unit": "km/h",
+            "encoding": "u8-med-gzip", "run": iso(run), "bytes": total, "steps": entries}, "ok"
+
+
+def deployed_manifest(url):
     try:
         req = urllib.request.Request(url, headers={"User-Agent": UA})
         with urllib.request.urlopen(req, timeout=25) as r:
-            return json.load(r).get("run")
+            return json.load(r)
     except Exception:
         return None
+
+
+def deployed_run(url):
+    m = deployed_manifest(url)
+    return m.get("run") if isinstance(m, dict) else None
 
 
 APP_DIR = Path(__file__).resolve().parent.parent / "app"
@@ -549,6 +709,10 @@ def parse(argv=None):
     ap.add_argument("--deployed-url", help="yayındaki manifest.json adresi; aynı run ise yeniden üretme")
     ap.add_argument("--force", action="store_true", help="aynı run olsa da yeniden üret")
     ap.add_argument("--now", help="deneme için ISO zaman (varsayılan: şimdi)")
+    ap.add_argument("--no-hr", action="store_true", help="9 km (0.1°) rüzgar ürününü üretme")
+    ap.add_argument("--hr-until", type=int, default=144, help="9 km rüzgar için en uzak adım (saat)")
+    ap.add_argument("--hr-max-mb", type=float, default=100.0, help="9 km rüzgar dosyalarının toplam bütçesi (MB)")
+    ap.add_argument("--hr-workers", type=int, default=4, help="0.1° indirmesinde paralel bağlantı (AWS yavaşlatma uyarısı verebilir)")
     return ap.parse_args(argv)
 
 
@@ -557,6 +721,10 @@ def main(argv=None):
     out = Path(a.out)
     now = (dt.datetime.fromisoformat(a.now.replace("Z", "+00:00")) if a.now else dt.datetime.now(dt.timezone.utc))
     steps = [s for s in STEPS_ALL if s <= a.max_step]
+    hr_steps = [s for s in steps if s <= a.hr_until]
+    hr_wanted = bool(hr_steps) and not a.no_hr and not a.local
+    sources = []
+    run = None
     tmp = None
     try:
         if a.local:
@@ -572,10 +740,17 @@ def main(argv=None):
                 gh_output(changed="false")
                 return 1
             log(f"Seçilen çalıştırma: {iso(run)} (kaynaklar: {', '.join(avail)})")
-            if a.deployed_url and not a.force and deployed_run(a.deployed_url) == iso(run):
-                log("Yayındaki veri zaten bu çalıştırma — yapılacak bir şey yok.")
-                gh_output(changed="false", run=iso(run))
-                return 0
+            if a.deployed_url and not a.force:
+                dm = deployed_manifest(a.deployed_url)
+                if isinstance(dm, dict) and dm.get("run") == iso(run):
+                    redo = False
+                    if hr_wanted and not dm.get("hr") and dm.get("hrFailed") != iso(run):
+                        redo = bool(hr_available(sources, run, hr_steps[-1]))
+                    if not redo:
+                        log("Yayındaki veri zaten bu çalıştırma — yapılacak bir şey yok.")
+                        gh_output(changed="false", run=iso(run))
+                        return 0
+                    log("Yayındaki veri bu çalıştırma ama 9 km rüzgar yok; 0.1° artık yayında — yeniden üretiliyor.")
             tmp = tempfile.TemporaryDirectory(prefix="gakgrib_")
             files, src = None, None
             for src in avail:
@@ -594,6 +769,17 @@ def main(argv=None):
                 yield from read_messages(f)
 
         manifest, mb = process(stream(), out, a.grid, a.near_until, a.far_grid, label, now)
+        if hr_wanted and run is not None:
+            try:
+                hr, status = build_hr(run, sources, out, hr_steps, a.hr_max_mb, a.hr_workers)
+            except Exception as e:                       # 9 km isteğe bağlı: hata olursa 0.5° ile yayınlanır
+                log(f"9 km rüzgar üretilemedi: {e}")
+                hr, status = None, "failed"
+            if hr:
+                manifest["hr"] = hr
+            elif status == "failed":
+                manifest["hrFailed"] = iso(run)
+            write_json(out / "manifest.json", manifest)
         if mb > a.max_site_mb:
             raise SystemExit(f"Çıktı {mb:.0f} MB > {a.max_site_mb:.0f} MB. --grid 1.0 veya --max-step ile küçült.")
         write_site_extras(out, manifest)
