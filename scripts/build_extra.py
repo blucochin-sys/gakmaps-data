@@ -379,7 +379,7 @@ def assemble_gfs(raw):
     """raw: {adım: {anahtar: temel ızgarada dizi}} -> {adım: {alan: dizi}}"""
     rain = rate_from_cum({s: r["apcp"] for s, r in raw.items() if "apcp" in r})
     fields = {}
-    snow_cum, snow_prev = None, 0                               # başlangıçtan beri toplam kar (cm)
+    snow_cum, snow_prev, t_prev = None, 0, None                 # başlangıçtan beri toplam kar (cm) ve önceki adımın 2 m sıcaklığı
     for s, r in sorted(raw.items()):
         f = {"t2m": r["t2m"] - 273.15, "u10": r["u10"], "v10": r["v10"]}
         if "gust" in r:
@@ -394,7 +394,8 @@ def assemble_gfs(raw):
             if s == 0:
                 snow_cum, snow_prev = np.zeros(f["snow"].shape, np.float32), 0
             else:
-                snow_cum = bg.accum_step(snow_cum, f["snow"], snow_prev, s); snow_prev = s
+                snow_cum = bg.accum_step(snow_cum, f["snow"], snow_prev, s, t_prev, f["t2m"]); snow_prev = s
+        t_prev = f["t2m"]
         if snow_cum is not None:
             f["snowacc"] = snow_cum
         fields[s] = f
@@ -602,6 +603,7 @@ def build_icon(tmp_out, now, a):
 
     fields, failed, t0 = {}, [], time.time()
     prev_s, prev_tot, prev_snow = 0, None, None
+    eff_cum, eff_prev_sn, eff_prev_t = None, None, None             # sıcaklığa göre ağırlıklı toplam kar (ham çözünürlükte)
     for i, (s, (bufs, err)) in enumerate(prefetch(work, steps, a.workers, a.workers + 2), 1):
         if err is not None:
             failed.append(s)
@@ -647,8 +649,13 @@ def build_icon(tmp_out, now, a):
                         f["snow"] = b(np.clip((snow - prev_snow) / float(s - prev_s), 0, None))
                     prev_s, prev_tot = s, tot
                     prev_snow = snow if snow is not None else prev_snow
-            if snow is not None:                                  # ICON birikimli kar alanını (mm su = cm kar) doğrudan verir
-                f["snowacc"] = b(np.clip(snow, 0, None))
+            if snow is not None:                                  # ICON birikimli kar (mm su = cm kar): artışlar ılık havada azaltılır (bkz. bg.snow_warm_factor)
+                sn = np.nan_to_num(snow).astype(np.float32)
+                t_raw = raw["t2m"] - 273.15
+                inc = np.clip(sn - (eff_prev_sn if eff_prev_sn is not None else 0.0), 0, None) * bg.snow_warm_factor(eff_prev_t, t_raw)
+                eff_cum = inc.astype(np.float32) if eff_cum is None else (eff_cum + inc).astype(np.float32)
+                eff_prev_sn, eff_prev_t = sn, t_raw
+                f["snowacc"] = b(np.clip(eff_cum, 0, None))
             check_fields(f, f"ICON T+{s}")
             fields[s] = f
         except Exception as e:

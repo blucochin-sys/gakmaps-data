@@ -181,9 +181,21 @@ def regrid(values, lats, lons, lat_t, lon_t):
 # ---------------------------------------------------------------------------
 # Türetilmiş alanlar
 # ---------------------------------------------------------------------------
-def accum_step(cum, rate, prev_s, s):
-    """Birikimli alanı (cm) bir adım ilerletir: cum += hız (cm/sa) x aralık (sa). NaN = 0 sayılır."""
+def snow_warm_factor(t_prev, t_cur):
+    """Kar sayım çarpanı (0..1): 2 m sıcaklığı (aralığın iki ucunun ortalaması) 0,5 C'ye kadar 1, 2,5 C ve üstünde 0.
+    Modelin 'kar' yağışı ılık havada ıslak kara/yağmura döner ve yerde birikmez; 10:1 oranla toplamak kıyıda (örn. Alanya) 50 cm gibi gerçek dışı toplamlar verirdi."""
+    if t_cur is None:
+        return 1.0
+    tc = np.asarray(t_cur, dtype=np.float32)
+    t = tc if t_prev is None else 0.5 * (np.asarray(t_prev, dtype=np.float32) + tc)
+    return np.clip((2.5 - np.nan_to_num(t, nan=0.0)) / 2.0, 0.0, 1.0).astype(np.float32)
+
+
+def accum_step(cum, rate, prev_s, s, t_prev=None, t_cur=None):
+    """Birikimli alanı (cm) bir adım ilerletir: cum += hız (cm/sa) x aralık (sa) x sıcaklık çarpanı. NaN = 0 sayılır."""
     inc = np.nan_to_num(np.asarray(rate, dtype=np.float32), nan=0.0) * float(s - prev_s)
+    if t_cur is not None:
+        inc = (inc * snow_warm_factor(t_prev, t_cur)).astype(np.float32)
     return inc if cum is None else (cum + inc).astype(np.float32)
 
 
@@ -281,7 +293,7 @@ def process(messages, out, base, near_until, far, source_label, now):
     steps = sorted(acc["2t"])
     kfar = int(round(far / base))
     entries, total_bytes = [], 0
-    snow_cum, snow_prev = None, 0                            # başlangıçtan beri toplam kar (cm)
+    snow_cum, snow_prev, t_prev = None, 0, None              # başlangıçtan beri toplam kar (cm) ve önceki adımın 2 m sıcaklığı
     for s in steps:
         k = 1 if s <= near_until else kfar
         grid = base * k
@@ -290,7 +302,8 @@ def process(messages, out, base, near_until, far, source_label, now):
             if s == 0:
                 snow_cum, snow_prev = np.zeros(base_f["snow"].shape, np.float32), 0
             else:
-                snow_cum = accum_step(snow_cum, base_f["snow"], snow_prev, s); snow_prev = s
+                snow_cum = accum_step(snow_cum, base_f["snow"], snow_prev, s, t_prev, base_f.get("t2m")); snow_prev = s
+        t_prev = base_f.get("t2m", t_prev)
         if snow_cum is not None:
             base_f["snowacc"] = snow_cum
         fields = {key: arr[::k, ::k] for key, arr in base_f.items()}
