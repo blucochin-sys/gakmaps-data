@@ -182,20 +182,14 @@ def regrid(values, lats, lons, lat_t, lon_t):
 # Türetilmiş alanlar
 # ---------------------------------------------------------------------------
 def snow_warm_factor(t_prev, t_cur):
-    """Kar sayım çarpanı (0..1): 2 m sıcaklığı (aralığın iki ucunun ortalaması) 0,5 C'ye kadar 1, 2,5 C ve üstünde 0.
-    Modelin 'kar' yağışı ılık havada ıslak kara/yağmura döner ve yerde birikmez; 10:1 oranla toplamak kıyıda (örn. Alanya) 50 cm gibi gerçek dışı toplamlar verirdi."""
-    if t_cur is None:
-        return 1.0
-    tc = np.asarray(t_cur, dtype=np.float32)
-    t = tc if t_prev is None else 0.5 * (np.asarray(t_prev, dtype=np.float32) + tc)
-    return np.clip((2.5 - np.nan_to_num(t, nan=0.0)) / 2.0, 0.0, 1.0).astype(np.float32)
+    """Sıcaklıkla kar azaltma YOK (v11p): kar, modelin kendi kar yağışı (sf / csnow / snow_gsp+snow_con) olarak, 1 mm su = 1 cm kar (10:1) ile toplanır.
+    Eski sürümdeki 2,5 C üstü sıfırlama kuralı kaldırıldı; işlev yalnızca eski çağrılarla uyum için 1 döndürür."""
+    return 1.0
 
 
 def accum_step(cum, rate, prev_s, s, t_prev=None, t_cur=None):
-    """Birikimli alanı (cm) bir adım ilerletir: cum += hız (cm/sa) x aralık (sa) x sıcaklık çarpanı. NaN = 0 sayılır."""
-    inc = np.nan_to_num(np.asarray(rate, dtype=np.float32), nan=0.0) * float(s - prev_s)
-    if t_cur is not None:
-        inc = (inc * snow_warm_factor(t_prev, t_cur)).astype(np.float32)
+    """Birikimli alanı (cm) bir adım ilerletir: cum += hız (cm/sa) x aralık (sa). NaN = 0 sayılır. Sıcaklık parametreleri kullanılmaz."""
+    inc = (np.nan_to_num(np.asarray(rate, dtype=np.float32), nan=0.0) * float(s - prev_s)).astype(np.float32)
     return inc if cum is None else (cum + inc).astype(np.float32)
 
 
@@ -255,6 +249,35 @@ def encode(arr, key):
 # ---------------------------------------------------------------------------
 # Üretim
 # ---------------------------------------------------------------------------
+SNOW025_SCALE = 10          # 0,1 cm
+SNOW025_MAXCM = 3200.0
+
+
+def write_snow025(out, sf_cm, grid=0.25):
+    """ECMWF 0,25° 'başlangıçtan beri toplam kar' (cm, 10:1) dilimleri: snow025/sNNN.bin.gz.
+    Her dosya: uint16 (0,1 cm) değerlerin önce yüksek baytları, sonra düşük baytları (bayt düzlemleri) -> gzip çok iyi sıkıştırır.
+    Uygulama seçilen günün başlangıç ve bitiş dilimini çıkarıp o günün toplam yeni karını 0,25° çözünürlükle bulur."""
+    import gzip
+    if not sf_cm:
+        return None
+    lat_t, lon_t = target_axes(grid)
+    rows, cols = len(lat_t), len(lon_t)
+    series = dict(sf_cm)
+    if 0 not in series:
+        series[0] = np.zeros((rows, cols), np.float32)
+    d = Path(out) / "snow025"
+    d.mkdir(parents=True, exist_ok=True)
+    files = {}
+    for st in sorted(series):
+        q = np.rint(np.clip(np.nan_to_num(series[st], nan=0.0), 0.0, SNOW025_MAXCM) * SNOW025_SCALE).astype("<u2")
+        raw = (q >> 8).astype(np.uint8).tobytes() + (q & 255).astype(np.uint8).tobytes()
+        name = f"snow025/s{st:03d}.bin.gz"
+        (Path(out) / name).write_bytes(gzip.compress(raw, 9, mtime=0))
+        files[str(st)] = name
+    return {"grid": grid, "rows": rows, "cols": cols, "minLat": -90, "minLon": -180, "scale": SNOW025_SCALE, "unit": "cm",
+            "encoding": "uint16-planes-gzip", "steps": files}
+
+
 def write_json(path, obj):
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
@@ -270,10 +293,13 @@ def process(messages, out, base, near_until, far, source_label, now):
     if far < base or abs(far / base - round(far / base)) > 1e-9:
         raise SystemExit("--far-grid, --grid'in tam katı olmalı (örn. 0.5 ve 1.0)")
     lat_t, lon_t = target_axes(base)
-    acc, run = {}, None
+    acc, run, sf025 = {}, None, {}
+    lat25, lon25 = target_axes(0.25)
     for m in messages:
         run = run or m["run"]
         acc.setdefault(m["short"], {})[m["step"]] = regrid(m["values"], m["lats"], m["lons"], lat_t, lon_t)
+        if m["short"] == "sf":                                        # v11p: kar 0,25° çözünürlükte ayrıca tutulur (m su eşdeğeri -> cm kar, 10:1)
+            sf025[m["step"]] = (np.nan_to_num(regrid(m["values"], m["lats"], m["lons"], lat25, lon25), nan=0.0) * 1000.0).astype(np.float32)
     if run is None or "2t" not in acc:
         raise SystemExit("GRIB içinde 2t (2 m sıcaklık) bulunamadı; dosya/indirme boş olabilir.")
     for need in ("10u", "10v"):
@@ -340,6 +366,7 @@ def process(messages, out, base, near_until, far, source_label, now):
         tzinfo=dt.timezone.utc) <= now]
     cur = past[-1] if past else entries[0]
     (out / "world_grib_grid.json").write_bytes((out / cur["file"]).read_bytes())
+    snow025 = write_snow025(out, sf025)
     manifest = {
         "version": 3, "model": "ecmwf-ifs-0p25", "run": iso(run), "generated": iso(now),
         "origin": source_label, "attribution": ATTRIBUTION, "current": cur["step"],
@@ -347,6 +374,8 @@ def process(messages, out, base, near_until, far, source_label, now):
         "fields": {key: {"scale": FIELDS[key][0], "unit": FIELDS[key][1]} for key in FIELDS},
         "steps": entries,
     }
+    if snow025:
+        manifest["snow025"] = snow025
     write_json(out / "manifest.json", manifest)
     mb = total_bytes / 1e6
     log(f"Yazıldı: {len(entries)} adım, toplam {mb:.0f} MB (sıkıştırmasız), güncel adım T+{cur['step']}")
