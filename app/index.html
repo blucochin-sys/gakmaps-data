@@ -602,7 +602,7 @@ html,body,.leaflet-container{background:#0a1220}
   </div>
   <div id="attrib">
     <span id="attribData">Hava verisi yükleniyor…</span>
-    <span id="attribCred">GakMaps v11s · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
+    <span id="attribCred">GakMaps v11t · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
   </div>
 </div>
 
@@ -1459,6 +1459,7 @@ function gribStatusText(pick) {
   const supports = Array.isArray(meta.supports) ? meta.supports : ['temp', 'wind'];
   const when = gribTimeText(meta.validTime), run = gribTimeText(meta.run);
   let info = `${set.label} · ${when || '—'} (TSİ)${meta.stepHours != null ? ` · T+${meta.stepHours} sa` : ''}${run ? ` · çalıştırma ${run}` : ''}`;
+  if (layer === 'wind' && hrCurrent(true)) info += ' · rüzgâr 9 km';
   if (layer === 'gust' && localGribGrid?.estGust) info += ' · hamle: rüzgârdan tahmin';
   if (layer === 'wave' && !localGribGrid?.realWave) info += ' · dalga: rüzgârdan tahmin';
   if (!supports.includes(layer)) return { warn: true, info, text: `Bu veri adımında "${LAYER_TITLE[layer] || layer}" katmanı yok.` };
@@ -1469,6 +1470,7 @@ function applyGribItem(item, pick) {
   localGribGrid = item.grid; localGribMeta = item.raw; localGribError = '';
   gribActiveKey = item.grid.key;
   denseWeatherGrid = item.grid;
+  hrOnStep(item);
   if (state.layer === 'snow') snowPrepare(item.grid);
   if (forecastLayer && map?.hasLayer(forecastLayer)) forecastLayer.redraw();
   updateLegend(); updateWindParticles();
@@ -2172,6 +2174,7 @@ function getCurrentDenseGrid() {
 }
 function interpolateDenseValue(lat, lon, key, grid = getCurrentDenseGrid()) {
   if (!grid || !grid.typed || !grid.rows || !grid.cols) return null;
+  if (key === 'wind' && grid === denseWeatherGrid) { const hv = hrValueAt(lat, lon); if (hv !== null) return hv; }
   if (!grid.typed[key]) return null;
   const spec = grid.spec, cols = grid.cols, rows = grid.rows;
   const y = gridRowOf(grid, lat);
@@ -2300,11 +2303,141 @@ const TILE_PX = 256;
 const _tCol = new Int32Array(TILE_PX), _tFx = new Float32Array(TILE_PX), _tRow = new Int32Array(TILE_PX), _tFy = new Float32Array(TILE_PX);
 const _tLsmX = new Int32Array(TILE_PX), _tLsmY = new Int32Array(TILE_PX);
 let _tH = new Float32Array(TILE_PX * 64);
+/* ================= v11t: 9 km rüzgar hızı (ECMWF 0,1°) =================
+   Veri hattı hr/sNNN.bin.gz üretir: 1801x3600 uint8 hız (kod x scale = km/sa), LOCO-I/MED kestirimi + gzip (kayıpsız çözülür).
+   Rüzgâr rengi ve imleç değeri bunu kullanır; adım yoksa / yüklenemezse 0,5° ızgara. Kapatmak için adrese ?hr=0 ekle. */
+const HR_OK = !/[?&]hr=0\b/.test(location.search);
+const HRW = { cur: null, cache: new Map(), pending: new Map(), want: '' };
+function hrManifest() { const m = gribManifests.ecmwf; return (m && m.hr && m.hr.steps && m.hr.run === m.run) ? m.hr : null; }
+function hrUnpredict(res, rows, cols) {
+  const out = new Uint8Array(rows * cols);
+  for (let r = 0; r < rows; r++) {
+    const o = r * cols, p = o - cols;
+    for (let c = 0; c < cols; c++) {
+      const left = c ? out[o + c - 1] : 0, up = r ? out[p + c] : 0, ul = (r && c) ? out[p + c - 1] : 0;
+      const mx = left > up ? left : up, mn = left > up ? up : left;
+      const pred = ul >= mx ? mn : (ul <= mn ? mx : left + up - ul);
+      out[o + c] = (res[o + c] + pred) & 255;
+    }
+  }
+  return out;
+}
+async function hrFetch(hr, rel) {
+  const ck = hr.run + '|' + rel;
+  if (HRW.cache.has(ck)) return HRW.cache.get(ck);
+  if (HRW.pending.has(ck)) return HRW.pending.get(ck);
+  const job = (async () => {
+    const buf = await gribFetchJson(rel + '?r=' + encodeURIComponent(hr.run), { buf: true, timeout: 90000 });
+    let u8 = new Uint8Array(buf);
+    if (u8[0] === 0x1f && u8[1] === 0x8b) u8 = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    if (u8.length !== hr.rows * hr.cols) throw new Error('9 km dosya boyutu yanlış');
+    const data = hrUnpredict(u8, hr.rows, hr.cols);
+    HRW.cache.set(ck, data);
+    while (HRW.cache.size > 4) HRW.cache.delete(HRW.cache.keys().next().value);
+    return data;
+  })();
+  HRW.pending.set(ck, job);
+  try { return await job; } finally { HRW.pending.delete(ck); }
+}
+function hrCurrent(strict) { const c = HRW.cur; if (!c || !HR_OK) return null; if (strict && HRW.want !== c.ck) return null; return c; }
+function hrRefresh() {
+  try { if (state.layer === 'wind' && forecastLayer && map?.hasLayer(forecastLayer)) forecastLayer.redraw(); } catch (_) {}
+  try { setDataInfo(gribStatusText(null).info); } catch (_) {}
+  try { schedulePointer(150); } catch (_) {}
+}
+/* Yeni adım ekrana geldiğinde çağrılır: 9 km hız dosyasını getirir (yüklenirken önceki adımınki ekranda kalır). */
+function hrOnStep(item) {
+  try {
+    const hr = hrManifest(), meta = item && item.raw ? item.raw : null;
+    if (!HR_OK || !hr || !meta || gribSetOfKey(item.grid.key) !== 'ecmwf') { HRW.cur = null; HRW.want = ''; return; }
+    const rel = hr.steps[String(meta.stepHours)];
+    if (!rel) { HRW.cur = null; HRW.want = ''; return; }
+    const ck = hr.run + '|' + rel;
+    HRW.want = ck;
+    const make = data => ({ ck, step: meta.stepHours, data, rows: hr.rows, cols: hr.cols, grid: hr.grid, scale: hr.scale });
+    if (HRW.cache.has(ck)) { HRW.cur = make(HRW.cache.get(ck)); return; }
+    hrFetch(hr, rel).then(data => {
+      if (HRW.want !== ck) return;
+      HRW.cur = make(data);
+      hrRefresh();
+    }).catch(e => {
+      console.warn('9 km rüzgar alınamadı:', e?.message || e);
+      if (HRW.want === ck) { HRW.cur = null; hrRefresh(); }
+    });
+  } catch (e) { console.warn('9 km rüzgar:', e?.message || e); HRW.cur = null; }
+}
+function hrValueAt(lat, lon) {
+  const c = hrCurrent(true);
+  if (!c) return null;
+  const D = c.data, R = c.rows, C = c.cols, G = c.grid;
+  const y = (lat + 90) / G, x = (((lon + 180) % 360) + 360) % 360 / G;
+  if (!(y >= 0 && y <= R - 1)) return null;
+  const r0 = Math.min(R - 2, Math.floor(y)), xf = Math.floor(x), c0 = xf % C, c1 = (c0 + 1) % C, fy = y - r0, fx = x - xf;
+  const a = D[r0 * C + c0], b = D[r0 * C + c1], e = D[(r0 + 1) * C + c0], f = D[(r0 + 1) * C + c1];
+  if (a > 254 || b > 254 || e > 254 || f > 254) return null;
+  return ((a + (b - a) * fx) * (1 - fy) + (e + (f - e) * fx) * fy) * c.scale;
+}
+/* Rüzgâr karosu: her piksel için 9 km alandan (küçük zoomda piksel ayak izi kadar kutu ortalaması, büyükte çift doğrusal) renk. */
+function drawForecastTileHR(ctx, coords, layerKey, hr) {
+  const T = TILE_PX, n = Math.pow(2, coords.z) * T;
+  const D = hr.data, R = hr.rows, C = hr.cols, G = hr.grid, SC = hr.scale;
+  const dpp = 360 / n;                                                     // derece / piksel (boylamda)
+  const kx = Math.max(1, Math.min(4, Math.round(dpp / G)));
+  const colA = new Int32Array(T), colB = new Int32Array(T), colF = new Float32Array(T);
+  for (let px = 0; px < T; px++) {
+    const lon = (coords.x * T + px + .5) / n * 360 - 180;
+    const x = (((lon + 180) % 360) + 360) % 360 / G;
+    if (kx === 1) { const c0 = Math.floor(x); colA[px] = c0 % C; colB[px] = (c0 + 1) % C; colF[px] = x - c0; }
+    else colA[px] = ((Math.floor(x - kx / 2 + .5) % C) + C) % C;
+  }
+  const lut = getLayerLut(layerKey, coords.z), lut32 = lut.u32, vmin = lut.min, inv = 1 / lut.range, top = LUT_N - 1;
+  const image = ctx.createImageData(T, T), out32 = new Uint32Array(image.data.buffer);
+  let painted = false;
+  for (let py = 0; py < T; py++) {
+    const mY = 180 * (1 - 2 * (coords.y * T + py + .5) / n);
+    const lat = Math.atan(Math.sinh(mY * Math.PI / 180)) * 180 / Math.PI;
+    const y = (lat + 90) / G;
+    if (!(y >= 0 && y <= R - 1)) continue;
+    const ky = kx === 1 ? 1 : Math.max(1, Math.min(kx, Math.round(dpp * Math.cos(lat * Math.PI / 180) / G)));
+    const bil = kx === 1;
+    let r0, fy = 0, rs = 0;
+    if (bil) { r0 = Math.min(R - 2, Math.floor(y)); fy = y - r0; }
+    else { rs = Math.max(0, Math.min(R - ky, Math.floor(y - ky / 2 + .5))); }
+    const ro = (bil ? r0 : rs) * C, ro2 = ro + C;
+    for (let px = 0; px < T; px++) {
+      let v;
+      if (bil) {
+        const ca = colA[px], cb = colB[px], a = D[ro + ca], b = D[ro + cb], e = D[ro2 + ca], f = D[ro2 + cb];
+        if (a > 254 || b > 254 || e > 254 || f > 254) continue;
+        const fx = colF[px];
+        v = ((a + (b - a) * fx) * (1 - fy) + (e + (f - e) * fx) * fy) * SC;
+      } else {
+        let sum = 0, cnt = 0;
+        for (let j = 0; j < ky; j++) {
+          const rr = ro + j * C;
+          for (let i = 0; i < kx; i++) { const q = D[rr + ((colA[px] + i) % C)]; if (q < 255) { sum += q; cnt++; } }
+        }
+        if (!cnt) continue;
+        v = sum / cnt * SC;
+      }
+      let t = (v - vmin) * inv;
+      t = t <= 0 ? 0 : (t >= 1 ? 1 : t);
+      const color = lut32[(t * top + .5) | 0];
+      if (color >>> 24 === 0) continue;
+      out32[py * T + px] = color; painted = true;
+    }
+  }
+  if (painted) {
+    ctx.putImageData(image, 0, 0);
+    const va = landVeilAlpha(layerKey, coords.z); if (va > .02) clipLandFromTile(ctx, coords, va);
+  }
+}
 function drawForecastTile(canvas, coords, layerKey) {
   const T = TILE_PX;
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, T, T);
   const grid = getCurrentDenseGrid();
+  if (layerKey === 'wind' && grid) { const hr9 = hrCurrent(false); if (hr9) { drawForecastTileHR(ctx, coords, layerKey, hr9); return; } }
   const arr = grid && grid.typed ? grid.typed[layerKey === 'snow' ? 'snowNew' : layerKey] : null;
   if (!arr) return;
   const n = Math.pow(2, coords.z) * T;
