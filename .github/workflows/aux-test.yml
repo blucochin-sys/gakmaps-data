@@ -1,0 +1,47 @@
+name: Ek katman denemesi (aux)
+
+# Yalnızca ek katman üreticisini dener; siteyi yayınlamaz. Çıktı "aux-out" artifact'ı olarak indirilebilir.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/build_aux.py", "tests/test_aux.py", ".github/workflows/aux-test.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  aux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Bağımlılıkları kur
+        run: |
+          pip install numpy eccodes
+          python -m eccodes selfcheck || { sudo apt-get update && sudo apt-get install -y libeccodes-dev && python -m eccodes selfcheck; }
+
+      - name: Birim testleri
+        run: python tests/test_aux.py
+
+      - name: Gerçek veriyle üret
+        run: python scripts/build_aux.py --out aux-out --workers 6 --max-aux-mb 120
+
+      - name: Boyutlar
+        if: always()
+        run: |
+          ls -la aux-out || true
+          du -sh aux-out/* 2>/dev/null | sort -h | tail -30 || true
+          head -c 4000 aux-out/manifest.json || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aux-out
+          path: aux-out
+          retention-days: 3
