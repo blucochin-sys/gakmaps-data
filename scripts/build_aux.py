@@ -1,0 +1,677 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+GakMaps veri hattı — ek katmanlar (site/aux/).  Anahtarsız, ücretsiz, açık veri.
+
+  ECMWF IFS 0.25° (CC BY 4.0) : deniz seviyesi basıncı (msl), 850 hPa sıcaklık, rüzgâr makası (10 m -> 500 hPa),
+                                deniz yüzeyi sıcaklığı (skt, yalnız deniz), hissedilen sıcaklık farkı, yağış türü (ptype)
+  NOAA GFS-Wave (kamu malı)    : ölü dalga (swell 1-3): yükseklik, periyot, yön
+  NOAA GFS 0.25° (kamu malı)   : toplam ozon (TOZNE), görüş mesafesi (VIS -> sis)
+  NOAA GEFS-Aerosols (kamu malı): PM2.5 ve PM10 ("Total aerosol")
+
+Çıktı:  <out>/manifest.json  ve alan başına  <out>/<alan>.bin.gz
+  Her alan: adımlar sırayla; her adım uint16 ızgara, satır boyunca fark (delta) alınmış, yüksek bayt düzlemi + düşük bayt düzlemi, hepsi gzip.
+  değer = (q - off) / scale ;  q == 65535 -> veri yok.
+
+Kullanım:
+  python scripts/build_aux.py --site-root site                  # ana yapıdan sonra (ECMWF çalıştırması site/manifest.json'dan)
+  python scripts/build_aux.py --out aux-out --only gfs,gefs     # sınama
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import gzip
+import json
+import sys
+import time
+import traceback
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_grib as bg  # noqa: E402
+import build_extra as be  # noqa: E402
+
+log, iso, write_json = bg.log, bg.iso, bg.write_json
+
+ENC = "u16-hdelta-planes-gzip"
+NAN_Q = 65535
+
+GFS_ROOTS = [("aws", "https://noaa-gfs-bdp-pds.s3.amazonaws.com")]
+GEFS_ROOT = "https://noaa-gefs-pds.s3.amazonaws.com"
+
+EC_STEPS = list(range(0, 145, 3)) + list(range(150, 241, 6))       # 65 adım: 0-144 sa her 3 sa, 150-240 sa her 6 sa
+EC_PTYPE_MAX = 144
+EC_SST_STEPS = list(range(0, 241, 24))                             # deniz sıcaklığı yavaş değişir: günde bir
+GFS_STEPS = EC_STEPS
+GFS_VIS_MAX = 144
+GEFS_STEPS = list(range(0, 121, 3))                                 # 41 adım
+
+# alan: (birim, ölçek, ofset, ızgara, kaynak etiketi, beklenen ortalama aralığı, öncelik (büyük = önce kalır))
+FIELDS = {
+    "msl":    dict(unit="hPa",  scale=10,  off=0,    grid=0.5, src="ecmwf", mean=(990, 1030),  prio=100),
+    "t850":   dict(unit="°C",   scale=10,  off=1000, grid=1.0, src="ecmwf", mean=(-12, 18),    prio=95),
+    "shear":  dict(unit="m/s",  scale=10,  off=0,    grid=1.0, src="ecmwf", mean=(3, 40),      prio=90),
+    "sst":    dict(unit="°C",   scale=10,  off=100,  grid=0.5, src="ecmwf", mean=(5, 25),      prio=92),
+    "fdelta": dict(unit="°C",   scale=10,  off=500,  grid=1.0, src="ecmwf", mean=(-12, 6),     prio=88),
+    "ptype":  dict(unit="kod",  scale=1,   off=0,    grid=0.5, src="ecmwf", mean=(0, 2.5),     prio=80),
+    "swth":   dict(unit="m",    scale=100, off=0,    grid=0.5, src="gfs",   mean=(0.1, 5),     prio=85),
+    "sw1h":   dict(unit="m",    scale=100, off=0,    grid=0.5, src="gfs",   mean=(0.1, 5),     prio=84),
+    "sw1p":   dict(unit="s",    scale=10,  off=0,    grid=0.5, src="gfs",   mean=(3, 20),      prio=83),
+    "sw1d":   dict(unit="°",    scale=10,  off=0,    grid=0.5, src="gfs",   mean=(30, 330),    prio=82),
+    "sw2h":   dict(unit="m",    scale=100, off=0,    grid=0.5, src="gfs",   mean=(0.05, 5),    prio=60),
+    "sw2p":   dict(unit="s",    scale=10,  off=0,    grid=0.5, src="gfs",   mean=(3, 20),      prio=58),
+    "sw2d":   dict(unit="°",    scale=10,  off=0,    grid=0.5, src="gfs",   mean=(30, 330),    prio=57),
+    "ozone":  dict(unit="DU",   scale=10,  off=0,    grid=1.0, src="gfs",   mean=(220, 380),   prio=70),
+    "vis":    dict(unit="m",    scale=.1,  off=0,    grid=0.5, src="gfs",   mean=(5000, 30000), prio=75),
+    "pm25":   dict(unit="µg/m³", scale=10, off=0,    grid=0.5, src="gefs",  mean=(0.3, 90),    prio=86),
+    "pm10":   dict(unit="µg/m³", scale=10, off=0,    grid=0.5, src="gefs",  mean=(0.5, 220),   prio=78),
+}
+ATTRIB = {
+    "ecmwf": "ECMWF IFS 0.25° açık veri (CC BY 4.0)",
+    "gfs": "NOAA/NCEP GFS ve GFS-Wave (kamu malı)",
+    "gefs": "NOAA/NCEP GEFS-Aerosols (kamu malı)",
+}
+
+
+# ---------------------------------------------------------------------------
+# Kodlama
+# ---------------------------------------------------------------------------
+def quantize(arr, scale, off):
+    a = np.asarray(arr, dtype=np.float64)
+    ok = np.isfinite(a)
+    q = np.clip(np.rint(np.where(ok, a * scale + off, 0.0)), 0, NAN_Q - 1)
+    return np.where(ok, q, NAN_Q).astype(np.uint16)
+
+
+def pack_step(q):
+    """uint16 (satır, sütun) -> satır boyunca fark -> [yüksek bayt düzlemi][düşük bayt düzlemi]."""
+    d = q.astype(np.int32)
+    delta = d.copy()
+    delta[:, 1:] = d[:, 1:] - d[:, :-1]
+    delta = (delta & 0xFFFF).astype(np.uint16)
+    return (delta >> 8).astype(np.uint8).tobytes() + (delta & 255).astype(np.uint8).tobytes()
+
+
+def unpack_step(buf, rows, cols):
+    n = rows * cols
+    hi = np.frombuffer(buf, np.uint8, n).astype(np.int32).reshape(rows, cols)
+    lo = np.frombuffer(buf, np.uint8, n, n).astype(np.int32).reshape(rows, cols)
+    delta = (hi << 8) | lo
+    return (np.cumsum(delta, axis=1) & 0xFFFF).astype(np.uint16)
+
+
+def write_field(out, key, spec, run, grids):
+    """grids: {adım: float dizi (rows, cols)} -> manifest girdisi (veya None)."""
+    if not grids:
+        return None
+    steps = sorted(grids)
+    rows, cols = grids[steps[0]].shape
+    blobs = [pack_step(quantize(grids[s], spec["scale"], spec["off"])) for s in steps]
+    data = gzip.compress(b"".join(blobs), 9, mtime=0)
+    name = f"{key}.bin.gz"
+    Path(out).mkdir(parents=True, exist_ok=True)
+    (Path(out) / name).write_bytes(data)
+    return {"unit": spec["unit"], "scale": spec["scale"], "off": spec["off"], "grid": spec["grid"], "rows": rows, "cols": cols,
+            "minLat": -90.0, "minLon": -180.0, "run": iso(run), "steps": steps, "file": name, "bytes": len(data), "enc": ENC,
+            "nan": NAN_Q, "src": ATTRIB[spec["src"]]}
+
+
+def mean_ok(key, grids):
+    """Çok bariz bozuk veriyi (yanlış alan/birim) yayınlamadan yakala: ortalama beklenen aralıkta mı?"""
+    lo, hi = FIELDS[key]["mean"]
+    vals = [g[np.isfinite(g)] for g in grids.values()]
+    vals = [v for v in vals if v.size]
+    if not vals:
+        return False, "hiç sonlu değer yok"
+    m = float(np.mean([float(v.mean()) for v in vals]))
+    if not (lo <= m <= hi):
+        return False, f"ortalama {m:.4g} beklenen {lo}..{hi} dışında (birim/alan eşlemesi yanlış olabilir)"
+    return True, f"ortalama {m:.4g}"
+
+
+# ---------------------------------------------------------------------------
+# Izgara yardımcıları
+# ---------------------------------------------------------------------------
+def axes(g):
+    return bg.target_axes(g)
+
+
+def to_grid(m, g):
+    lat_t, lon_t = axes(g)
+    return bg.regrid(m["values"], m["lats"], m["lons"], lat_t, lon_t)
+
+
+def to_grid_nearest(m, g):
+    """Kategorik alan (yağış türü): en yakın düğüm; ara değer üretmez."""
+    lat_t, lon_t = axes(g)
+    lats, lons = m["lats"], m["lons"]
+    dlat = (lats[-1] - lats[0]) / (len(lats) - 1)
+    dlon = (lons[-1] - lons[0]) / (len(lons) - 1)
+    iy = np.clip(np.rint((lat_t - lats[0]) / dlat).astype(int), 0, len(lats) - 1)
+    ix = np.clip(np.rint((lon_t - lons[0]) / dlon).astype(int), 0, len(lons) - 1)
+    return m["values"][np.ix_(iy, ix)].astype(np.float32)
+
+
+def filt3(a, fn):
+    """3x3 pencere (boylamda sarmalı) fn ile birleştirilir: np.fmin / np.fmax."""
+    out = a.copy()
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            if dy == 0 and dx == 0:
+                continue
+            sh = np.roll(a, dx, axis=1)
+            if dy == -1:
+                sh = np.vstack([sh[:1], sh[:-1]])
+            elif dy == 1:
+                sh = np.vstack([sh[1:], sh[-1:]])
+            out = fn(out, sh)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Hissedilen sıcaklık farkı
+# ---------------------------------------------------------------------------
+def smooth(a, b, x):
+    t = np.clip((x - a) / (b - a), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def feels_like(t, td, ws):
+    """t, td: °C (2 m sıcaklık, çiğ noktası); ws: m/s (10 m rüzgâr) -> hissedilen sıcaklık (°C).
+    Soğukta rüzgâr soğuması (NWS), sıcakta ısı indeksi (Rothfusz), arada Steadman'ın görünür sıcaklığı; geçişler yumuşak."""
+    t = np.asarray(t, np.float64)
+    td = np.minimum(np.asarray(td, np.float64), t)
+    ws = np.maximum(np.asarray(ws, np.float64), 0.0)
+    e_t = lambda x: 6.1094 * np.exp(17.625 * x / (243.04 + x))                  # doygunluk buhar basıncı (hPa)
+    rh = np.clip(100.0 * e_t(td) / e_t(t), 1.0, 100.0)
+    e = rh / 100.0 * 6.105 * np.exp(17.27 * t / (237.7 + t))
+    steadman = t + 0.33 * e - 0.70 * ws - 4.00
+    v = ws * 3.6
+    v16 = np.power(np.maximum(v, 4.8), 0.16)
+    wc = 13.12 + 0.6215 * t - 11.37 * v16 + 0.3965 * t * v16
+    wc = t + (wc - t) * smooth(3.0, 8.0, v)                                      # düşük rüzgârda sıcaklığa yaklaş
+    tf = t * 9 / 5 + 32
+    hi_f = (-42.379 + 2.04901523 * tf + 10.14333127 * rh - 0.22475541 * tf * rh - 6.83783e-3 * tf * tf
+            - 5.481717e-2 * rh * rh + 1.22874e-3 * tf * tf * rh + 8.5282e-4 * tf * rh * rh - 1.99e-6 * tf * tf * rh * rh)
+    hi = (hi_f - 32) * 5 / 9
+    hi = np.where((rh < 13) & (tf >= 80) & (tf <= 112), hi - ((13 - rh) / 4) * np.sqrt(np.maximum(17 - np.abs(tf - 95), 0) / 17) * 5 / 9, hi)
+    hi = np.where((rh > 85) & (tf >= 80) & (tf <= 87), hi + ((rh - 85) / 10) * ((87 - tf) / 5) * 5 / 9, hi)
+    hi = np.maximum(hi, steadman)
+    out = wc * (1 - smooth(8.0, 14.0, t)) + steadman * smooth(8.0, 14.0, t)
+    out = out * (1 - smooth(24.0, 28.0, t)) + hi * smooth(24.0, 28.0, t)
+    return t + np.clip(out - t, -45.0, 12.0)                                      # uç koşullarda polinom taşmasın
+
+
+# ---------------------------------------------------------------------------
+# ECMWF
+# ---------------------------------------------------------------------------
+EC_WANT = {
+    ("2t", "sfc", ""): "t2m", ("2d", "sfc", ""): "d2m", ("10u", "sfc", ""): "u10", ("10v", "sfc", ""): "v10",
+    ("msl", "sfc", ""): "msl", ("skt", "sfc", ""): "skt", ("ptype", "sfc", ""): "ptype",
+    ("t", "pl", "850"): "t850", ("u", "pl", "500"): "u500", ("v", "pl", "500"): "v500",
+}
+
+
+def ec_keys_for(step):
+    k = {"t2m", "d2m", "u10", "v10", "msl", "t850", "u500", "v500"}
+    if step <= EC_PTYPE_MAX:
+        k.add("ptype")
+    if step in EC_SST_STEPS:
+        k.add("skt")
+    return k
+
+
+def ec_base(root, run, step, stream="oper"):
+    d, h = run.strftime("%Y%m%d"), run.strftime("%H")
+    return f"{root}/{d}/{h}z/ifs/0p25/{stream}/{d}{h}0000-{step}h-{stream}-fc"
+
+
+def ec_index(base):
+    out = []
+    for line in bg.http_get(base + ".index").decode("utf-8", "replace").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            continue
+    return out
+
+
+def ec_fetch(sources, run, step, wanted, stream="oper", table=None):
+    """-> {anahtar: GRIB iletisi baytları}. Kaynaklar sırayla denenir; eksik isteğe bağlı alanlar atlanır."""
+    table = table or EC_WANT
+    last = None
+    for src in sources:
+        base = ec_base(bg.SOURCES[src], run, step, stream)
+        try:
+            recs = {}
+            for m in ec_index(base):
+                key = table.get((m.get("param"), m.get("levtype", "sfc"), str(m.get("levelist", ""))))
+                if key and key in wanted and key not in recs:
+                    recs[key] = (int(m["_offset"]), int(m["_length"]))
+            if not recs:
+                raise FileNotFoundError(f"T+{step}: istenen alan indekste yok")
+            out = {}
+            for key, (off, ln) in recs.items():
+                data = bg.http_get(base + ".grib2", {"Range": f"bytes={off}-{off + ln - 1}"})
+                if len(data) != ln:
+                    raise IOError(f"T+{step} {key}: {ln} bayt beklenirken {len(data)} geldi")
+                out[key] = data
+            return out
+        except Exception as e:
+            last = e
+            log(f"  [ecmwf/{src}] T+{step}: {e}")
+    raise last
+
+
+def ec_step_fields(msgs, step):
+    """Ham ileti baytları -> {alan: dizi}. Her alan kendi ızgarasında."""
+    dec = {k: be.decode_message(b) for k, b in msgs.items()}
+    for k, m in dec.items():
+        if m["kind"] != "ll":
+            raise ValueError(f"{k}: düzenli enlem-boylam ızgarası bekleniyordu")
+    out = {}
+    if "msl" in dec:
+        m = dec["msl"]; m["values"] = m["values"] / 100.0
+        out["msl"] = to_grid(m, 0.5)
+    if "t850" in dec:
+        m = dec["t850"]; m["values"] = m["values"] - 273.15
+        out["t850"] = to_grid(m, 1.0)
+    if {"u500", "v500", "u10", "v10"} <= set(dec):
+        g = {k: to_grid(dec[k], 1.0) for k in ("u500", "v500", "u10", "v10")}
+        out["shear"] = np.hypot(g["u500"] - g["u10"], g["v500"] - g["v10"]).astype(np.float32)
+    if {"t2m", "d2m", "u10", "v10"} <= set(dec):
+        g = {k: to_grid(dec[k], 1.0) for k in ("t2m", "d2m", "u10", "v10")}
+        t, td, ws = g["t2m"] - 273.15, g["d2m"] - 273.15, np.hypot(g["u10"], g["v10"])
+        out["fdelta"] = (feels_like(t, td, ws) - t).astype(np.float32)
+    if "ptype" in dec:
+        out["ptype"] = to_grid_nearest(dec["ptype"], 0.5)
+    if "skt" in dec:
+        out["_skt"] = dec["skt"]                                   # deniz maskesi sonra uygulanır (SST)
+    return out
+
+
+def ec_sea_mask(sources, run):
+    """Dalga modelinin swh alanı karada ve buzla kaplı denizde boş: 0,25° deniz maskesi (True = deniz)."""
+    table = {("swh", "sfc", ""): "swh"}
+    msgs = ec_fetch(sources, run, 0, {"swh"}, stream="wave", table=table)
+    m = be.decode_message(msgs["swh"])
+    if m["kind"] != "ll":
+        raise ValueError("swh: düzenli ızgara bekleniyordu")
+    return m, np.isfinite(m["values"])
+
+
+def sst_from_skt(skt, swh_msg, sea):
+    """skt (K) deniz dışında NaN; ızgaralar aynıysa doğrudan, değilse en yakın düğümle maskele -> 0,5° °C."""
+    v = skt["values"].astype(np.float32) - 273.15
+    if v.shape == sea.shape and np.allclose(skt["lats"], swh_msg["lats"]) and np.allclose(skt["lons"], swh_msg["lons"]):
+        v = np.where(sea, v, np.nan)
+    else:
+        lat_t, lon_t = skt["lats"], skt["lons"]
+        iy = np.clip(np.rint((lat_t - swh_msg["lats"][0]) / ((swh_msg["lats"][-1] - swh_msg["lats"][0]) / (len(swh_msg["lats"]) - 1))).astype(int), 0, sea.shape[0] - 1)
+        ix = np.clip(np.rint((lon_t - swh_msg["lons"][0]) / ((swh_msg["lons"][-1] - swh_msg["lons"][0]) / (len(swh_msg["lons"]) - 1))).astype(int), 0, sea.shape[1] - 1)
+        v = np.where(sea[np.ix_(iy, ix)], v, np.nan)
+    m = dict(skt, values=v)
+    return to_grid(m, 0.5)
+
+
+def build_ecmwf(run, sources, workers, now):
+    steps = EC_STEPS
+    log(f"ECMWF aux: {iso(run)}, {len(steps)} adım, kaynaklar {','.join(sources)}")
+    swh = None
+    try:
+        swh = ec_sea_mask(sources, run)
+    except Exception as e:
+        log(f"  deniz maskesi alınamadı, sst atlanacak: {e}")
+
+    def work(s):
+        try:
+            msgs = ec_fetch(sources, run, s, ec_keys_for(s))
+            return ec_step_fields(msgs, s), None
+        except Exception as e:
+            return None, e
+
+    res = {k: {} for k in ("msl", "t850", "shear", "fdelta", "ptype", "sst")}
+    failed, t0 = [], time.time()
+    for i, (s, (f, err)) in enumerate(be.prefetch(work, steps, workers, workers * 2), 1):
+        if err is not None:
+            failed.append(s)
+            log(f"  T+{s} alınamadı: {err}")
+            continue
+        for k in ("msl", "t850", "shear", "fdelta", "ptype"):
+            if k in f:
+                res[k][s] = f[k]
+        if "_skt" in f and swh is not None:
+            try:
+                res["sst"][s] = sst_from_skt(f["_skt"], swh[0], swh[1])
+            except Exception as e:
+                log(f"  T+{s} sst: {e}")
+        if i % 10 == 0 or i == len(steps):
+            log(f"  {i}/{len(steps)} adım ({time.time() - t0:.0f} sn)")
+    if len(failed) > len(steps) // 3:
+        log(f"ECMWF aux: {len(failed)} adım alınamadı, alanlar atlandı")
+        return {}
+    return res
+
+
+# ---------------------------------------------------------------------------
+# NOAA (GFS, GFS-Wave, GEFS-Aerosols)
+# ---------------------------------------------------------------------------
+def idx_records(text):
+    """NOAA .idx -> [dict(off, end, var, level, desc, extra)]; 'end' = sonraki kaydın başı (sonuncuda None)."""
+    recs = []
+    for line in text.splitlines():
+        p = line.strip().split(":")
+        if len(p) < 6:
+            continue
+        try:
+            off = int(p[1])
+        except ValueError:
+            continue
+        recs.append(dict(off=off, var=p[3], level=p[4], desc=p[5], extra=":".join(p[6:])))
+    for a, b in zip(recs, recs[1:]):
+        a["end"] = b["off"]
+    if recs:
+        recs[-1]["end"] = None
+    return recs
+
+
+def noaa_fetch(base, pick, step):
+    """base: GRIB2 adresi (.idx yanında); pick(recs) -> {anahtar: kayıt}. -> {anahtar: bayt}"""
+    recs = idx_records(bg.http_get(base + ".idx").decode("utf-8", "replace"))
+    chosen = pick(recs)
+    if not chosen:
+        raise FileNotFoundError(f"f{step:03d}: istenen kayıt idx içinde yok")
+    out = {}
+    for key, r in chosen.items():
+        rng = f"bytes={r['off']}-{r['end'] - 1}" if r["end"] is not None else f"bytes={r['off']}-"
+        data = bg.http_get(base, {"Range": rng})
+        if r["end"] is not None and len(data) != r["end"] - r["off"]:
+            raise IOError(f"f{step:03d} {key}: {r['end'] - r['off']} bayt beklenirken {len(data)} geldi")
+        out[key] = data
+    return out
+
+
+def gfs_wave_url(root, run, step):
+    d, h = run.strftime("%Y%m%d"), run.strftime("%H")
+    return f"{root}/gfs.{d}/{h}/wave/gridded/gfswave.t{h}z.global.0p25.f{step:03d}.grib2"
+
+
+def pick_wave(recs):
+    out = {}
+    for r in recs:
+        for var, nm in (("SWELL", "h"), ("SWPER", "p"), ("SWDIR", "d")):
+            if r["var"] == var and r["level"].endswith("in sequence"):
+                n = r["level"].split()[0]
+                if n in ("1", "2", "3"):
+                    out.setdefault(f"sw{n}{nm}", r)
+    return out
+
+
+def gfs_atmos_url(root, run, step):
+    return be.gfs_url(root, run, step)
+
+
+def pick_atmos(recs):
+    out = {}
+    for r in recs:
+        if r["var"] == "VIS" and r["level"] == "surface":
+            out.setdefault("vis", r)
+        elif r["var"] == "TOZNE":
+            out.setdefault("ozone", r)
+    return out
+
+
+def gefs_url(run, step):
+    d, h = run.strftime("%Y%m%d"), run.strftime("%H")
+    return f"{GEFS_ROOT}/gefs.{d}/{h}/chem/pgrb2ap25/gefs.chem.t{h}z.a2d_0p25.f{step:03d}.grib2"
+
+
+def pick_pm(recs):
+    out = {}
+    for r in recs:
+        if r["var"] in ("PMTF", "PMTC") and "Total aerosol" in r["extra"] + r["desc"]:
+            out.setdefault("pm25" if r["var"] == "PMTF" else "pm10", r)
+    return out
+
+
+def pick_run6(now, probe, n=8):
+    last = now.replace(minute=0, second=0, microsecond=0)
+    last -= dt.timedelta(hours=last.hour % 6)
+    for i in range(n):
+        run = last - dt.timedelta(hours=6 * i)
+        if probe(run):
+            return run
+    return None
+
+
+def to_ug(vals):
+    """kg/m³ -> µg/m³ (dosya birimi kg/m³; zaten µg/m³ gelirse dokunma)."""
+    f = vals[np.isfinite(vals)]
+    if f.size and float(f.mean()) < 1e-3:
+        return vals * 1e9
+    return vals
+
+
+def build_gfs(now, workers):
+    root_name, root = GFS_ROOTS[0]
+
+    def probe(run):
+        return (bg.http_ok(gfs_wave_url(root, run, GFS_STEPS[-1]) + ".idx") and
+                bg.http_ok(gfs_atmos_url(root, run, GFS_STEPS[-1]) + ".idx"))
+
+    run = pick_run6(now, probe)
+    if not run:
+        log("GFS aux: tam bir çalıştırma bulunamadı")
+        return {}, None
+    log(f"GFS aux: {iso(run)}, {len(GFS_STEPS)} adım")
+
+    def work(s):
+        part = {}
+        try:
+            wv = noaa_fetch(gfs_wave_url(root, run, s), pick_wave, s)
+            for k, b in wv.items():
+                m = be.decode_message(b)
+                if m["kind"] != "ll":
+                    raise ValueError(f"{k}: düzenli ızgara bekleniyordu")
+                part[k] = m
+        except Exception as e:
+            log(f"  [gfs-wave] f{s:03d}: {e}")
+        try:
+            at = noaa_fetch(gfs_atmos_url(root, run, s), pick_atmos, s)
+            for k, b in at.items():
+                if k == "vis" and s > GFS_VIS_MAX:
+                    continue
+                m = be.decode_message(b)
+                if m["kind"] == "ll":
+                    part[k] = m
+        except Exception as e:
+            log(f"  [gfs] f{s:03d}: {e}")
+        return part
+
+    res = {k: {} for k in ("swth", "sw1h", "sw1p", "sw1d", "sw2h", "sw2p", "sw2d", "ozone", "vis")}
+    t0 = time.time()
+    for i, (s, part) in enumerate(be.prefetch(work, GFS_STEPS, workers, workers * 2), 1):
+        g = {}
+        for k, m in part.items():
+            if k == "vis":
+                m = dict(m, values=filt3(np.where(np.isfinite(m["values"]), m["values"], np.nan), np.fmin))   # kutu içi en düşük görüş: sis kaybolmasın
+                g[k] = to_grid(m, 0.5)
+            elif k == "ozone":
+                g[k] = to_grid(m, 1.0)
+            else:
+                g[k] = to_grid(m, 0.5)
+        hs = [g[f"sw{n}h"] for n in (1, 2, 3) if f"sw{n}h" in g]
+        if hs:
+            tot = np.sqrt(np.nansum([np.where(np.isfinite(h), h, 0.0) ** 2 for h in hs], axis=0))
+            any_ok = np.any([np.isfinite(h) for h in hs], axis=0)
+            res["swth"][s] = np.where(any_ok, tot, np.nan).astype(np.float32)
+        for k in ("sw1h", "sw1p", "sw1d", "sw2h", "sw2p", "sw2d", "ozone", "vis"):
+            if k in g:
+                res[k][s] = g[k]
+        if i % 10 == 0 or i == len(GFS_STEPS):
+            log(f"  {i}/{len(GFS_STEPS)} adım ({time.time() - t0:.0f} sn)")
+    return res, run
+
+
+def build_gefs(now, workers):
+    def probe(run):
+        return bg.http_ok(gefs_url(run, GEFS_STEPS[-1]) + ".idx")
+
+    run = pick_run6(now, probe)
+    if not run:
+        log("GEFS aux: tam bir çalıştırma bulunamadı")
+        return {}, None
+    log(f"GEFS-Aerosols aux: {iso(run)}, {len(GEFS_STEPS)} adım")
+
+    def work(s):
+        try:
+            got = noaa_fetch(gefs_url(run, s), pick_pm, s)
+            return {k: be.decode_message(b) for k, b in got.items()}, None
+        except Exception as e:
+            return None, e
+
+    res = {"pm25": {}, "pm10": {}}
+    failed, t0 = [], time.time()
+    for i, (s, (part, err)) in enumerate(be.prefetch(work, GEFS_STEPS, workers, workers * 2), 1):
+        if err is not None:
+            failed.append(s)
+            log(f"  f{s:03d} alınamadı: {err}")
+            continue
+        for k, m in part.items():
+            if m["kind"] != "ll":
+                continue
+            v = to_ug(m["values"].astype(np.float32))
+            res[k][s] = np.clip(to_grid(dict(m, values=v), 0.5), 0, None)
+        if i % 10 == 0 or i == len(GEFS_STEPS):
+            log(f"  {i}/{len(GEFS_STEPS)} adım ({time.time() - t0:.0f} sn)")
+    if len(failed) > len(GEFS_STEPS) // 3:
+        log("GEFS aux: çok sayıda adım alınamadı, alanlar atlandı")
+        return {}, None
+    return res, run
+
+
+# ---------------------------------------------------------------------------
+# Birleştirme ve yazma
+# ---------------------------------------------------------------------------
+def finish(out, produced, now, max_mb):
+    """produced: {alan: (run, {adım: dizi})} -> manifest. Kontrolden geçmeyen alan yazılmaz; bütçe aşılırsa düşük öncelikliler atılır."""
+    entries = {}
+    for key, (run, grids) in produced.items():
+        spec = FIELDS[key]
+        need = max(2, int(0.6 * len(EC_STEPS if spec["src"] != "gefs" else GEFS_STEPS) * (0.5 if key in ("ptype", "vis") else 1)))
+        if len(grids) < min(need, 6):
+            log(f"  {key}: yeterli adım yok ({len(grids)}), atlandı")
+            continue
+        ok, why = mean_ok(key, grids)
+        log(f"  {key}: {len(grids)} adım, {why}" + ("" if ok else "  -> ATLANDI"))
+        if not ok:
+            continue
+        ent = write_field(out, key, spec, run, grids)
+        if ent:
+            entries[key] = ent
+    total = sum(e["bytes"] for e in entries.values())
+    for key in sorted(entries, key=lambda k: FIELDS[k]["prio"]):
+        if total <= max_mb * 1e6:
+            break
+        total -= entries[key]["bytes"]
+        (Path(out) / entries[key]["file"]).unlink(missing_ok=True)
+        log(f"  bütçe ({max_mb:.0f} MB) aşıldı: {key} atıldı")
+        del entries[key]
+    log(f"aux toplam {total / 1e6:.1f} MB, {len(entries)} alan: {', '.join(f'{k} {e['bytes'] / 1e6:.1f}MB' for k, e in entries.items())}")
+    return entries
+
+
+def parse(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--site-root", help="ana yapının çıktı klasörü (site/); verilirse çıktı <site-root>/aux, ECMWF run'ı manifest.json'dan")
+    ap.add_argument("--out", help="çıktı klasörü (varsayılan: <site-root>/aux)")
+    ap.add_argument("--only", default="ecmwf,gfs,gefs", help="üretilecek kaynak grupları")
+    ap.add_argument("--sources", default="aws,ecmwf,google", help="ECMWF indirme kaynakları")
+    ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--max-aux-mb", type=float, default=90.0, help="aux toplam boyut bütçesi")
+    ap.add_argument("--max-site-mb", type=float, default=940.0, help="site bu boyutu aşıyorsa aux yazılmaz")
+    ap.add_argument("--now", help="deneme için ISO zaman")
+    return ap.parse_args(argv)
+
+
+def dir_mb(p):
+    return sum(f.stat().st_size for f in Path(p).rglob("*") if f.is_file()) / 1e6
+
+
+def main(argv=None):
+    a = parse(argv)
+    now = (dt.datetime.fromisoformat(a.now.replace("Z", "+00:00")) if a.now else dt.datetime.now(dt.timezone.utc))
+    if not a.out and not a.site_root:
+        raise SystemExit("--out ya da --site-root ver")
+    out = Path(a.out) if a.out else Path(a.site_root) / "aux"
+    only = {x.strip() for x in a.only.split(",") if x.strip()}
+    sources = [s.strip() for s in a.sources.split(",") if s.strip()]
+    produced = {}
+
+    if "ecmwf" in only:
+        try:
+            run = None
+            mp = Path(a.site_root) / "manifest.json" if a.site_root else None
+            if mp and mp.is_file():
+                try:
+                    run = dt.datetime.fromisoformat(json.loads(mp.read_text(encoding="utf-8"))["run"].replace("Z", "+00:00"))
+                except Exception:
+                    run = None
+            if run is None:
+                run, _ = bg.pick_run(now, sources, EC_STEPS[-1])
+            if run is None:
+                log("ECMWF aux: çalıştırma bulunamadı")
+            else:
+                res = build_ecmwf(run, sources, a.workers, now)
+                for k, grids in res.items():
+                    if grids:
+                        produced[k] = (run, grids)
+        except Exception:
+            log("ECMWF aux hatası:\n" + traceback.format_exc())
+
+    if "gfs" in only:
+        try:
+            res, run = build_gfs(now, a.workers)
+            for k, grids in res.items():
+                if grids:
+                    produced[k] = (run, grids)
+        except Exception:
+            log("GFS aux hatası:\n" + traceback.format_exc())
+
+    if "gefs" in only:
+        try:
+            res, run = build_gefs(now, a.workers)
+            for k, grids in res.items():
+                if grids:
+                    produced[k] = (run, grids)
+        except Exception:
+            log("GEFS aux hatası:\n" + traceback.format_exc())
+
+    if not produced:
+        log("aux: hiçbir alan üretilemedi")
+        return 1
+    if a.site_root and dir_mb(a.site_root) > a.max_site_mb - 5:
+        log(f"aux: site zaten {dir_mb(a.site_root):.0f} MB; aux yazılmadı")
+        return 1
+    out.mkdir(parents=True, exist_ok=True)
+    entries = finish(out, produced, now, a.max_aux_mb)
+    if not entries:
+        return 1
+    if a.site_root and dir_mb(a.site_root) > a.max_site_mb:
+        for e in entries.values():
+            (out / e["file"]).unlink(missing_ok=True)
+        log(f"aux: site {dir_mb(a.site_root):.0f} MB > {a.max_site_mb:.0f} MB olurdu; aux geri alındı")
+        return 1
+    write_json(out / "manifest.json", {"version": 1, "generated": iso(now), "fields": entries})
+    log(f"aux yazıldı: {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
