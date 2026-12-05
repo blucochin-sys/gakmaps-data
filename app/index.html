@@ -3305,7 +3305,22 @@ const GLForecastLayer = L.Layer.extend({
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mc);
     this._po = { x: org.x, y: org.y };
     this._maskKey = key; this._maskBase = base; this._maskT = performance.now(); this._mr = { x0, y0, w, h };
+    this._maskGen = (this._maskGen || 0) + 1;
     return true;
+  },
+  /* v13b: parçacıklar için küçük (1/3 ölçek) deniz bayrakları; deniz = maske kırmızısı < .5 ve opak (shader ile aynı ölçüt). */
+  _seaFlags: function () {
+    const mc = this._maskCanvas, R = this._mr;
+    if (!mc || !R) { this._sea = null; return; }
+    const sw = Math.max(2, Math.ceil(mc.width / 3)), sh = Math.max(2, Math.ceil(mc.height / 3));
+    const c = this._seaCv || (this._seaCv = document.createElement('canvas'));
+    if (c.width !== sw || c.height !== sh) { c.width = sw; c.height = sh; }
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'copy'; g.imageSmoothingEnabled = true;
+    g.drawImage(mc, 0, 0, mc.width, mc.height, 0, 0, sw, sh);
+    const d = g.getImageData(0, 0, sw, sh).data, a = new Uint8Array(sw * sh);
+    for (let i = 0, j = 0; i < a.length; i++, j += 4) a[i] = (d[j + 3] > 128 && d[j] < 128) ? 1 : 0;
+    this._sea = { data: a, sw, sh, x0: R.x0, y0: R.y0, w: R.w, h: R.h, z: this._map.getZoom() };
   },
   /* Dalga: kara poligonunun kıyıdan ~2,5 km içeri kısmı (göller dahil) kara sayılır; kıyıdaki ince şerit altlığa bırakılır. Böylece göllerde dalga rengi çıkmaz. */
   _lakesIntoMask: function (ctx, mw, mh, ms, world, org, size, zoom, low) {
@@ -3405,6 +3420,10 @@ const GLForecastLayer = L.Layer.extend({
       gl.uniform1f(U.uHRBase, (((lon0 + 180) % 360) + 360) % 360);
     } else gl.uniform1i(U.uHRon, 0);
     const useMask = (mode === 3 || mode === 5) && this._updateMask(world, org, size, dpr, mode === 5);     // kar: yalnızca kara (1), dalga: yalnızca deniz (2)
+    if (mode === 5) {
+      if (!useMask) this._sea = null;
+      else if (this._seaGen !== this._maskGen && settings.wavePart !== false) { this._seaGen = this._maskGen; try { this._seaFlags(); } catch (_) { this._sea = null; } }
+    }
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this._texMask); gl.uniform1i(U.uUseMask, useMask ? (mode === 5 ? 2 : 1) : 0);
     if (useMask && this._mr) { gl.uniform2f(U.uMaskOff, org.x - this._mr.x0, org.y - this._mr.y0); gl.uniform2f(U.uMaskSz, this._mr.w, this._mr.h); }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -4451,6 +4470,13 @@ function drawWindParticles() {
     const rows = grid.rows, cols = grid.cols, latStep = grid.spec.latStep, lonStep = grid.spec.lonStep;
     const minLat = grid.minLat, minLon = grid.minLon, lonPerPx = 360 / S;
     const zg = clamp(Math.pow(2, (view.z - 3) * .4), 1, 3);
+    const SEA = wavePart && typeof forecastLayer !== 'undefined' && forecastLayer && forecastLayer._sea && Math.abs(forecastLayer._sea.z - view.z) < 1e-4 ? forecastLayer._sea : null;
+    const seaAt = (px, py) => {                      // v13b: parçacık gerçekten deniz üzerinde mi (maske yoksa ya da alan dışındaysa izin ver)
+      if (!SEA) return true;
+      const ix = Math.floor((view.x0 + px - SEA.x0) * SEA.sw / SEA.w), iy = Math.floor((view.y0 + py - SEA.y0) * SEA.sh / SEA.h);
+      if (ix < 0 || iy < 0 || ix >= SEA.sw || iy >= SEA.sh) return true;
+      return SEA.data[iy * SEA.sw + ix] === 1;
+    };
     const sample = (px, py) => {
       const mY = 180 * (1 - 2 * (y0 + py) / S);
       const y = grid.merc ? (mY - grid.minM) / latStep : (Math.atan(Math.sinh(mY * Math.PI / 180)) * 180 / Math.PI - minLat) / latStep;
@@ -4469,7 +4495,7 @@ function drawWindParticles() {
         q = WV[i + 1]; if (q === q && q >= 0) { sw += w01; sv += q * w01; }
         q = WV[j]; if (q === q && q >= 0) { sw += w10; sv += q * w10; }
         q = WV[j + 1]; if (q === q && q >= 0) { sw += w11; sv += q * w11; }
-        if (sw < .5 || speed < .3) return null;
+        if (sw < .5 || speed < .3 || !seaAt(px, py)) return null;
         const hw = sv / sw, k = 1 / speed, sp = clamp(5 + hw * 7, 5, 60);
         return [u * k * sp, v * k * sp, sp, hw];
       }
@@ -4492,7 +4518,8 @@ function drawWindParticles() {
         if (gpu) {
           if (wavePart) {                              // dalga: akış yönünde sabit boylu beyaz çizgi (Windy gibi)
             const ux = f[0] / speed, uy = -f[1] / speed, Ld = clamp(8 + f[3] * 3.2, 9, 22);
-            PartGL.seg(nx - ux * Ld, ny - uy * Ld, nx, ny, PA[c] * env, PW[c]);
+            const tx = nx - ux * Ld, ty = ny - uy * Ld;
+            if (seaAt(nx, ny) && seaAt(tx, ty) && seaAt((tx + nx) * .5, (ty + ny) * .5)) PartGL.seg(tx, ty, nx, ny, PA[c] * env, PW[c]);      // çizginin kuyruğu karaya taşıyorsa çizme
           } else PartGL.seg(p.x, p.y, nx, ny, PA[c] * env, PW[c]);
         } else { const path = c === 0 ? faint : c === 1 ? weak : c === 2 ? mid : strong; path.moveTo(p.x, p.y); path.lineTo(nx, ny); }
       }
