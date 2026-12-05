@@ -36,6 +36,7 @@ import build_extra as be  # noqa: E402
 
 log, iso, write_json = bg.log, bg.iso, bg.write_json
 
+VERSION = "aux-1"
 ENC = "u16-hdelta-planes-gzip"
 NAN_Q = 65535
 
