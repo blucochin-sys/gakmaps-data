@@ -53,11 +53,11 @@ GEFS_STEPS = list(range(0, 121, 3))                                 # 41 adım
 # alan: (birim, ölçek, ofset, ızgara, kaynak etiketi, beklenen ortalama aralığı, öncelik (büyük = önce kalır))
 FIELDS = {
     "msl":    dict(unit="hPa",  scale=10,  off=0,    grid=0.5, src="ecmwf", mean=(990, 1030),  prio=100),
-    "t850":   dict(unit="°C",   scale=10,  off=1000, grid=1.0, src="ecmwf", mean=(-12, 18),    prio=95),
-    "shear":  dict(unit="m/s",  scale=10,  off=0,    grid=1.0, src="ecmwf", mean=(3, 40),      prio=90),
-    "sst":    dict(unit="°C",   scale=10,  off=100,  grid=0.5, src="ecmwf", mean=(5, 25),      prio=92),
-    "fdelta": dict(unit="°C",   scale=10,  off=500,  grid=1.0, src="ecmwf", mean=(-12, 6),     prio=88),
-    "ptype":  dict(unit="kod",  scale=1,   off=0,    grid=0.5, src="ecmwf", mean=(0, 2.5),     prio=80),
+    "t850":   dict(unit="°C",   scale=10,  off=1000, grid=0.5, src="ecmwf", mean=(-12, 18),    prio=95),
+    "shear":  dict(unit="m/s",  scale=10,  off=0,    grid=0.5, src="ecmwf", mean=(3, 40),      prio=90),
+    "sst":    dict(unit="°C",   scale=10,  off=100,  grid=0.25, src="ecmwf", mean=(5, 25),      prio=92),
+    "fdelta": dict(unit="°C",   scale=10,  off=500,  grid=0.5, src="ecmwf", mean=(-12, 6),     prio=88),
+    "ptype":  dict(unit="kod",  scale=1,   off=0,    grid=0.25, src="ecmwf", mean=(0, 2.5),     prio=80),
     "swth":   dict(unit="m",    scale=100, off=0,    grid=0.5, src="gfs",   mean=(0.1, 5),     prio=85),
     "sw1h":   dict(unit="m",    scale=100, off=0,    grid=0.5, src="gfs",   mean=(0.1, 5),     prio=84),
     "sw1p":   dict(unit="s",    scale=10,  off=0,    grid=0.5, src="gfs",   mean=(3, 20),      prio=83),
@@ -270,6 +270,13 @@ def ec_fetch(sources, run, step, wanted, stream="oper", table=None):
     raise last
 
 
+THUMB_EXTRA = {}
+
+
+def run_none_guard(a):
+    return np.asarray(a, dtype=np.float32)
+
+
 def ec_step_fields(msgs, step):
     """Ham ileti baytları -> {alan: dizi}. Her alan kendi ızgarasında."""
     dec = {k: be.decode_message(b) for k, b in msgs.items()}
@@ -282,16 +289,18 @@ def ec_step_fields(msgs, step):
         out["msl"] = to_grid(m, 0.5)
     if "t850" in dec:
         m = dec["t850"]; m["values"] = m["values"] - 273.15
-        out["t850"] = to_grid(m, 1.0)
+        out["t850"] = to_grid(m, FIELDS["t850"]["grid"])
     if {"u500", "v500", "u10", "v10"} <= set(dec):
-        g = {k: to_grid(dec[k], 1.0) for k in ("u500", "v500", "u10", "v10")}
+        g = {k: to_grid(dec[k], FIELDS["shear"]["grid"]) for k in ("u500", "v500", "u10", "v10")}
         out["shear"] = np.hypot(g["u500"] - g["u10"], g["v500"] - g["v10"]).astype(np.float32)
     if {"t2m", "d2m", "u10", "v10"} <= set(dec):
-        g = {k: to_grid(dec[k], 1.0) for k in ("t2m", "d2m", "u10", "v10")}
+        g = {k: to_grid(dec[k], FIELDS["fdelta"]["grid"]) for k in ("t2m", "d2m", "u10", "v10")}
         t, td, ws = g["t2m"] - 273.15, g["d2m"] - 273.15, np.hypot(g["u10"], g["v10"])
         out["fdelta"] = (feels_like(t, td, ws) - t).astype(np.float32)
+        if step == 0:
+            THUMB_EXTRA["_feels"] = (run_none_guard(t) + out["fdelta"]).astype(np.float32)
     if "ptype" in dec:
-        out["ptype"] = to_grid_nearest(dec["ptype"], 0.5)
+        out["ptype"] = to_grid_nearest(dec["ptype"], FIELDS["ptype"]["grid"])
     if "skt" in dec:
         out["_skt"] = dec["skt"]                                   # deniz maskesi sonra uygulanır (SST)
     return out
@@ -318,7 +327,7 @@ def sst_from_skt(skt, swh_msg, sea):
         ix = np.clip(np.rint((lon_t - swh_msg["lons"][0]) / ((swh_msg["lons"][-1] - swh_msg["lons"][0]) / (len(swh_msg["lons"]) - 1))).astype(int), 0, sea.shape[1] - 1)
         v = np.where(sea[np.ix_(iy, ix)], v, np.nan)
     m = dict(skt, values=v)
-    return to_grid(m, 0.5)
+    return to_grid(m, FIELDS["sst"]["grid"])
 
 
 def build_ecmwf(run, sources, workers, now):
@@ -588,6 +597,135 @@ def finish(out, produced, now, max_mb):
     return entries
 
 
+# ---------------------------------------------------------------------------
+# Katman önizlemeleri (gerçek verinin küçük görüntüsü; menüdeki kartlar için)
+# ---------------------------------------------------------------------------
+import struct  # noqa: E402
+import zlib  # noqa: E402
+
+TH_W, TH_H = 264, 168
+TH_BASE = np.array([20, 30, 50], dtype=np.float32)
+# Uygulamadaki renk rampalarının (değer, r, g, b) kopyası; yalnızca önizleme içindir.
+TH_RAMPS = {
+    "msl": [(940, 120, 40, 160), (960, 100, 60, 200), (975, 60, 100, 230), (990, 50, 160, 240), (1000, 60, 200, 220), (1008, 90, 210, 150), (1013, 150, 220, 100), (1020, 230, 225, 80), (1030, 250, 170, 50), (1040, 235, 90, 60), (1060, 200, 40, 90)],
+    "t850": [(-40, 150, 90, 200), (-25, 90, 70, 205), (-15, 65, 90, 225), (0, 60, 175, 245), (8, 40, 205, 170), (16, 95, 215, 95), (23, 250, 220, 45), (30, 247, 124, 34), (40, 220, 45, 55)],
+    "shear": [(0, 40, 60, 150), (15, 40, 170, 190), (30, 100, 200, 90), (50, 250, 210, 50), (75, 240, 110, 50), (100, 225, 50, 80), (140, 150, 40, 170)],
+    "sst": [(-2, 70, 40, 150), (0, 60, 70, 200), (6, 40, 130, 230), (12, 40, 190, 220), (18, 70, 210, 150), (22, 170, 225, 70), (26, 250, 210, 50), (29, 245, 130, 40), (33, 225, 50, 60)],
+    "swth": [(0, 40, 70, 170), (.5, 38, 145, 255), (1, 32, 210, 185), (2, 210, 230, 60), (3.5, 255, 145, 28), (6, 238, 47, 38), (9, 166, 48, 200)],
+    "ozone": [(200, 110, 40, 160), (250, 60, 80, 210), (300, 50, 170, 200), (330, 80, 200, 120), (360, 230, 220, 70), (400, 245, 140, 50), (450, 220, 60, 70), (500, 160, 40, 120)],
+    "pm25": [(0, 70, 200, 100), (12, 160, 220, 80), (35, 240, 220, 70), (55, 245, 150, 50), (150, 225, 60, 60), (250, 130, 40, 150)],
+    "vis": [(0, 238, 242, 250), (500, 225, 230, 240), (1000, 205, 212, 224), (2000, 175, 184, 200), (4000, 140, 150, 170), (10000, 110, 120, 145)],
+    "aqi": [(0, 60, 200, 90), (50, 120, 215, 70), (75, 250, 225, 60), (100, 250, 200, 60), (125, 248, 150, 50), (150, 245, 120, 50), (175, 230, 60, 60), (200, 215, 50, 70), (250, 150, 60, 150), (300, 120, 30, 80)],
+}
+TH_PT_COL = {1: (56, 152, 255), 3: (255, 90, 200), 5: (235, 246, 255), 6: (176, 152, 255), 7: (110, 226, 206), 8: (255, 170, 64), 11: (140, 200, 255), 12: (255, 150, 222)}
+# (anahtar -> (kaynak alan, lon0, lon1, lat0, lat1)) ; her kart 264x168 piksel
+TH_JOBS = {
+    "pressure": ("msl", -30, 30, 28, 66),
+    "t850": ("t850", 0, 48, 28, 58),
+    "shear": ("shear", -100, -40, 8, 46),
+    "sst": ("sst", -30, 18, 30, 60),
+    "swell": ("swth", -40, 8, 34, 64),
+    "swell1": ("sw1h", -40, 8, 34, 64),
+    "swell2": ("sw2h", -40, 8, 34, 64),
+    "ozone": ("ozone", 0, 48, 28, 58),
+    "pm": ("pm25", 60, 108, 8, 38),
+    "aqi": ("pm25", 60, 108, 8, 38),
+    "feels": ("_feels", 0, 48, 28, 58),
+    "fog": ("vis", -12, 36, 38, 68),
+    "ptype": ("ptype", -12, 36, 38, 68),
+}
+
+
+def _bilinear(a, lat0, lat1, lon0, lon1, g, w, h):
+    """a: (satır, sütun) küresel ızgara (güneyden kuzeye, -180'den). Bölgeyi w x h pikselde örnekler; kuzey üstte."""
+    lat = np.linspace(lat1, lat0, h)
+    lon = np.linspace(lon0, lon1, w)
+    y = np.clip((lat + 90.0) / g, 0, a.shape[0] - 1.001)
+    x = ((lon + 180.0) / g) % (a.shape[1] - 1)
+    y0, x0 = np.floor(y).astype(int), np.floor(x).astype(int)
+    fy, fx = (y - y0)[:, None], (x - x0)[None, :]
+    v00, v01 = a[np.ix_(y0, x0)], a[np.ix_(y0, x0 + 1)]
+    v10, v11 = a[np.ix_(y0 + 1, x0)], a[np.ix_(y0 + 1, x0 + 1)]
+    return (v00 * (1 - fx) * (1 - fy) + v01 * fx * (1 - fy) + v10 * (1 - fx) * fy + v11 * fx * fy).astype(np.float32)
+
+
+def _ramp_rgb(v, ramp):
+    xs = [r[0] for r in ramp]
+    return np.stack([np.interp(v, xs, [r[k] for r in ramp]) for k in (1, 2, 3)], axis=-1).astype(np.float32)
+
+
+def png_bytes(rgb):
+    rgb = np.ascontiguousarray(np.clip(rgb, 0, 255).astype(np.uint8))
+    h, w, _ = rgb.shape
+    raw = b"".join(b"\x00" + rgb[y].tobytes() for y in range(h))
+
+    def chunk(t, d):
+        c = struct.pack(">I", len(d)) + t + d
+        return c + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
+
+
+def aqi_from_pm25(v):
+    bp = [(0, 0), (9, 50), (35.4, 100), (55.4, 150), (125.4, 200), (225.4, 300), (500, 500)]
+    return np.interp(v, [b[0] for b in bp], [b[1] for b in bp])
+
+
+def thumb_image(key, grids, field):
+    """grids: {adım: dizi}; ilk adımın (en güncel) bölge görüntüsü -> RGB (h, w, 3) float."""
+    _, lon0, lon1, lat0, lat1 = TH_JOBS[key]
+    g = FIELDS["fdelta" if field == "_feels" else field]["grid"]
+    s0 = sorted(grids)[0]
+    src = grids[s0]
+    fin = np.isfinite(src)
+    fill = float(src[fin].mean()) if fin.any() else 0.0
+    a = _bilinear(np.where(fin, src, fill), lat0, lat1, lon0, lon1, g, TH_W, TH_H)
+    nanm = _bilinear((~fin).astype(np.float32), lat0, lat1, lon0, lon1, g, TH_W, TH_H) > .35
+    if key == "ptype":
+        rgb = np.tile(TH_BASE, (TH_H, TH_W, 1))
+        code = np.rint(_bilinear(np.where(fin, src, 0.0), lat0, lat1, lon0, lon1, g, TH_W, TH_H)).astype(int)
+        for k, c in TH_PT_COL.items():
+            rgb[code == k] = c
+        return rgb
+    if key == "fog":
+        base = np.stack([_ramp_rgb(np.clip(a, 0, 10000), TH_RAMPS["vis"])])[0]
+        al = np.clip(np.power(np.clip(1 - a / 10000.0, 0, 1), 1.6) * .92, 0, .9)[..., None]
+        rgb = TH_BASE * (1 - al) + base * al
+    elif key == "pressure":
+        rgb = _ramp_rgb(a, TH_RAMPS["msl"]) * .85 + TH_BASE * .15
+        fr = np.mod(a, 4.0)
+        line = np.clip(1 - np.abs(fr - 2.0) / .22, 0, 1)[..., None]
+        rgb = rgb * (1 - line * .7) + 255 * line * .7
+    elif key == "aqi":
+        rgb = _ramp_rgb(aqi_from_pm25(np.clip(a, 0, None)), TH_RAMPS["aqi"]) * .85 + TH_BASE * .15
+    else:
+        rname = {"pm": "pm25", "swell1": "swth", "swell2": "swth", "t850": "t850", "feels": "t850"}.get(key, field if field in TH_RAMPS else "swth")
+        rgb = _ramp_rgb(a, TH_RAMPS[rname]) * .88 + TH_BASE * .12
+    rgb[nanm] = TH_BASE * 1.25
+    return rgb
+
+
+def write_thumbs(out, produced):
+    d = Path(out) / "thumbs"
+    d.mkdir(parents=True, exist_ok=True)
+    n = 0
+    src = dict(produced)
+    for k, a in THUMB_EXTRA.items():
+        src[k] = (None, {0: a})
+    for key, (field, *_rest) in TH_JOBS.items():
+        if field not in src:
+            continue
+        try:
+            rgb = thumb_image(key, src[field][1], field)
+            (d / f"{key}.png").write_bytes(png_bytes(rgb))
+            n += 1
+        except Exception as e:
+            log(f"  önizleme {key}: {e}")
+    log(f"aux önizleme: {n} görüntü")
+    return n
+
+
+
 def parse(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--site-root", help="ana yapının çıktı klasörü (site/); verilirse çıktı <site-root>/aux, ECMWF run'ı manifest.json'dan")
@@ -595,7 +733,7 @@ def parse(argv=None):
     ap.add_argument("--only", default="ecmwf,gfs,gefs", help="üretilecek kaynak grupları")
     ap.add_argument("--sources", default="aws,ecmwf,google", help="ECMWF indirme kaynakları")
     ap.add_argument("--workers", type=int, default=6)
-    ap.add_argument("--max-aux-mb", type=float, default=90.0, help="aux toplam boyut bütçesi")
+    ap.add_argument("--max-aux-mb", type=float, default=175.0, help="aux toplam boyut bütçesi")
     ap.add_argument("--max-site-mb", type=float, default=940.0, help="site bu boyutu aşıyorsa aux yazılmaz")
     ap.add_argument("--now", help="deneme için ISO zaman")
     return ap.parse_args(argv)
@@ -669,6 +807,10 @@ def main(argv=None):
             (out / e["file"]).unlink(missing_ok=True)
         log(f"aux: site {dir_mb(a.site_root):.0f} MB > {a.max_site_mb:.0f} MB olurdu; aux geri alındı")
         return 1
+    try:
+        write_thumbs(out, {k: v for k, v in produced.items() if k in entries})
+    except Exception:
+        log("önizleme hatası:\n" + traceback.format_exc())
     write_json(out / "manifest.json", {"version": 1, "generated": iso(now), "fields": entries})
     log(f"aux yazıldı: {out}")
     return 0
