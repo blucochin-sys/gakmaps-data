@@ -74,8 +74,8 @@ jobs:
       - name: Ek katmanları üret (aux/)
         if: steps.build.outputs.changed == 'true'
         continue-on-error: true
-        timeout-minutes: 25
-        run: python scripts/build_aux.py --site-root site --max-aux-mb 90 --max-site-mb 940
+        timeout-minutes: 40
+        run: python scripts/build_aux.py --site-root site --max-aux-mb 175 --max-site-mb 940
 
       - name: Boyut kontrolü (Pages sınırı 1 GB)
         if: steps.build.outputs.changed == 'true'
