@@ -59,6 +59,7 @@ SOURCES = {                                  # ecmwf-opendata 'source' adlarıyl
 # v11t: 9 km (0.1°) rüzgar hızı. ECMWF 0.1° açık veri (2026-10-20'den beri) -> tek alan: hız, 8 bit.
 HR_GRID = 0.1
 HR_ROWS, HR_COLS = 1801, 3600            # enlem -90..90, boylam -180..179.9
+GUST_SCALE = 1.25                        # v16: hamle dosyası km/sa / kod (kod 0..254 -> en çok 317 km/sa; gerçek veri kırpılmaz)
 HR_SCALE = 1.0                           # km/sa / kod  (kod 0..254; 255 = veri yok)
 HR_NAN = 255
 FAR_GRID = 0.25                          # v14: uzak adımlar (>nearUntil) için rüzgar hızı ince katmanı (0.25° ~ 28 km; modelin kendi çözünürlüğü)
@@ -251,7 +252,7 @@ def build_step_fields(acc, step, rain, snow):
     if g("2t") is not None:
         f["t2m"] = g("2t") - 273.15
     for short, key in (("10u", "u10"), ("10v", "v10"), ("10fg", "gust"), ("mucape", "cape"),
-                       ("swh", "swh"), ("mwp", "mwp")):                  # mwd (dalga yönü) uygulamada kullanılmıyor: yer toplam kara (snowacc) açıldı
+                       ("swh", "swh"), ("mwp", "mwp"), ("mwd", "mwd")):   # v16: dalga yönü dalga çizgilerini yönlendirir
         if g(short) is not None:
             f[key] = g(short)
     if step in rain:
@@ -329,6 +330,7 @@ def process(messages, out, base, near_until, far, source_label, now):
     lat_t, lon_t = target_axes(base)
     acc, run, sf025 = {}, None, {}
     lat25, lon25 = target_axes(0.25)
+    gust_files = {}
     far_uv, far_files = {}, {}                                          # v14: uzak adımlarda 10u/10v'den 0.25° hız dosyası (hrf/)
     far_dir = Path(out) / "hrf"
     for m in messages:
@@ -343,6 +345,18 @@ def process(messages, out, base, near_until, far, source_label, now):
                 (Path(out) / rel).write_bytes(hr_encode(hr_codes(slot["10u"], slot["10v"])))
                 far_files[str(m["step"])] = rel
                 del far_uv[m["step"]]
+        if m["short"] == "10fg" and m["step"] > near_until:                # v16: uzak adımlarda GERÇEK 0.25° hamle (oran/tahmin yok)
+            g = regrid(m["values"], m["lats"], m["lons"], lat25, lon25)[:, :FAR_COLS]
+            rel = f"hrg/s{m['step']:03d}.bin.gz"
+            (Path(out) / "hrg").mkdir(parents=True, exist_ok=True)
+            (Path(out) / rel).write_bytes(hr_encode(hr_codes_speed(g * 3.6, GUST_SCALE)))
+            gust_files[str(m["step"])] = rel
+        if m["short"] == "mwd":                                            # v16: dalga yönü daire üzerinde; bileşenlerden örnekle (359°/1° ortalaması 180° olmasın)
+            rad = np.deg2rad(m["values"].astype(np.float32))
+            cc = regrid(np.cos(rad), m["lats"], m["lons"], lat_t, lon_t)
+            ss = regrid(np.sin(rad), m["lats"], m["lons"], lat_t, lon_t)
+            acc.setdefault("mwd", {})[m["step"]] = (np.rad2deg(np.arctan2(ss, cc)) % 360.0).astype(np.float32)
+            continue
         acc.setdefault(m["short"], {})[m["step"]] = regrid(m["values"], m["lats"], m["lons"], lat_t, lon_t)
         if m["short"] == "sf":                                        # v11p: kar 0,25° çözünürlükte ayrıca tutulur (m su eşdeğeri -> cm kar, 10:1)
             sf025[m["step"]] = (np.nan_to_num(regrid(m["values"], m["lats"], m["lons"], lat25, lon25), nan=0.0) * 1000.0).astype(np.float32)
@@ -378,7 +392,7 @@ def process(messages, out, base, near_until, far, source_label, now):
         t_prev = base_f.get("t2m", t_prev)
         if snow_cum is not None:
             base_f["snowacc"] = snow_cum
-        fields = {key: (smooth_far(arr) if k > 1 else arr)[::k, ::k] for key, arr in base_f.items()}   # v14: uzak adımlarda önce süz, sonra seyrelt
+        fields = {key: (smooth_far(arr) if (k > 1 and key != "mwd") else arr)[::k, ::k] for key, arr in base_f.items()}   # v14: uzak adımlarda önce süz, sonra seyrelt
         rows, cols = len(lat_t[::k]), len(lon_t[::k])
         layers = layers_for(fields)
         payload = {
@@ -426,6 +440,9 @@ def process(messages, out, base, near_until, far, source_label, now):
         manifest["hrFar"] = {"version": 1, "field": "wind", "grid": FAR_GRID, "rows": FAR_ROWS, "cols": FAR_COLS,
                              "minLat": -90.0, "minLon": -180.0, "scale": HR_SCALE, "unit": "km/h",
                              "encoding": "u8-med-gzip", "run": iso(run), "steps": far_files}
+        if gust_files:
+            manifest["hrFar"]["gust"] = {"scale": GUST_SCALE, "unit": "km/h", "steps": gust_files}
+            log(f"0.25° gerçek hamle: {len(gust_files)} adım")
         log(f"0.25° uzak rüzgar: {len(far_files)} adım, toplam {sum((Path(out) / r).stat().st_size for r in far_files.values()) / 1e6:.0f} MB")
     write_json(out / "manifest.json", manifest)
     mb = total_bytes / 1e6
@@ -596,6 +613,14 @@ def hr_codes(u, v):
     """u, v (m/s, lat artan, lon -180..179.9) -> uint8 hız kodu (km/sa / HR_SCALE), 255 = yok."""
     spd = np.hypot(u.astype(np.float32), v.astype(np.float32)) * 3.6
     code = np.clip(np.rint(spd / HR_SCALE), 0, HR_NAN - 1)
+    code = np.where(np.isfinite(spd), code, HR_NAN)
+    return code.astype(np.uint8)
+
+
+def hr_codes_speed(spd_kmh, scale):
+    """Hazır hız alanı (km/sa) -> uint8 kod (km/sa / scale), 255 = yok."""
+    spd = spd_kmh.astype(np.float32)
+    code = np.clip(np.rint(spd / scale), 0, HR_NAN - 1)
     code = np.where(np.isfinite(spd), code, HR_NAN)
     return code.astype(np.uint8)
 
