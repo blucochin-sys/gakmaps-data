@@ -1884,8 +1884,8 @@ function gribStatusText(pick) {
   const supports = Array.isArray(meta.supports) ? meta.supports : ['temp', 'wind'];
   const when = gribTimeText(meta.validTime), run = gribTimeText(meta.run);
   let info = `${set.label} · ${when || '—'} (TSİ)${meta.stepHours != null ? ` · T+${meta.stepHours} sa` : ''}${run ? ` · çalıştırma ${run}` : ''}`;
-  if (layer === 'wind' && hrCurrent(true)) info += ' · rüzgâr 9 km';
-  if (layer === 'gust' && hrCurrent(true) && localGribGrid?.typed?.gustRatio) info += ' · hamle 9 km';
+  if (layer === 'wind' && hrCurrent(true)) info += hrCurrent(true).grid < .15 ? ' · rüzgâr 9 km' : ' · rüzgâr 28 km';
+  if (layer === 'gust' && hrCurrent(true) && localGribGrid?.typed?.gustRatio) info += hrCurrent(true).grid < .15 ? ' · hamle 9 km' : ' · hamle 28 km';
   if (layer === 'gust' && localGribGrid?.estGust) info += ' · hamle: rüzgârdan tahmin';
   if (layer === 'wave' && !localGribGrid?.realWave) info += ' · dalga: rüzgârdan tahmin';
   if (!supports.includes(layer)) return { warn: true, info, text: `Bu veri adımında "${LAYER_TITLE[layer] || layer}" katmanı yok.` };
@@ -2798,6 +2798,8 @@ let _tH = new Float32Array(TILE_PX * 64);
 const HR_OK = !/[?&]hr=0\b/.test(location.search);
 const HRW = { cur: null, cache: new Map(), pending: new Map(), want: '' };
 function hrManifest() { const m = gribManifests.ecmwf; return (m && m.hr && m.hr.steps && m.hr.run === m.run) ? m.hr : null; }
+/* v14: uzak adımlar (6. günden sonra) için 0.25° (~28 km) rüzgar hızı dosyaları (hrf/); yakın adımlar 0.1° (hr/) kullanır. */
+function hrFarManifest() { const m = gribManifests.ecmwf; return (m && m.hrFar && m.hrFar.steps && m.hrFar.run === m.run) ? m.hrFar : null; }
 function hrUnpredict(res, rows, cols) {
   const out = new Uint8Array(rows * cols);
   for (let r = 0; r < rows; r++) {
@@ -2837,9 +2839,10 @@ function hrRefresh() {
 /* Yeni adım ekrana geldiğinde çağrılır: 9 km hız dosyasını getirir (yüklenirken önceki adımınki ekranda kalır). */
 function hrOnStep(item) {
   try {
-    const hr = hrManifest(), meta = item && item.raw ? item.raw : null;
-    if (!HR_OK || !hr || !meta || gribSetOfKey(item.grid.key) !== 'ecmwf') { HRW.cur = null; HRW.want = ''; return; }
-    const rel = hr.steps[String(meta.stepHours)];
+    const hrN = hrManifest(), hrF = hrFarManifest(), meta = item && item.raw ? item.raw : null;
+    if (!HR_OK || !(hrN || hrF) || !meta || gribSetOfKey(item.grid.key) !== 'ecmwf') { HRW.cur = null; HRW.want = ''; return; }
+    let hr = hrN, rel = hrN ? hrN.steps[String(meta.stepHours)] : null;
+    if (!rel && hrF) { hr = hrF; rel = hrF.steps[String(meta.stepHours)]; }
     if (!rel) { HRW.cur = null; HRW.want = ''; return; }
     const ck = hr.run + '|' + rel;
     HRW.want = ck;
