@@ -217,6 +217,31 @@ def rate_from_accum(accum, to_mm):
     return out
 
 
+_FAR_K = np.array([1, 4, 6, 4, 1], np.float32) / 16.0
+
+
+def smooth_far(a):
+    """Uzak adımlar (>nearUntil) seyrek ızgaraya (k kat) indirilmeden önce alçak geçiren süzgeçten geçer.
+    Eskiden her k. nokta doğrudan alınıyordu (örtüşme gürültüsü: model alanının ızgara ölçeğindeki gürültüsü haritada benekli görünüyordu).
+    5 noktalı binom süzgeç, boylamda dairesel (-180 ve 180 aynı sütun), enlemde kenar tekrarlı; NaN'lar (kara üstü dalga vb.) korunur ve komşuları bulaştırmaz."""
+    a = np.asarray(a, np.float32)
+    ok = np.isfinite(a)
+    v0 = np.where(ok, a, 0.0).astype(np.float32)
+    w0 = ok.astype(np.float32)
+
+    def conv(x):
+        ring = x[:, :-1]
+        n = ring.shape[1]
+        p = np.concatenate([ring[:, -2:], ring, ring[:, :2]], axis=1)
+        y = sum(_FAR_K[i] * p[:, i:i + n] for i in range(5))
+        y = np.concatenate([y, y[:, :1]], axis=1)
+        q = np.concatenate([y[:1], y[:1], y, y[-1:], y[-1:]], axis=0)
+        return sum(_FAR_K[i] * q[i:i + y.shape[0]] for i in range(5))
+
+    num, den = conv(v0), conv(w0)
+    return np.where(ok, num / np.maximum(den, 1e-6), np.nan).astype(np.float32)
+
+
 def build_step_fields(acc, step, rain, snow):
     def g(short):
         return acc.get(short, {}).get(step)
@@ -339,7 +364,7 @@ def process(messages, out, base, near_until, far, source_label, now):
         t_prev = base_f.get("t2m", t_prev)
         if snow_cum is not None:
             base_f["snowacc"] = snow_cum
-        fields = {key: arr[::k, ::k] for key, arr in base_f.items()}
+        fields = {key: (smooth_far(arr) if k > 1 else arr)[::k, ::k] for key, arr in base_f.items()}   # v14: uzak adımlarda önce süz, sonra seyrelt
         rows, cols = len(lat_t[::k]), len(lon_t[::k])
         layers = layers_for(fields)
         payload = {
