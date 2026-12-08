@@ -61,6 +61,8 @@ HR_GRID = 0.1
 HR_ROWS, HR_COLS = 1801, 3600            # enlem -90..90, boylam -180..179.9
 HR_SCALE = 1.0                           # km/sa / kod  (kod 0..254; 255 = veri yok)
 HR_NAN = 255
+FAR_GRID = 0.25                          # v14: uzak adımlar (>nearUntil) için rüzgar hızı ince katmanı (0.25° ~ 28 km; modelin kendi çözünürlüğü)
+FAR_ROWS, FAR_COLS = 721, 1440           # enlem -90..90, boylam -180..179.75
 
 # anahtar: (ölçek, birim, alt, üst)  ->  int16 = round(değer * ölçek);  -32768 = veri yok
 FIELDS = {
@@ -327,8 +329,20 @@ def process(messages, out, base, near_until, far, source_label, now):
     lat_t, lon_t = target_axes(base)
     acc, run, sf025 = {}, None, {}
     lat25, lon25 = target_axes(0.25)
+    far_uv, far_files = {}, {}                                          # v14: uzak adımlarda 10u/10v'den 0.25° hız dosyası (hrf/)
+    far_dir = Path(out) / "hrf"
     for m in messages:
         run = run or m["run"]
+        if m["short"] in ("10u", "10v") and m["step"] > near_until:
+            x = regrid(m["values"], m["lats"], m["lons"], lat25, lon25)[:, :FAR_COLS]
+            slot = far_uv.setdefault(m["step"], {})
+            slot[m["short"]] = x
+            if len(slot) == 2:
+                rel = f"hrf/s{m['step']:03d}.bin.gz"
+                far_dir.mkdir(parents=True, exist_ok=True)
+                (Path(out) / rel).write_bytes(hr_encode(hr_codes(slot["10u"], slot["10v"])))
+                far_files[str(m["step"])] = rel
+                del far_uv[m["step"]]
         acc.setdefault(m["short"], {})[m["step"]] = regrid(m["values"], m["lats"], m["lons"], lat_t, lon_t)
         if m["short"] == "sf":                                        # v11p: kar 0,25° çözünürlükte ayrıca tutulur (m su eşdeğeri -> cm kar, 10:1)
             sf025[m["step"]] = (np.nan_to_num(regrid(m["values"], m["lats"], m["lons"], lat25, lon25), nan=0.0) * 1000.0).astype(np.float32)
@@ -408,6 +422,11 @@ def process(messages, out, base, near_until, far, source_label, now):
     }
     if snow025:
         manifest["snow025"] = snow025
+    if far_files:
+        manifest["hrFar"] = {"version": 1, "field": "wind", "grid": FAR_GRID, "rows": FAR_ROWS, "cols": FAR_COLS,
+                             "minLat": -90.0, "minLon": -180.0, "scale": HR_SCALE, "unit": "km/h",
+                             "encoding": "u8-med-gzip", "run": iso(run), "steps": far_files}
+        log(f"0.25° uzak rüzgar: {len(far_files)} adım, toplam {sum((Path(out) / r).stat().st_size for r in far_files.values()) / 1e6:.0f} MB")
     write_json(out / "manifest.json", manifest)
     mb = total_bytes / 1e6
     log(f"Yazıldı: {len(entries)} adım, toplam {mb:.0f} MB (sıkıştırmasız), güncel adım T+{cur['step']}")
