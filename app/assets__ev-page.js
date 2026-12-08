@@ -8,6 +8,8 @@
   var reduce = false; try { reduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { }
   var SEC = 4, FADE = .45;
   var H = null, minis = [], io = null, raf = 0, last = 0;
+  var perf = { q: 1, ema: 0, n: 0 };
+  function perfTick(raw) { if (perf.q <= .4 || !(raw > 0) || raw > .25) return; perf.n++; perf.ema = perf.ema ? perf.ema * .92 + raw * .08 : raw; if (perf.n > 80 && perf.ema > .037) { perf.q = Math.max(.4, Math.round((perf.q - .2) * 10) / 10); perf.n = 0; perf.ema = 0; } }
   var ES = (typeof EvScenes !== 'undefined') ? EvScenes : null;
 
   /* ---------- hero ---------- */
@@ -32,10 +34,9 @@
   }
   function heroFrame(dt) {
     if (!H) return; var cv = H.cv, n = H.list.length;
-    var dpr = Math.min(window.devicePixelRatio || 1, 1.25), w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
-    var mx = 1280; if (w > mx) { h = Math.round(h * mx / w); w = mx; }
-    if (!w || !h) return;
-    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; H.snap = false; }
+    var cw = cv.clientWidth, ch = cv.clientHeight; if (!cw || !ch) return;
+    var ar = cw / ch, h = Math.round(1080 * perf.q), w = Math.round(h * ar); if (w > 2560) { w = 2560; h = Math.round(w / ar); }
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; H.snap = false; H.sc = ES.make[H.list[H.i]](); }
     H.w = w; H.h = h; H.t += dt;
     if (n > 1 && !reduce && H.t >= SEC) heroGo(H.i + 1);
     H.sc.draw(H.ctx, w, h, dt, H.t);
@@ -50,7 +51,7 @@
     if ('IntersectionObserver' in window) io = new IntersectionObserver(function (es) { es.forEach(function (en) { minis.forEach(function (m) { if (m.cv === en.target) m.vis = en.isIntersecting; }); }); }, { rootMargin: '80px' });
     cvs.forEach(function (cv) {
       var mk = ES.make[cv.getAttribute('data-scene')]; if (!mk) return;
-      var m = { cv: cv, ctx: cv.getContext('2d'), sc: mk(), w: cv.width, h: cv.height, t: 0, vis: !io };
+      var m = { cv: cv, ctx: cv.getContext('2d'), mk: mk, sc: null, w: 16, h: 9, t: 0, vis: !io, acc: 1 }; cv.width = 16; cv.height = 9;
       minis.push(m); if (io) io.observe(cv);
     });
   }
@@ -58,10 +59,15 @@
   /* ---------- tek rAF döngüsü ---------- */
   function loop(ts) {
     raf = 0;
-    var dt = last ? Math.min(.05, (ts - last) / 1000) : .016; last = ts;
+    var raw = last ? (ts - last) / 1000 : 0, dt = last ? Math.min(.05, raw) : .016; last = ts; perfTick(raw);
     try {
       heroFrame(dt);
-      minis.forEach(function (m) { if (m.vis) { m.t += dt; m.sc.draw(m.ctx, m.w, m.h, dt, m.t); } });
+      minis.forEach(function (m) {
+        var want = m.vis ? Math.round(1920 * perf.q) : 16;
+        if (m.cv.width !== want) { m.cv.width = want; m.cv.height = Math.round(want * 9 / 16); m.w = m.cv.width; m.h = m.cv.height; m.sc = m.vis ? m.mk() : null; m.acc = 1; }
+        if (!m.vis || !m.sc) return;
+        m.acc += dt; if (m.acc < 1 / 30) return; var d = Math.min(.1, m.acc); m.acc = 0; m.t += d; m.sc.draw(m.ctx, m.w, m.h, d, m.t);
+      });
     } catch (e) { console.error('ev-page loop', e); return; }
     raf = requestAnimationFrame(loop);
   }
@@ -97,7 +103,7 @@
     var gal = $('#gal-' + id); if (!gal) return;
     if (imgCache[id] && imgCache[id].length) { showImgs(id, q); return; }
     btn.setAttribute('aria-disabled', 'true'); var old = btn.textContent; btn.textContent = 'Aranıyor...';
-    var url = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap') + '&prop=imageinfo&iiprop=url|mime&iiurlwidth=420';
+    var url = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap') + '&prop=imageinfo&iiprop=url|mime&iiurlwidth=1920';
     var ctl = window.AbortController ? new AbortController() : null; var to = setTimeout(function () { if (ctl) ctl.abort(); }, 9000);
     fetch(url, ctl ? { signal: ctl.signal } : {}).then(function (r) { clearTimeout(to); if (!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function (j) {
       var pages = j && j.query && j.query.pages ? Object.keys(j.query.pages).map(function (k) { return j.query.pages[k]; }) : [];
