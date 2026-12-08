@@ -869,9 +869,15 @@ html,body,.leaflet-container{background:#0a1220}
 .mgrid{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:6px}
 @media(min-width:640px){.mgrid{grid-template-columns:1fr 1fr}}
 #mHome .mgrid .mitem{height:100%}
-.qlayers{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
-.qlayers button{padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid var(--bd);font-size:12px;font-weight:700;color:var(--tx);transition:background .12s,border-color .12s}
-.qlayers button:hover{background:rgba(45,212,255,.15);border-color:rgba(45,212,255,.55)}
+.qlayers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:8px}
+@media(min-width:560px){.qlayers{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:900px){.qlayers{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.qlayers .qt{position:relative;display:block;min-width:0;padding:0;aspect-ratio:16/11;border-radius:11px;overflow:hidden;background:#0a1424;border:1px solid var(--bd);text-align:left;cursor:pointer;transition:border-color .12s,transform .12s}
+.qlayers .qt:hover{border-color:rgba(45,212,255,.7);transform:translateY(-1px)}
+.qlayers .qt.on{border-color:rgba(45,212,255,.9);box-shadow:0 0 0 1px rgba(45,212,255,.5)}
+.qlayers .qt .th{position:absolute;inset:0}
+.qlayers .qt .th img,.qlayers .qt .th canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.qlayers .qt b{position:absolute;left:0;right:0;bottom:0;padding:15px 6px 4px;font-size:11px;line-height:1.2;font-weight:700;color:#fff;background:linear-gradient(0deg,rgba(6,12,22,.92),rgba(6,12,22,0));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 img.fl{width:22px;height:16px;border-radius:3px;object-fit:cover;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.2);vertical-align:-3px;margin-right:8px;background:rgba(255,255,255,.08)}
 .mres .r img.fl{margin-right:0}
 .crow img.fl{margin:0 8px 0 0}
@@ -1004,7 +1010,7 @@ body.rtl #menuPanel img.fl{margin-right:0;margin-left:8px}
   </div>
   <div id="attrib">
     <span id="attribData">Hava verisi yükleniyor…</span>
-    <span id="attribCred">GakMaps v15 · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
+    <span id="attribCred">GakMaps v16 · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
   </div>
 </div>
 
@@ -1197,6 +1203,8 @@ function showMapStatus(message, warn = false) {
   el.textContent = message;
   el.classList.toggle('on', !!message);
   el.classList.toggle('warn', !!warn);
+  clearTimeout(showMapStatus._t);
+  if (message && warn) showMapStatus._t = setTimeout(() => { if (el.textContent === message) { el.classList.remove('on'); el.classList.remove('warn'); } }, 4500);   // v16: uyarı yazısı ekranda kalmaz
 }
 function fitWorldView(animate = true) {
   try {
@@ -1641,7 +1649,7 @@ function buildGribGrid(raw) {
   const u10 = decodeInt16Field(f.u10, count, Number(sc.u10) || 10);
   const v10 = decodeInt16Field(f.v10, count, Number(sc.v10) || 10);
   const opt = name => (f[name] ? decodeInt16Field(f[name], count, Number(sc[name]) || 1) : null);   // v3 dosyalarındaki isteğe bağlı alanlar
-  const gustMs = opt('gust'), rainMm = opt('rain'), snowCm = opt('snow'), capeJ = opt('cape'), swh = opt('swh'), mwp = opt('mwp'), snowAccCm = opt('snowacc');
+  const gustMs = opt('gust'), rainMm = opt('rain'), snowCm = opt('snow'), capeJ = opt('cape'), swh = opt('swh'), mwp = opt('mwp'), mwdDeg = opt('mwd'), snowAccCm = opt('snowacc');
   const wind = new Float32Array(count), direction = new Float32Array(count), wave = new Float32Array(count);
   const uk = new Float32Array(count), vk = new Float32Array(count);
   let gustMax = 0;
@@ -1678,12 +1686,19 @@ function buildGribGrid(raw) {
     dilateNaN(wave, rows, cols, reach, !!raw.global);
     if (period) dilateNaN(period, rows, cols, reach, !!raw.global);
   }
+  let wavU = null, wavV = null;
+  if (mwdDeg) {                                                             // v16: gerçek dalga yönü (gelen yön) -> ilerleme yönü birim vektörü
+    wavU = new Float32Array(count); wavV = new Float32Array(count);
+    for (let i = 0; i < count; i++) { const d = mwdDeg[i]; if (Number.isFinite(d)) { const r = (d + 180) * Math.PI / 180; wavU[i] = Math.sin(r); wavV[i] = Math.cos(r); } else { wavU[i] = NaN; wavV[i] = NaN; } }
+    const reach2 = Math.max(3, Math.round(1.6 / Math.max(latStep, lonStep)));
+    dilateNaN(wavU, rows, cols, reach2, !!raw.global); dilateNaN(wavV, rows, cols, reach2, !!raw.global);
+  }
   if (valid < count * 0.5) throw new Error(`GRIB'de yeterli geçerli nokta yok (${valid}/${count})`);
   const layersIn = Array.isArray(raw.layers) ? raw.layers : [];
   raw.supports = Array.from(new Set([...(Array.isArray(raw.supports) ? raw.supports : []), ...layersIn, 'temp', 'wind', 'wave']));
   const typed = { temp: t2m, wind, direction, wave, u: uk, v: vk };
   typed.gust = gust;
-  { const gr = new Float32Array(count); for (let i = 0; i < count; i++) { const w = wind[i], g = gust[i]; gr[i] = (w === w && g === g) ? (g + 4) / (w + 4) : NaN; } typed.gustRatio = gr; }   // v14: hamle/rüzgâr oranı; 9 km rüzgâr hızıyla çarpılıp ani rüzgâr alanı keskinleşir
+  { const gr = new Float32Array(count); for (let i = 0; i < count; i++) { const w = wind[i], g = gust[i]; gr[i] = (w === w && g === g) ? Math.max(g - w, 0) : NaN; } typed.gustRatio = gr; }   // v14: hamle/rüzgâr oranı; 9 km rüzgâr hızıyla çarpılıp ani rüzgâr alanı keskinleşir
   if (rain) typed.rain = rain;                                              // mm/sa
   if (snow) typed.snow = snow;
   if (snowCm) typed.snowCm = snowCm;                                        // v11k: ham kar (su eşdeğeri, mm/sa) yağış türü için
@@ -1691,6 +1706,7 @@ function buildGribGrid(raw) {
   if (snowAccCm) typed.snowAcc = snowAccCm;                                  // v11m: başlangıçtan beri toplam kar (cm)
   if (storm) { typed.storm = storm; typed.lightning = lightning; }
   if (period) typed.period = period;
+  if (wavU) { typed.wavU = wavU; typed.wavV = wavV; }
   return {
     key: LOCAL_GRIB_KEY, model: 'grib', hour: raw.validTime || '', global: !!raw.global, wrapLon: !!raw.global,
     spec: { latStep, lonStep }, minLat, minLon, rows, cols, realWave: !!swh, estGust: !useGust,
@@ -1885,7 +1901,8 @@ function gribStatusText(pick) {
   const when = gribTimeText(meta.validTime), run = gribTimeText(meta.run);
   let info = `${set.label} · ${when || '—'} (TSİ)${meta.stepHours != null ? ` · T+${meta.stepHours} sa` : ''}${run ? ` · çalıştırma ${run}` : ''}`;
   if (layer === 'wind' && hrCurrent(true)) info += hrCurrent(true).grid < .15 ? ' · rüzgâr 9 km' : ' · rüzgâr 28 km';
-  if (layer === 'gust' && hrCurrent(true) && localGribGrid?.typed?.gustRatio) info += hrCurrent(true).grid < .15 ? ' · hamle 9 km' : ' · hamle 28 km';
+  if (layer === 'gust' && hrGustCurrent(true)) info += ' · hamle 28 km (gerçek)';
+  else if (layer === 'gust' && hrCurrent(true) && localGribGrid?.typed?.gustRatio) info += hrCurrent(true).grid < .15 ? ' · hamle 9 km' : ' · hamle 28 km';
   if (layer === 'gust' && localGribGrid?.estGust) info += ' · hamle: rüzgârdan tahmin';
   if (layer === 'wave' && !localGribGrid?.realWave) info += ' · dalga: rüzgârdan tahmin';
   if (!supports.includes(layer)) return { warn: true, info, text: `Bu veri adımında "${LAYER_TITLE[layer] || layer}" katmanı yok.` };
@@ -1923,6 +1940,7 @@ async function loadGribPick(pick) {
     if (seq === gribLoadSeq && set === state.gset) applyGribItem(item, pick);
   } catch (error) {
     console.warn(`${GRIB_SETS[set].label} adımı yüklenemedi:`, error?.message || error);
+    if (seq === gribLoadSeq && !pick._retry) { pick._retry = 1; setTimeout(() => { if (seq === gribLoadSeq && set === state.gset) loadGribPick(pick); }, 2500); }   // v16: geçici ağ hatasında bir kez daha dene
     if (seq === gribLoadSeq && set === state.gset) {
       const shown = denseWeatherGrid ? gribSetOfKey(gribActiveKey) : null;           // ekranda şu an hangi modelin verisi var?
       if (shown && shown !== set) {                                                  // yeni modelin adımı gelmedi: gösterilene dön
@@ -2659,9 +2677,10 @@ function getCurrentDenseGrid() {
 function interpolateDenseValue(lat, lon, key, grid = getCurrentDenseGrid()) {
   if (!grid || !grid.typed || !grid.rows || !grid.cols) return null;
   if (key === 'wind' && grid === denseWeatherGrid) { const hv = hrValueAt(lat, lon); if (hv !== null) return hv; }
+  if (key === 'gust' && grid === denseWeatherGrid) { const gc = hrGustCurrent(true); if (gc) { const gv = hrValueAt(lat, lon, gc); if (gv !== null) return gv; } }
   if (key === 'gust' && grid === denseWeatherGrid && grid.typed.gustRatio) {
     const hv = hrValueAt(lat, lon);
-    if (hv !== null) { const rt = interpolateDenseValue(lat, lon, 'gustRatio', grid); if (rt != null && Number.isFinite(rt)) return Math.max(rt * (hv + 4) - 4, hv); }
+    if (hv !== null) { const rt = interpolateDenseValue(lat, lon, 'gustRatio', grid); if (rt != null && Number.isFinite(rt)) return hv + Math.max(rt, 0); }
   }
   if (!grid.typed[key]) return null;
   const spec = grid.spec, cols = grid.cols, rows = grid.rows;
@@ -2743,7 +2762,7 @@ function rampGradientCss(key) {
 }
 function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
 const RASTER_RAMPS = {
-  temp: [[-40,150,90,200],[-25,90,70,205],[-15,65,90,225],[0,60,175,245],[8,40,205,170],[16,95,215,95],[23,250,220,45],[26,252,186,40],[30,247,124,34],[35,236,82,44],[40,220,45,55],[48,150,20,60]],
+  temp: [[-40,120,70,190],[-30,95,75,215],[-20,70,110,235],[-10,60,160,245],[0,80,205,235],[6,60,205,170],[12,110,205,100],[17,190,215,70],[21,245,205,50],[25,255,150,35],[29,250,105,30],[33,238,70,40],[38,210,40,55],[44,160,25,70],[50,110,20,80]],
   rain: [[.1,64,108,236],[.6,44,140,255],[1,40,165,246],[2,30,204,214],[3,66,216,216],[4.5,140,240,230],[6,90,196,150],[7.5,30,148,52],[9,130,190,52],[12,250,226,48],[15,246,150,44],[19.5,228,44,44],[24,194,46,126],[28,152,52,206],[32,214,170,238],[38,255,255,255],[45,255,255,255],[50,255,255,255]],
   wind: [[0,44,56,156],[3,48,80,184],[8,45,124,214],[16,40,176,176],[26,60,196,96],[36,140,208,60],[46,244,206,50],[58,255,140,40],[72,238,60,90],[90,200,50,190],[115,140,70,230],[150,225,210,255]],
   gust: [[0,44,56,156],[3,48,80,184],[8,45,124,214],[16,40,176,176],[26,60,196,96],[36,140,208,60],[46,244,206,50],[58,255,140,40],[72,238,60,90],[90,200,50,190],[115,140,70,230],[150,225,210,255]],
@@ -2858,8 +2877,30 @@ function hrOnStep(item) {
     });
   } catch (e) { console.warn('9 km rüzgar:', e?.message || e); HRW.cur = null; }
 }
-function hrValueAt(lat, lon) {
-  const c = hrCurrent(true);
+/* v16: uzak adımlarda GERÇEK 0,25° hamle (hrf'nin yanındaki hrg/ dosyaları); oran/tahmin yok. */
+const HRG = { cur: null, want: '' };
+function hrGustManifest() { const f = hrFarManifest(); return f && f.gust && f.gust.steps ? f.gust : null; }
+function hrGustCurrent(strict) { const c = HRG.cur, w = HRW.cur; if (!c || !HR_OK || !w || c.step !== w.step) return null; if (strict && HRG.want !== c.ck) return null; return c; }
+function hrGustEnsure() {
+  try {
+    const g = hrGustManifest(), f = hrFarManifest(), w = HRW.cur;
+    if (!HR_OK || !g || !f || !w) return;
+    const rel = g.steps[String(w.step)];
+    if (!rel) { HRG.cur = null; return; }
+    const hr = Object.assign({}, f, { scale: g.scale }), ck = f.run + '|' + rel;
+    if (HRG.want === ck && HRG.cur) return;
+    HRG.want = ck;
+    hrFetch(hr, rel).then(data => {
+      if (HRG.want !== ck) return;
+      HRG.cur = { ck, step: w.step, data, rows: hr.rows, cols: hr.cols, grid: hr.grid, scale: g.scale };
+      try { if (state.layer === 'gust' && forecastLayer && map?.hasLayer(forecastLayer)) forecastLayer.redraw(); } catch (_) {}
+      try { setDataInfo(gribStatusText(null).info); } catch (_) {}
+      try { schedulePointer(150); } catch (_) {}
+    }).catch(e => { console.warn('0.25 hamle alinamadi:', e?.message || e); if (HRG.want === ck) HRG.cur = null; });
+  } catch (_) {}
+}
+function hrValueAt(lat, lon, cur) {
+  const c = cur || hrCurrent(true);
   if (!c) return null;
   const D = c.data, R = c.rows, C = c.cols, G = c.grid;
   const y = (lat + 90) / G, x = (((lon + 180) % 360) + 360) % 360 / G;
@@ -3061,6 +3102,7 @@ uniform vec2 uMaskSz;      // v12: maske dokusunun boyutu (px)
 uniform int uMode;         // 0 yağış, 1 şimşek, 2 fırtına, 3 yeni kar, 4 sıcaklık, 5 dalga (yalnızca deniz)
 uniform float uMin, uInvR;
 uniform sampler2D uHRtex;  // 9 km rüzgâr hızı (uint8 kod, R8)
+uniform int uHRdirect;     // 1: doku gerçek hamle verisi (oran/fark eklenmez)
 uniform vec4 uHR;          // adım (derece), satır, sütun, ölçek
 uniform float uHRBase, uSqrtT, uNeon;
 uniform int uHRon;
@@ -3131,6 +3173,22 @@ vec4 nearestSample(float lonOff, float mY) {
   ivec2 ij = ivec2(min(cols - 1, int(floor(x + .5))), clamp(int(floor(y + .5)), 0, rows - 1));
   return texelFetch(uData, ij, 0);
 }
+vec4 ptypeSample(float lonOff, float mY) {          // v16: kategori alanında bloklu kenar yerine komşu hücrelerin ağırlıklı oyu (yumuşak sınır)
+  float x = mod(uGrid.w + lonOff, 360.) / uGrid.x;
+  float y = (degrees(atan(sinh(radians(mY)))) - uGrid.z) / uGrid.y;
+  int cols = uSize.x, rows = uSize.y;
+  if (!(y >= 0.) || y > float(rows - 1) || x > float(cols - 1)) return vec4(0.);
+  int c0 = min(cols - 2, int(floor(x))), r0 = min(rows - 2, int(floor(y)));
+  float fx = smoothstep(.15, .85, x - float(c0)), fy = smoothstep(.15, .85, y - float(r0));
+  vec4 t00 = texelFetch(uData, ivec2(c0, r0), 0);
+  float v[4];
+  v[0] = t00.r; v[1] = texelFetch(uData, ivec2(c0 + 1, r0), 0).r; v[2] = texelFetch(uData, ivec2(c0, r0 + 1), 0).r; v[3] = texelFetch(uData, ivec2(c0 + 1, r0 + 1), 0).r;
+  float w[4] = float[4]((1. - fx) * (1. - fy), fx * (1. - fy), (1. - fx) * fy, fx * fy);
+  float best = -1., bv = v[0];
+  for (int i = 0; i < 4; i++) { float sm = 0.; for (int j = 0; j < 4; j++) if (abs(v[i] - v[j]) < .5) sm += w[j]; if (sm > best + .0001) { best = sm; bv = v[i]; } }
+  t00.r = bv;
+  return t00;
+}
 vec4 hrSample(float lonOff, float mY) {
   float hs = uHR.x, rowsF = uHR.y, colsF = uHR.z;
   float lat = degrees(atan(sinh(radians(mY))));
@@ -3165,11 +3223,11 @@ void main() {
   float mY = uMy0 - css.y * uDpp;
   vec4 acc = vec4(0.);
   if (uMode == 9) {
-    acc = nearestSample(lonOff, mY);
+    acc = ptypeSample(lonOff, mY);
   } else if (uMode >= 6 && uHRon == 1) {
     acc = hrSample(lonOff, mY);
     if (acc.g < .5) { oc = vec4(0.); return; }
-    if (uMode == 7) { vec4 ca = coarseSample(lonOff, mY); float rr = ca.g > .5 ? ca.r / ca.g : 1.4; acc.r = max(rr * (acc.r + 4.) - 4., acc.r); }   // v14: ani rüzgâr = 9 km hız × yumuşak hamle oranı
+    if (uMode == 7 && uHRdirect == 0) { vec4 ca = coarseSample(lonOff, mY); float ex = ca.g > .5 ? max(ca.r, 0.) : 0.; acc.r = acc.r + ex; }   // v14: ani rüzgâr = 9 km hız × yumuşak hamle oranı
   } else {
   float x = mod(uGrid.w + lonOff, 360.) / uGrid.x;
   bool wrap = (uSize.z & 1) != 0, merc = (uSize.z & 2) != 0;
@@ -3302,7 +3360,7 @@ const GLForecastLayer = L.Layer.extend({
     this._prog = glMakeProgram(gl);
     gl.useProgram(this._prog);
     const U = this._u = {};
-    ['uData', 'uLut', 'uView', 'uDpr', 'uDpp', 'uLon0', 'uMy0', 'uInvSq', 'uAlpha', 'uGrid', 'uSize', 'uPatOff', 'uCell', 'uMode', 'uMin', 'uInvR', 'uPatOff2', 'uCell2', 'uMask', 'uUseMask', 'uMaskOff', 'uMaskSz', 'uHRtex', 'uHR', 'uHRBase', 'uHRon', 'uSqrtT', 'uNeon'].forEach(n => { U[n] = gl.getUniformLocation(this._prog, n); });
+    ['uData', 'uLut', 'uView', 'uDpr', 'uDpp', 'uLon0', 'uMy0', 'uInvSq', 'uAlpha', 'uGrid', 'uSize', 'uPatOff', 'uCell', 'uMode', 'uHRdirect', 'uMin', 'uInvR', 'uPatOff2', 'uCell2', 'uMask', 'uUseMask', 'uMaskOff', 'uMaskSz', 'uHRtex', 'uHR', 'uHRBase', 'uHRon', 'uSqrtT', 'uNeon'].forEach(n => { U[n] = gl.getUniformLocation(this._prog, n); });
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(this._prog, 'aPos');
@@ -3567,7 +3625,9 @@ const GLForecastLayer = L.Layer.extend({
     const cell2 = 15;
     gl.uniform2f(U.uPatOff2, ((org.x % cell2) + cell2) % cell2, ((org.y % cell2) + cell2) % cell2); gl.uniform1f(U.uCell2, cell2);
     gl.uniform1f(U.uSqrtT, lut.sqrt ? 1 : 0); gl.uniform1f(U.uNeon, (mode === 1 || mode === 2) ? 0 : 1);
-    const hr9 = ((mode === 6 || (mode === 7 && T.gustRatio)) && HR_OK) ? hrCurrent(false) : null;     // v11v: 9 km rüzgâr hız dokusu GPU'da (v14: ani rüzgâr da)
+    if (mode === 7) hrGustEnsure();
+    const hrDirect = mode === 7 && HR_OK ? hrGustCurrent(false) : null;
+    const hr9 = hrDirect || (((mode === 6 || (mode === 7 && T.gustRatio)) && HR_OK) ? hrCurrent(false) : null);     // v11v: 9 km rüzgâr hız dokusu GPU'da (v14: ani rüzgâr da)
     if (hr9) {
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this._texHR);
       if (this._hrRef !== hr9.data) {
@@ -3579,7 +3639,7 @@ const GLForecastLayer = L.Layer.extend({
         gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
         this._hrRef = hr9.data;
       }
-      gl.uniform1i(U.uHRon, 1); gl.uniform4f(U.uHR, hr9.grid, hr9.rows, hr9.cols, hr9.scale);
+      gl.uniform1i(U.uHRon, 1); gl.uniform1i(U.uHRdirect, hrDirect ? 1 : 0); gl.uniform4f(U.uHR, hr9.grid, hr9.rows, hr9.cols, hr9.scale);
       gl.uniform1f(U.uHRBase, (((lon0 + 180) % 360) + 360) % 360);
     } else gl.uniform1i(U.uHRon, 0);
     const mkind = mode === 3 ? 'land' : mode === 5 ? 'sea' : (mode >= 8 ? auxMaskKind() : null);
@@ -4222,6 +4282,7 @@ function renderScale() {
   }).join('');
   let cap = '';
   if (key === 'pm') cap = auxPmCap();
+  else if (key === 'pressure' || key === 't850') cap = auxBgCap(key);
   else if (key === 'rain') cap = `<div class="scap">Kar ve sulu karda değer, kar kalınlığı (cm) olarak gösterilir</div>`;
   else if (AUXL[key] && AUXL[key].note) cap = `<div class="scap" title="${esc(AUXL[key].note)}">${esc(AUXL[key].note)}</div>`;
   if (key === 'snow') {
@@ -4242,7 +4303,7 @@ function renderScale() {
     } catch (_) {}
   });
   $('scaleUnit').onclick = () => cycleUnit(q);
-  if (key === 'pm') auxBindCap(el);
+  if (key === 'pm' || key === 'pressure' || key === 't850') auxBindCap(el);
   if (lastPointer && lastPointer.key === key) setScalePointer(lastPointer.value, lastPointer.info);
 }
 function cycleUnit(q, to) {
@@ -4573,7 +4634,7 @@ const PARTICLE_AGE = 120;
 let particleFrameT = 0, particlesHold = false, particleView = null;
 function seedParticle(p, w, h, fresh) { p.x = Math.random() * w; p.y = Math.random() * h; p.age = fresh ? 0 : Math.random() * PARTICLE_AGE * .85; }   // v13: yeniden doğan parçacık yaşı 0'dan başlar, yavaşça belirir (ışınlanma yok)
 let partFade = 1;                                                           // v13: iz temizlenince (zum, katman değişimi) tüm parçacıklar yavaşça belirir
-const WAVE_PART_A = [.62, .74, .86, .95], WAVE_PART_W = [1.5, 1.7, 1.9, 2.1];   // v15: Windy gibi sık, kısa, kalın beyaz çizgiler
+const WAVE_PART_A = [.4, .5, .6, .7], WAVE_PART_W = [1.1, 1.2, 1.3, 1.4];   // v16: ince, yarı saydam (zeminle kaynaşan) kısa çizgiler   // v15: Windy gibi sık, kısa, kalın beyaz çizgiler
 function particleViewNow() {                                               // sol-üst köşenin dünya piksel koordinatı (geçerli zumda)
   const z = Number(map.getZoom()), S = 256 * Math.pow(2, z);
   const nw = map.containerPointToLatLng([0, 0]);
@@ -4598,7 +4659,7 @@ function resizeWindParticleCanvas() {
   const waveMode = state.layer === 'wave', key = w + 'x' + h + (waveMode ? 'w' : '');
   if (key !== particleSizeKey || !windParticles.length) {
     particleSizeKey = key;
-    const count = waveMode ? clamp(Math.round(w * h / 380), 1600, 9000) : clamp(Math.round(w * h / 1000), 700, 4800);  // v13: solma/belirme ortalama görünürlüğü düşürdüğü için biraz daha sık
+    const count = waveMode ? clamp(Math.round(w * h / 190), 3200, 14000) : clamp(Math.round(w * h / 1000), 700, 4800);  // v13: solma/belirme ortalama görünürlüğü düşürdüğü için biraz daha sık
     windParticles = Array.from({ length: count }, () => { const p = {}; seedParticle(p, w, h); return p; });
   }
 }
@@ -4659,7 +4720,7 @@ function drawWindParticles() {
     }
   }
   const grid = particleGrid(), U = grid && grid.typed ? grid.typed.u : null, V = grid && grid.typed ? grid.typed.v : null;
-  const wavePart = state.layer === 'wave', WV = wavePart && grid && grid.typed ? grid.typed.wave : null;
+  const wavePart = state.layer === 'wave', WV = wavePart && grid && grid.typed ? grid.typed.wave : null, WU = wavePart && grid && grid.typed ? grid.typed.wavU : null, WVd = wavePart && grid && grid.typed ? grid.typed.wavV : null;
   if (gpu) { if (wavePart) PartGL.step(dt, shX, shY, .4, .03); else PartGL.step(dt, shX, shY); }              // v12: GPU'da kaydır + azalt + sıfıra indir (8 bit artık iz kalmaz); v13: dalga = kısa çizgi, uzun iz yok
   else {                                           // yedek yol (WebGL2 yoksa): eski tuval sönümü
     ctx.globalCompositeOperation = 'destination-out';
@@ -4698,7 +4759,13 @@ function drawWindParticles() {
         q = WV[j]; if (q === q && q >= 0) { sw += w10; sv += q * w10; }
         q = WV[j + 1]; if (q === q && q >= 0) { sw += w11; sv += q * w11; }
         if (sw < .5 || speed < .3 || !seaAt(px, py)) return null;
-        const hw = sv / sw, k = 1 / speed, sp = clamp(5 + hw * 7, 5, 60);
+        const hw = sv / sw, sp = clamp(4 + hw * 4.5, 4, 30);
+        if (WU) {                                      // v16: gerçek dalga yönü (veri hattında mwd varsa); küçük bir yavaş sapma ile doğal görünüm
+          let a = WU[i] * w00 + WU[i + 1] * w01 + WU[j] * w10 + WU[j + 1] * w11, b = WVd[i] * w00 + WVd[i + 1] * w01 + WVd[j] * w10 + WVd[j + 1] * w11;
+          const m = Math.hypot(a, b);
+          if (m > .05) { a /= m; b /= m; return [a * sp, b * sp, sp, hw]; }
+        }
+        const k = 1 / speed;
         return [u * k * sp, v * k * sp, sp, hw];
       }
       return [u, v, speed];
@@ -4711,7 +4778,7 @@ function drawWindParticles() {
       while (!f && tries++ < 4) { seedParticle(p, w, h, true); f = sample(p.x, p.y); }
       if (!f) { p.age = PARTICLE_AGE; continue; }
       const speed = f[2];
-      const step = Math.min((0.04 + speed * 0.03) * zg, 4.0) * dt;
+      const step = Math.min((0.04 + speed * 0.03) * zg * (wavePart ? .55 : 1), 4.0) * dt;
       const inv = speed > .01 ? step / speed : 0;
       const nx = p.x + f[0] * inv, ny = p.y - f[1] * inv;
       const ag = p.age, env = Math.min(1, ag / 10) * (ag > PARTICLE_AGE - 16 ? Math.max(0, (PARTICLE_AGE - ag) / 16) : 1) * partFade;   // v13: belirme/solma zarfı
@@ -4719,7 +4786,7 @@ function drawWindParticles() {
         const c = speed < 9 ? 0 : speed < 18 ? 1 : speed < 42 ? 2 : 3;
         if (gpu) {
           if (wavePart) {                              // dalga: akış yönünde sabit boylu beyaz çizgi (Windy gibi)
-            const ux = f[0] / speed, uy = -f[1] / speed, Ld = clamp(3.6 + f[3] * 1.1, 4.5, 9.5);
+            const ux = f[0] / speed, uy = -f[1] / speed, Ld = clamp(2.8 + f[3] * .7, 3.2, 6.5);
             const tx = nx - ux * Ld, ty = ny - uy * Ld;
             if (seaAt(nx, ny) && seaAt(tx, ty) && seaAt((tx + nx) * .5, (ty + ny) * .5)) PartGL.seg(tx, ty, nx, ny, PA[c] * env, PW[c]);      // çizginin kuyruğu karaya taşıyorsa çizme
           } else PartGL.seg(p.x, p.y, nx, ny, PA[c] * env, PW[c]);
@@ -6418,7 +6485,7 @@ function renderHomeV12() {
       <div class="mres" id="mSearchRes"></div>
     </div>
     <div class="msecT">Hızlı katmanlar</div>
-    <div class="qlayers">${QUICK_LAYERS.map(([k, n]) => `<button data-act="layer" data-l="${k}">${n}</button>`).join('')}</div>
+    <div class="qlayers" id="qlayers"></div>
     <div class="msecT">Menü</div>
     <div class="mgrid">
     ${item('weatherhub', 'sun', 'Hava Durumu', 'Katmanlar, hava olayları, forum')}
@@ -6439,6 +6506,19 @@ function renderHomeV12() {
     ${item('fullscreen', 'expand', 'Tam Ekran', 'Haritayı tam ekran aç / kapat')}
     ${item('events', 'bolt', 'Hava Olayları', 'Yağış türleri ve nadir olaylar')}
     </div>`;
+  try { buildQuickTiles(); } catch (e) { console.warn('Hızlı katmanlar:', e?.message || e); }
+}
+const QUICK_SHORT = { gust: 'Ani Rüzgâr', feels: 'Hissedilen', pressure: 'Basınç / 850 hPa', ptype: 'Yağış Türü', pm: 'Partikül', aqi: 'Hava Kalitesi', ozone: 'Ozon', sst: 'Deniz Sıcaklığı', swell: 'Ölü Dalga', shear: 'Rüzgâr Makası' };
+function buildQuickTiles() {                                                  // v16: hızlı katmanlar gerçek önizleme resimli karolar (menüyü taşırmaz: ızgara, sığmazsa kısaltır)
+  const box = document.getElementById('qlayers'); if (!box) return;
+  box.textContent = '';
+  QUICK_LAYERS.forEach(([k, n], i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'qt' + (state.layer === k || (k === 'pressure' && state.layer === 't850') ? ' on' : '');
+    b.dataset.act = 'layer'; b.dataset.l = k; b.title = n;
+    b.appendChild(lpThumb({ k, ok: 1 }, i));
+    const t = document.createElement('b'); t.textContent = QUICK_SHORT[k] || n; b.appendChild(t);
+    box.appendChild(b);
+  });
 }
 function hubA(act, ico, t, s, cls, href) { return `<a class="hubcard ${cls}" data-act="${act}" href="${href}"><span class="ic">${v12svg(ico)}</span><span><b>${t}</b><small>${s}</small></span><span class="go">›</span></a>`; }
 function hub(act, ico, t, s, cls = '') { return `<button class="hubcard ${cls}" data-act="${act}"><span class="ic">${v12svg(ico)}</span><span><b>${t}</b><small>${s}</small></span><span class="go">›</span></button>`; }
@@ -6756,16 +6836,16 @@ async function notifyCheck() {
 /* ================= v14: ek katmanlar (aux/ veri hattı) =================
    aux/manifest.json + aux/<alan>.bin.gz: küresel, 16 bit nicemlenmiş alanlar. Dosya bir kez indirilir, adımlar istendikçe çözülür (satır farkı + kümülatif toplam),
    iki komşu adım arasında zamanda doğrusal ara değer alınır, GPU'da (mod 8: sayısal alan, mod 9: yağış türü kodu) çizilir. Veri yoksa katman bunu açıkça söyler. */
-const AUX_PT = { 1: 'Yağmur', 3: 'Donan yağmur', 5: 'Kar', 6: 'Sulu kar', 7: 'Yağmur ve kar karışık', 8: 'Buz tanesi', 11: 'Çise', 12: 'Donan çise' };
-const AUX_PT_COL = { 1: [56, 152, 255], 3: [255, 90, 200], 5: [235, 246, 255], 6: [176, 152, 255], 7: [110, 226, 206], 8: [255, 170, 64], 11: [140, 200, 255], 12: [255, 150, 222] };
+const AUX_PT = { 1: 'Yağmur', 3: 'Donan yağmur', 5: 'Kar', 6: 'Sulu kar', 7: 'Yağmur ve kar karışık', 8: 'Dolu', 11: 'Yağmur', 12: 'Donan yağmur' };   // v16: çise ayrı gösterilmez (yağmura katılır); kod 8 (buz taneleri) = dolu
+const AUX_PT_COL = { 1: [56, 152, 255], 3: [255, 90, 200], 5: [235, 246, 255], 6: [176, 152, 255], 7: [110, 226, 206], 8: [255, 170, 64], 11: [56, 152, 255], 12: [255, 90, 200] };
 const AUX_PT_RAMP = (() => { const r = [[0, 30, 40, 70]]; for (const k of Object.keys(AUX_PT_COL)) { const c = AUX_PT_COL[k], n = +k; r.push([n - .46, c[0], c[1], c[2]], [n + .46, c[0], c[1], c[2]]); } r.push([13, 255, 255, 255]); return r; })();
 const AQI_CATS = [[50, 'İyi'], [100, 'Orta'], [150, 'Hassas gruplar için sağlıksız'], [200, 'Sağlıksız'], [300, 'Çok sağlıksız'], [999, 'Tehlikeli']];
 const AUXL = {
-  t850: { mode: 8, f: ['t850'], title: '850 hPa sıcaklık', q: 'temp', st: { min: -40, max: 40 }, ramp: RASTER_RAMPS.temp, al: () => .84, ticks: [-30, -20, -10, 0, 10, 20, 30], fade: 'temp',
-    note: 'Yaklaşık 1,5 km yükseklikteki hava sıcaklığı; cephe ve sıcak/soğuk hava kütlelerini yüzey etkisinden bağımsız gösterir.' },
+  t850: { mode: 8, f: ['t850'], isoFrom: 'msl', bg: 1, title: 'Basınç + 850 hPa sıcaklık', q: 'temp', st: { min: -40, max: 40 }, ramp: RASTER_RAMPS.temp, al: () => .84, ticks: [-30, -20, -10, 0, 10, 20, 30], fade: 'temp',
+    note: 'Renkler 850 hPa (yaklaşık 1,5 km) sıcaklığı, beyaz çizgiler deniz seviyesi basıncı izobarlarıdır; cephe ve hava kütlelerini gösterir.' },
   pressure: { mode: 8, f: ['msl'], title: 'Deniz seviyesi basıncı', q: 'press', st: { min: 940, max: 1060 },
-    ramp: [[940, 120, 40, 160], [960, 100, 60, 200], [975, 60, 100, 230], [990, 50, 160, 240], [1000, 60, 200, 220], [1008, 90, 210, 150], [1013, 150, 220, 100], [1020, 230, 225, 80], [1030, 250, 170, 50], [1040, 235, 90, 60], [1060, 200, 40, 90]],
-    al: () => .72, ticks: [960, 980, 1000, 1013, 1025, 1040], iso: true, note: 'Beyaz çizgiler 4 hPa aralıklı izobarlardır; H yüksek, L alçak basınç merkezidir.' },
+    ramp: [[940, 80, 20, 120], [975, 140, 60, 190], [995, 170, 150, 225], [1008, 215, 215, 235], [1013, 236, 236, 236], [1020, 200, 230, 200], [1030, 120, 200, 150], [1045, 40, 140, 110], [1060, 10, 80, 70]],
+    al: () => .72, ticks: [960, 980, 1000, 1013, 1025, 1040], iso: true, bg: 1, note: 'Beyaz çizgiler 4 hPa aralıklı izobarlardır; H yüksek, L alçak basınç merkezidir.' },
   shear: { mode: 8, f: ['shear'], title: 'Rüzgâr makası', q: 'wind', mul: 3.6, st: { min: 0, max: 150 },
     ramp: [[0, 40, 60, 150], [15, 40, 170, 190], [30, 100, 200, 90], [50, 250, 210, 50], [75, 240, 110, 50], [100, 225, 50, 80], [140, 150, 40, 170]],
     al: () => .8, ticks: [0, 15, 30, 50, 75, 100, 140], note: '10 m ile 500 hPa (yaklaşık 5,5 km) rüzgârı arasındaki vektörel fark. Yüksek makas, fırtına ve kasırga gelişimini bozar ya da organize eder.' },
@@ -6774,11 +6854,11 @@ const AUXL = {
     al: () => .88, ticks: [0, 6, 12, 18, 24, 30], fade: 'wave', note: 'Deniz yüzeyi sıcaklığı (günlük). Kara üzerinde gösterilmez.' },
   feels: { mode: 8, f: ['fdelta'], derive: 'feels', title: 'Hissedilen sıcaklık', q: 'temp', st: { min: -40, max: 50 }, ramp: RASTER_RAMPS.temp, al: () => .84, ticks: [-30, -20, -10, 0, 10, 20, 30, 40], fade: 'temp',
     note: 'Soğukta rüzgâr etkisi (rüzgâr üşütmesi), sıcakta nem etkisi (ısı indeksi) hesaba katılır.' },
-  swell: { mode: 8, f: ['swth'], title: 'Ölü dalga yüksekliği', q: 'wave', st: { min: 0, max: 10, sqrt: true }, mask: 'sea', ramp: RASTER_RAMPS.wave, al: v => v < .03 ? 0 : clamp(.55 + v / 8 * .35, .5, .92), ticks: [0, .5, 1, 2, 3.5, 6, 9], fade: 'wave',
+  swell: { mode: 8, f: ['swth'], title: 'Ölü dalga yüksekliği', q: 'wave', st: { min: 0, max: 10, sqrt: true }, mask: 'sea', ramp: RASTER_RAMPS.wave, al: v => clamp(v / .25, 0, 1) * clamp(.55 + v / 8 * .35, .5, .92), ticks: [0, .5, 1, 2, 3.5, 6, 9], fade: 'wave',
     note: 'Uzak fırtınalardan gelen, yerel rüzgârla oluşmayan dalga (toplam ölü dalga).' },
-  swell1: { mode: 8, f: ['sw1h'], title: 'Ölü dalga 1', q: 'wave', st: { min: 0, max: 10, sqrt: true }, mask: 'sea', ramp: RASTER_RAMPS.wave, al: v => v < .03 ? 0 : clamp(.55 + v / 8 * .35, .5, .92), ticks: [0, .5, 1, 2, 3.5, 6, 9], fade: 'wave',
+  swell1: { mode: 8, f: ['sw1h'], title: 'Ölü dalga 1', q: 'wave', st: { min: 0, max: 10, sqrt: true }, mask: 'sea', ramp: RASTER_RAMPS.wave, al: v => clamp(v / .25, 0, 1) * clamp(.55 + v / 8 * .35, .5, .92), ticks: [0, .5, 1, 2, 3.5, 6, 9], fade: 'wave',
     note: 'Birincil ölü dalga sistemi (en yüksek enerjili).' },
-  swell2: { mode: 8, f: ['sw2h'], title: 'Ölü dalga 2', q: 'wave', st: { min: 0, max: 10, sqrt: true }, mask: 'sea', ramp: RASTER_RAMPS.wave, al: v => v < .03 ? 0 : clamp(.55 + v / 8 * .35, .5, .92), ticks: [0, .5, 1, 2, 3.5, 6, 9], fade: 'wave',
+  swell2: { mode: 8, f: ['sw2h'], title: 'Ölü dalga 2', q: 'wave', st: { min: 0, max: 10, sqrt: true }, mask: 'sea', ramp: RASTER_RAMPS.wave, al: v => clamp(v / .25, 0, 1) * clamp(.55 + v / 8 * .35, .5, .92), ticks: [0, .5, 1, 2, 3.5, 6, 9], fade: 'wave',
     note: 'İkincil ölü dalga sistemi.' },
   ptype: { mode: 9, f: ['ptype'], near: true, title: 'Yağış türü', q: 'code', st: { min: 0, max: 13 }, ramp: AUX_PT_RAMP, al: v => (AUX_PT[Math.round(v)] && Math.abs(v - Math.round(v)) < .46) ? .8 : 0, note: 'Model, yağışın türünü doğrudan hesaplar. Yağış olmayan yerler boş görünür.' },
   ozone: { mode: 8, f: ['ozone'], title: 'Toplam ozon', q: 'du', st: { min: 200, max: 500 },
@@ -6876,6 +6956,7 @@ function auxGridObj(layer, vals, f, tag) {
   const g = f.grid, closed = Math.abs((f.cols - 1) * g - 360) < 1e-3;
   let arr = vals, cols = f.cols;
   if (!closed) { cols = f.cols + 1; arr = new Float32Array(f.rows * cols); for (let r = 0; r < f.rows; r++) { arr.set(vals.subarray(r * f.cols, (r + 1) * f.cols), r * cols); arr[r * cols + f.cols] = vals[r * f.cols]; } }
+  if (AUXL[layer] && AUXL[layer].mask === 'sea') { arr = Float32Array.from(arr); dilateNaN(arr, f.rows, cols, g <= .3 ? 6 : 3, true); }   // v16: kıyıdaki boş deniz hücreleri komşu deniz değeriyle dolar (kıyıya kadar renk)
   return { key: 'aux|' + layer + '|' + tag, typed: { [layer]: arr }, rows: f.rows, cols, spec: { latStep: g, lonStep: g }, minLat: -90, minLon: -180, wrapLon: true, global: true, glVer: 0 };
 }
 const AQI_BP25 = [[0, 9, 0, 50], [9, 35.4, 50, 100], [35.4, 55.4, 100, 150], [55.4, 125.4, 150, 200], [125.4, 225.4, 200, 300], [225.4, 325.4, 300, 500]];
@@ -6922,6 +7003,7 @@ async function auxBuild(layer, ms) {
   if (L.mul) { const o = new Float32Array(vals.length); for (let i = 0; i < o.length; i++) o[i] = vals[i] * L.mul; vals = o; }
   const res = { grid: auxGridObj(layer, vals, fa.f, tag), f: fa.f, off: fa.off };
   if (L.iso) res.iso = { vals: fa.arr, rows: fa.f.rows, cols: fa.f.cols, g: fa.f.grid };
+  if (L.isoFrom) { try { const im = await auxFieldAt(L.isoFrom, ms, false); res.iso = { vals: im.arr, rows: im.f.rows, cols: im.f.cols, g: im.f.grid }; } catch (_) {} }
   return res;
 }
 function auxGridNow() { const c = AUX.cur; return c && c.layer === state.layer ? c.grid : null; }
@@ -6980,12 +7062,16 @@ function auxPmCap() {
   const s = settings.pmSub === 'pm10' ? 'pm10' : 'pm25';
   return `<div class="scap pmcap"><button type="button" class="pmchip${s === 'pm25' ? ' on' : ''}" data-pm="pm25">PM2.5</button><button type="button" class="pmchip${s === 'pm10' ? ' on' : ''}" data-pm="pm10">PM10</button></div>`;
 }
+function auxBgCap(key) {
+  return `<div class="scap pmcap"><button type="button" class="pmchip${key === 'pressure' ? ' on' : ''}" data-bg="pressure">Basınç</button><button type="button" class="pmchip${key === 't850' ? ' on' : ''}" data-bg="t850">850 hPa sıcaklık</button></div>`;
+}
 function auxBindCap(el) {
+  el.querySelectorAll('[data-bg]').forEach(b => { b.onclick = () => { if (b.dataset.bg !== state.layer) setLayer(b.dataset.bg); }; });
   el.querySelectorAll('[data-pm]').forEach(b => { b.onclick = () => { settings.pmSub = b.dataset.pm; saveSettings(); AUX.cur = null; auxPrepare(true); renderScale(); }; });
 }
 function auxPtypeLegend() {
-  const rows = Object.keys(AUX_PT).map(k => { const c = AUX_PT_COL[k]; return `<span class="ptl"><i style="background:rgb(${c[0]},${c[1]},${c[2]})"></i>${esc(AUX_PT[k])}</span>`; }).join('');
-  return `<h4>${iconSvg('rain', 15)}<span>Yağış türü</span></h4><div class="ptleg">${rows}</div><div class="lhint" style="margin-top:7px;max-width:230px;color:var(--mu);font-size:10px;line-height:1.35">${esc(AUXL.ptype.note)}</div>`;
+  const rows = Object.keys(AUX_PT).filter(k => +k !== 11 && +k !== 12).map(k => { const c = AUX_PT_COL[k]; return `<span class="ptl"><i style="background:rgb(${c[0]},${c[1]},${c[2]})"></i>${esc(AUX_PT[k])}</span>`; }).join('');
+  return `<h4>${iconSvg('rain', 15)}<span>Yağış türü</span></h4><div class="ptleg">${rows}</div>`;
 }
 
 /* ---- izobarlar (basınç katmanı): sıkı olmayan, yumuşatılmış alandan çizgi + H/L merkezleri ---- */
@@ -7144,7 +7230,7 @@ const IsoLayer = L.Layer.extend({
 });
 let isoLayer = null, isoKey = '';
 function auxIsoUpdate() {
-  const on = state.layer === 'pressure' && AUX.cur && AUX.cur.layer === 'pressure' && AUX.cur.iso;
+  const on = (state.layer === 'pressure' || state.layer === 't850') && AUX.cur && AUX.cur.layer === state.layer && AUX.cur.iso;
   if (!on) { if (isoLayer && map.hasLayer(isoLayer)) map.removeLayer(isoLayer); return; }
   if (!map.getPane('isoPane')) { map.createPane('isoPane'); const p = map.getPane('isoPane'); p.style.zIndex = '452'; p.style.pointerEvents = 'none'; }
   const key = AUX.cur.sig;
@@ -7374,9 +7460,9 @@ function placesInit() {
   placesRender();
 }
 
-const QUICK_LAYERS = [['wind', 'Rüzgâr'], ['gust', 'Ani Rüzgâr'], ['rain', 'Yağmur'], ['snow', 'Yeni Kar'], ['temp', 'Sıcaklık'], ['feels', 'Hissedilen Sıcaklık'], ['pressure', 'Basınç'],
+const QUICK_LAYERS = [['wind', 'Rüzgâr'], ['gust', 'Ani Rüzgâr'], ['rain', 'Yağmur'], ['snow', 'Yeni Kar'], ['temp', 'Sıcaklık'], ['feels', 'Hissedilen Sıcaklık'], ['pressure', 'Basınç / 850 hPa'],
   ['wave', 'Dalga'], ['lightning', 'Şimşek'], ['storm', 'Fırtına'], ['ptype', 'Yağış Türü'], ['fog', 'Sis'], ['pm', 'Partikül Madde'], ['aqi', 'Hava Kalitesi'],
-  ['ozone', 'Ozon Tabakası'], ['sst', 'Deniz Suyu Sıcaklığı'], ['swell', 'Ölü Dalga'], ['shear', 'Rüzgâr Makası'], ['t850', '850 hPa Sıcaklık']];
+  ['ozone', 'Ozon Tabakası'], ['sst', 'Deniz Suyu Sıcaklığı'], ['swell', 'Ölü Dalga'], ['shear', 'Rüzgâr Makası']];
 function notifyPlaces() { const a = getFavs(); return a.filter(f => f.kind).concat(a.filter(f => !f.kind)).slice(0, 10); }
 function renderSubsView() {
   const act = premiumActive(), avail = premiumTrialAvailable();
@@ -7583,8 +7669,7 @@ const LAYER_CATALOG = [
   { cat: 'Rüzgar ve Atmosfer', items: [
     { k: 'wind', n: 'Rüzgar', d: 'Yön ve hız, akan parçacıklarla', ok: 1 },
     { k: 'gust', n: 'Ani Rüzgarlar', d: 'Hamle hızı', ok: 1 },
-    { k: 't850', n: '850 hPa Sıcaklık', d: 'Yaklaşık 1,5 km yükseklik, cephe ve sıcak hava dalgası analizi', isNew: 1, ok: 1 },
-    { k: 'pressure', n: 'Basınç', d: 'Deniz seviyesi basıncı, izobarlar, H ve L merkezleri', isNew: 1, ok: 1 },
+    { k: 'pressure', n: 'Basınç ve 850 hPa', d: 'İzobarlar, H/L merkezleri; zemin: basınç ya da 850 hPa sıcaklık', isNew: 1, ok: 1 },
     { k: 'shear', n: 'Rüzgar Makası', d: '10 m ile 500 hPa arasındaki rüzgar farkı', ok: 1 }] },
   { cat: 'Sıcaklık', items: [
     { k: 'temp', n: 'Sıcaklık', d: '2 m hava sıcaklığı', ok: 1 },
