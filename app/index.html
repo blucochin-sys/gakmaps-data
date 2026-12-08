@@ -3184,9 +3184,10 @@ vec4 ptypeSample(float lonOff, float mY) {          // v16: kategori alanında b
   float v[4];
   v[0] = t00.r; v[1] = texelFetch(uData, ivec2(c0 + 1, r0), 0).r; v[2] = texelFetch(uData, ivec2(c0, r0 + 1), 0).r; v[3] = texelFetch(uData, ivec2(c0 + 1, r0 + 1), 0).r;
   float w[4] = float[4]((1. - fx) * (1. - fy), fx * (1. - fy), (1. - fx) * fy, fx * fy);
-  float best = -1., bv = v[0];
-  for (int i = 0; i < 4; i++) { float sm = 0.; for (int j = 0; j < 4; j++) if (abs(v[i] - v[j]) < .5) sm += w[j]; if (sm > best + .0001) { best = sm; bv = v[i]; } }
-  t00.r = bv;
+  float best = -1., bv = 0., pw = 0.;
+  for (int j = 0; j < 4; j++) if (v[j] > .5) pw += w[j];
+  for (int i = 0; i < 4; i++) { if (v[i] < .5) continue; float sm = 0.; for (int j = 0; j < 4; j++) if (abs(v[i] - v[j]) < .5) sm += w[j]; if (sm > best + .0001) { best = sm; bv = v[i]; } }
+  t00.r = bv; t00.b = pw;          // v17: yağış olan hücrelerin ağırlığı = kenarda yumuşak solma
   return t00;
 }
 vec4 hrSample(float lonOff, float mY) {
@@ -3285,6 +3286,7 @@ void main() {
   float msk = 1.;
   if (uUseMask != 0) { vec4 mt = texture(uMask, (vec2(gl_FragCoord.x / uDpr, uView.y - gl_FragCoord.y / uDpr) + uMaskOff) / uMaskSz); msk = (uUseMask == 2 ? 1. - mt.r : mt.r) * mt.a; if (msk < .004) { oc = vec4(0.); return; } }
   col.a *= uAlpha;
+  if (uMode == 9) col.a *= smoothstep(.3, .75, acc.b);
   float rain = s * s;
   float sw = max(acc.g, 0.); sw *= sw;
   float frac = clamp(sw / max(rain, .001), 0., 1.);
@@ -7000,6 +7002,27 @@ async function auxBuild(layer, ms) {
   }
   const fa = await auxFieldAt(keys[0], ms, !!L.near);
   let vals = fa.arr;
+  if (layer === 'ptype') {            // v17: tür kodu yağış olmayan yerde de dolu geliyor; modelin saatlik yağışı ~0 olan hücreler boşaltılır
+    const dg = getCurrentDenseGrid();
+    if (dg && dg.typed && dg.typed.rain && dg.spec) {
+      const R = dg.typed.rain, dr = dg.rows, dc = dg.cols, ls = dg.spec.latStep, os = dg.spec.lonStep, FR = fa.f.rows, FC = fa.f.cols, gg = fa.f.grid;
+      const o = Float32Array.from(vals);
+      for (let r = 0; r < FR; r++) {
+        const lat = -90 + r * gg;
+        let y = (dg.merc ? (Math.log(Math.tan(Math.PI / 4 + Math.min(Math.max(lat, -85), 85) * Math.PI / 360)) * 180 / Math.PI - dg.minM) : (lat - dg.minLat)) / ls;
+        if (y < 0) y = 0; if (y > dr - 1.001) y = dr - 1.001;
+        const r0 = Math.floor(y), ra = r0 * dc, rb = ra + dc, fy = y - r0;
+        for (let c = 0; c < FC; c++) {
+          const i = r * FC + c; if (!(o[i] > .5)) continue;
+          const x = ((((-180 + c * gg - dg.minLon) % 360) + 360) % 360) / os, c0 = Math.floor(x) % dc, c1 = (c0 + 1) % dc, fx = x - Math.floor(x);
+          const m = Math.max(R[ra + c0], R[ra + c1], R[rb + c0], R[rb + c1]);
+          const w = (R[ra + c0] * (1 - fx) + R[ra + c1] * fx) * (1 - fy) + (R[rb + c0] * (1 - fx) + R[rb + c1] * fx) * fy;
+          if (!(Math.max(w, m * .5) > .04)) o[i] = 0;
+        }
+      }
+      vals = o;
+    }
+  }
   if (L.mul) { const o = new Float32Array(vals.length); for (let i = 0; i < o.length; i++) o[i] = vals[i] * L.mul; vals = o; }
   const res = { grid: auxGridObj(layer, vals, fa.f, tag), f: fa.f, off: fa.off };
   if (L.iso) res.iso = { vals: fa.arr, rows: fa.f.rows, cols: fa.f.cols, g: fa.f.grid };
@@ -7014,7 +7037,7 @@ function auxPrepare(force) {
   if (!L) return;
   let ms = auxTargetMs();
   if (L.derive === 'feels') { const g = getCurrentDenseGrid(); if (!g) return; }
-  const sig = [layer, L.sub ? auxLayerField(L) : '', Math.round(ms / 36e5), L.derive === 'feels' ? (gribActiveKey || '') : ''].join('|');
+  const sig = [layer, L.sub ? auxLayerField(L) : '', Math.round(ms / 36e5), (L.derive === 'feels' || layer === 'ptype') ? (gribActiveKey || '') : ''].join('|');
   if (!force && AUX.cur && AUX.cur.sig === sig) return;
   if (AUX.want === sig) return;
   AUX.want = sig; AUX.warn = ''; AUX.err = '';
