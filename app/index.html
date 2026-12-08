@@ -8030,21 +8030,23 @@ function evPlanHtml() {
   }).join('') + '</div><div class="apinote">Ücretsiz plan yalnızca Türkiye ve Orta Doğu bölgesini kapsar; Kurumsal ve Business planları dünyanın tamamını kapsar. API erişimi hazırlık aşamasındadır, limitler ve özellikler yayın öncesinde değişebilir.</div>';
 }
 function evTabDiger() {
-  const secs = [['ecmwf', 'ECMWF Veri Dosyaları'], ['grib2', 'GRIB2 Veri Dosyaları'], ['api', 'GakMaps API'], ['haritacilik', 'Haritacılık Nedir?'], ['platform', 'Harita Platformları']];
+  const secs = [['ecmwf', 'ECMWF Veri Dosyaları'], ['veri', 'Veri Nasıl Çalışır?'], ['api', 'GakMaps API'], ['haritacilik', 'Haritacılık Nedir?'], ['platform', 'Harita Platformları']];
   let h = '<div class="ev-subnav">' + secs.map(s => '<button data-evgo="' + s[0] + '">' + s[1] + '</button>').join('') + '</div>';
   h += '<section class="ev-sec" id="ev-sec-ecmwf"><h2 class="ev-h2">ECMWF Veri Dosyaları</h2>' +
     '<p class="ev-p"><b>ECMWF</b> (Avrupa Orta Vadeli Hava Tahmini Merkezi), dünyanın en doğru kabul edilen küresel hava modellerinden birini (IFS) çalıştırır. Modelin 0,25° çözünürlüklü açık verisi herkesin indirebileceği biçimde yayınlanır; kaynak göstermek koşuluyla kullanılabilir. GakMaps rüzgar, sıcaklık ve yağış haritalarını bu tür model verisinden üretir.</p>' +
     '<div class="ev-kv"><div><b>Çalıştırma saatleri</b><span>Model günde 4 kez (00, 06, 12, 18 UTC) çalışır; çıktılar birkaç saat sonra yayınlanır.</span></div>' +
     '<div><b>Adım (step)</b><span>Her dosya tek bir tahmin saatini taşır: 0 saat, 3 saat, 6 saat... Adımlar ilerledikçe belirsizlik artar.</span></div>' +
     '<div><b>Yaygın parametreler</b><span>2t (2 m sıcaklık), 10u ve 10v (10 m rüzgarın bileşenleri), msl (deniz seviyesi basıncı), tp (toplam yağış).</span></div></div>' +
-    '<div class="ev-code">from ecmwf.opendata import Client\nclient = Client(source="ecmwf")\nclient.retrieve(type="fc", step=24, param=["2t", "10u", "10v", "msl"], target="ecmwf_24h.grib2")</div>' +
-    '<p class="ev-p">Yukarıdaki örnek, resmî <b>ecmwf-opendata</b> Python paketiyle 24. saat tahminini indirir. Dosyalar <b>data.ecmwf.int</b> adresindeki açık veri sunucusunda tarih ve çalıştırma saatine göre klasörlenir.</p>' +
     '<a class="ev-btn" href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener noreferrer">ECMWF açık veri sayfası</a></section>';
-  h += '<section class="ev-sec" id="ev-sec-grib2"><h2 class="ev-h2">GRIB2 Veri Dosyaları</h2>' +
-    '<p class="ev-p"><b>GRIB2</b>, meteorolojide model çıktılarını taşımak için kullanılan sıkıştırılmış ikili dosya biçimidir. Her "mesaj" tek bir alanı (örneğin 2 m sıcaklığı) tek bir zaman için enlem-boylam ızgarası olarak saklar. Dosya, birçok mesajın arka arkaya eklenmesinden oluşur.</p>' +
-    '<div class="ev-kv"><div><b>Izgara</b><span>0,25° çözünürlük yaklaşık 28 km demektir; dünya 1440 x 721 noktadır.</span></div><div><b>Sıkıştırma</b><span>Değerler az bit ile paketlenir; bu yüzden dosyalar küçüktür ama doğrudan okunamaz.</span></div><div><b>Araçlar</b><span>wgrib2, ecCodes (grib_ls), Python cfgrib ve xarray en yaygın okuyuculardır.</span></div></div>' +
-    '<div class="ev-code">import xarray as xr\nds = xr.open_dataset("ecmwf_24h.grib2", engine="cfgrib",\n                     filter_by_keys={"shortName": "2t"})\nprint(ds.t2m.values.shape)   # (721, 1440)\nprint(float(ds.t2m.sel(latitude=39.9, longitude=32.8, method="nearest")) - 273.15)</div>' +
-    '<p class="ev-p">Sıcaklık Kelvin cinsinden gelir; Celsius için 273,15 çıkar. Rüzgar bileşenlerinden hız için <b>sqrt(u² + v²)</b> kullanılır. Business planında işlenmiş ızgara ve ham GRIB2 dosyalarına erişim hedeflenmektedir.</p></section>';
+  h += '<section class="ev-sec" id="ev-sec-veri"><h2 class="ev-h2">Veri Nasıl Çalışır?</h2>' +
+    '<p class="ev-p">GakMaps\'teki rüzgar, sıcaklık, yağış ve dalga değerleri üç büyük hava modelinden gelir. Haritanın altındaki model düğmesiyle <b>ECMWF</b>, <b>GFS</b> ve <b>ICON</b> arasında geçebilirsin.</p>' +
+    '<div class="ev-kv"><div><b>Kaynaklar</b><span>ECMWF IFS (Avrupa), NOAA GFS (ABD) ve DWD ICON (Almanya). Veriler açık lisanslıdır; kaynak gösterilerek kullanılır.</span></div>' +
+    '<div><b>Güncelleme</b><span>Modeller günde 4 kez yeni tahmin üretir. Haritanın altında yazan "çalıştırma" saati, gösterilen tahminin hangi model çalıştırmasından geldiğini söyler.</span></div>' +
+    '<div><b>Tahmin süresi</b><span>ECMWF ve GFS yaklaşık 15 gün, ICON 5-7 gün ileriyi gösterir.</span></div>' +
+    '<div><b>Güvenilirlik</b><span>İlk günlerin tahmini daha kesindir. Günler ilerledikçe belirsizlik artar; uzak günlerde tam saat ve yerden çok genel eğilime bak.</span></div>' +
+    '<div><b>Modeller neden farklı?</b><span>Her model havayı biraz farklı hesaplar. Üç model aynı şeyi gösteriyorsa güven yüksektir; ayrışıyorlarsa tahmin belirsizdir.</span></div>' +
+    '<div><b>Çözünürlük</b><span>Veri yaklaşık 28 km\'lik hücrelerle gelir; aradaki değerler yumuşatılarak çizilir. Harita bölgesel deseni gösterir, tek bir sokağı değil.</span></div>' +
+    '<div><b>Yağış türü</b><span>Yağmur, kar, sulu kar, donan yağmur ve dolu yalnızca modelin yağış verdiği yerlerde gösterilir.</span></div></div></section>';
   h += '<section class="ev-sec" id="ev-sec-api"><h2 class="ev-h2">GakMaps API</h2><p class="ev-p">Haritadaki veriyi kendi uygulamanda ya da sitende kullan. Üç plan: Ücretsiz, Kurumsal ve Business.</p>' + evPlanHtml() + '</section>';
   h += '<section class="ev-sec" id="ev-sec-haritacilik"><h2 class="ev-h2">Haritacılık Nedir?</h2>' +
     '<p class="ev-p"><b>Haritacılık (kartografi)</b>, yeryüzündeki bilgiyi düz bir yüzeyde anlaşılır biçimde göstermenin bilimi ve sanatıdır. Dijital çağda buna <b>CBS (coğrafi bilgi sistemleri)</b> ve web haritaları eklenmiştir.</p>' +
