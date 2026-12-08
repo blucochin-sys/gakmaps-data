@@ -1356,8 +1356,19 @@ function initMap() {
        z17-19'da (mahalle/sokak, ~0,3 m/piksel) gerçek ayrıntılı Esri Sokak Haritası karolarına geçilir ve koyu temaya çevrilir. */
     if (index === 0) {
       const hi = L.tileLayer(ESRI + 'World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-        className: 'hi-tiles', maxZoom: 19, maxNativeZoom: 19, keepBuffer: 2, updateWhenIdle: true,
+        className: 'hi-tiles', maxZoom: 19, maxNativeZoom: 19, keepBuffer: 2, updateWhenIdle: true, crossOrigin: true,
         attribution: 'Tiles &copy; Esri, HERE, Garmin, OpenStreetMap contributors'
+      });
+      /* v14: Esri, verisi olmayan yerlerde (açık deniz, ıssız bölge) gri "Map data not yet available" karosu döndürür.
+         Bu yer tutucuyu tanı (neredeyse tamamı düz gri 204) ve gizle; altındaki koyu altlık görünsün. */
+      hi.on('tileload', ev => {
+        try {
+          const im = ev.tile; if (!im || !im.naturalWidth) return;
+          const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d', { willReadFrequently: true });
+          g.drawImage(im, 0, 0, 16, 16); const d = g.getImageData(0, 0, 16, 16).data; let n = 0;
+          for (let i = 0; i < d.length; i += 4) if (d[i] > 196 && d[i] < 212 && Math.abs(d[i] - d[i + 1]) < 3 && Math.abs(d[i] - d[i + 2]) < 3) n++;
+          im.style.visibility = n >= 200 ? 'hidden' : '';
+        } catch (_) { /* CORS yoksa dokunma */ }
       });
       activeHiLayer = hi;
       const syncHi = () => {
