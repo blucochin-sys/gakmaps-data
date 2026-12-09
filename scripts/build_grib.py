@@ -43,7 +43,7 @@ import numpy as np
 # 00/12 UTC oper çalıştırması: 0-144 sa her 3 sa, 150-360 sa her 6 sa (ECMWF belgesi)
 STEPS_ALL = list(range(0, 145, 3)) + list(range(150, 361, 6))
 # 10fg: 0-90 ve 150+ saat; 93-144. saatlerde ECMWF aynı alanı 10fg3 (son 3 saatin en büyük hamlesi) adıyla yayınlar
-SFC_PARAMS = ["2t", "10u", "10v", "10fg", "10fg3", "10fg6", "tp", "sf", "mucape"]
+SFC_PARAMS = ["2t", "10u", "10v", "10fg", "10fg3", "10fg6", "tp", "sf", "mucape", "tcc"]    # v19: tcc (toplam bulut) yalnızca nokta serisi için (series_cloud.json); adım dosyalarına girmez
 WAVE_PARAMS = ["swh", "mwp", "mwd"]
 WANTED = set(SFC_PARAMS + WAVE_PARAMS)
 SHORT_ALIASES = {                           # eccodes sürümüne göre kısa ad farkı; hamle alanlarının hepsi "10fg" olur
@@ -288,6 +288,60 @@ SNOW025_SCALE = 10          # 0,1 cm
 SNOW025_MAXCM = 3200.0
 
 
+HIQ_FIELDS = ("t2m", "rain", "snow", "cape", "snowacc")      # v19: uzak adımlarda da yakın adımlarla aynı çözünürlükte (0,5°) tutulan alanlar
+HIQ_MAX_MB = 26.0                                              # Pages sınırı için üst bütçe; aşılırsa son alanlar sırayla bırakılır
+
+
+def hiq_pack(arr, key):
+    """float (satır, sütun) -> int16 kod (encode ile aynı ölçek) -> uint16 satır farkı -> [yüksek bayt düzlemi][düşük bayt düzlemi]."""
+    scale, _unit, lo, hi = FIELDS[key]
+    a = np.clip(np.asarray(arr, np.float64), lo, hi)
+    q = np.where(np.isfinite(a), np.rint(a * scale), Q_NAN).astype(np.int32)
+    d = q.copy()
+    d[:, 1:] = q[:, 1:] - q[:, :-1]
+    d = (d & 0xFFFF).astype(np.uint16)
+    return (d >> 8).astype(np.uint8).tobytes() + (d & 255).astype(np.uint8).tobytes()
+
+
+def hiq_unpack(buf, rows, cols):
+    """hiq_pack'in tersi (test için): -> int16 kod dizisi."""
+    n = rows * cols
+    hi = np.frombuffer(buf, np.uint8, n).astype(np.int32).reshape(rows, cols)
+    lo = np.frombuffer(buf, np.uint8, n, n).astype(np.int32).reshape(rows, cols)
+    return (((np.cumsum((hi << 8) | lo, axis=1) & 0xFFFF) ^ 0x8000) - 0x8000).astype(np.int16)
+
+
+def write_hiq(out, hiq_grids, base, run):
+    """hiq_grids: {adım: {alan: 0,5° dizi}} -> hiq/sNNN.bin.gz (adım başına tek dosya, alanlar sırayla). Manifest girdisi veya None."""
+    if not hiq_grids:
+        return None
+    steps = sorted(hiq_grids)
+    keys = [k for k in HIQ_FIELDS if all(k in hiq_grids[s] for s in steps)]
+    if "t2m" not in keys:
+        return None
+    sample = hiq_grids[steps[0]]["t2m"]
+    rows, cols = sample.shape
+    d = Path(out) / "hiq"
+    while keys:
+        d.mkdir(parents=True, exist_ok=True)
+        total, files = 0, {}
+        for s in steps:
+            blob = b"".join(hiq_pack(hiq_grids[s][k], k) for k in keys)
+            rel = f"hiq/s{s:03d}.bin.gz"
+            data = gzip.compress(blob, 9, mtime=0)
+            (Path(out) / rel).write_bytes(data)
+            total += len(data)
+            files[str(s)] = rel
+        log(f"hiq (0,5° uzak adım): {len(steps)} adım, alanlar {','.join(keys)}, {total / 1e6:.1f} MB")
+        if total / 1e6 <= HIQ_MAX_MB or len(keys) <= 1:
+            return {"version": 1, "grid": base, "rows": rows, "cols": cols, "minLat": -90.0, "minLon": -180.0,
+                    "encoding": "i16-rowdelta-planes-gzip", "run": iso(run), "fields": keys,
+                    "scale": {k: FIELDS[k][0] for k in keys}, "steps": files}
+        log(f"hiq bütçeyi aştı ({total / 1e6:.1f} > {HIQ_MAX_MB} MB): '{keys[-1]}' bırakıldı")
+        keys = keys[:-1]
+    return None
+
+
 def write_snow025(out, sf_cm, grid=0.25):
     """ECMWF 0,25° 'başlangıçtan beri toplam kar' (cm, 10:1) dilimleri: snow025/sNNN.bin.gz.
     Her dosya: uint16 (0,1 cm) değerlerin önce yüksek baytları, sonra düşük baytları (bayt düzlemleri) -> gzip çok iyi sıkıştırır.
@@ -330,6 +384,8 @@ def process(messages, out, base, near_until, far, source_label, now):
     lat_t, lon_t = target_axes(base)
     acc, run, sf025 = {}, None, {}
     lat25, lon25 = target_axes(0.25)
+    lat2, lon2 = target_axes(2.0)                                       # v19: bulut örtüsü 2° düğümlerde (nokta serisi düğümleriyle aynı)
+    cloud2 = {}
     gust_files = {}
     far_uv, far_files = {}, {}                                          # v14: uzak adımlarda 10u/10v'den 0.25° hız dosyası (hrf/)
     far_dir = Path(out) / "hrf"
@@ -351,6 +407,15 @@ def process(messages, out, base, near_until, far, source_label, now):
             (Path(out) / "hrg").mkdir(parents=True, exist_ok=True)
             (Path(out) / rel).write_bytes(hr_encode(hr_codes_speed(g * 3.6, GUST_SCALE)))
             gust_files[str(m["step"])] = rel
+        if m["short"] == "tcc":                                            # v19: toplam bulut örtüsü (%) -> yalnızca 2° düğümler; harita adım dosyalarına yazılmaz
+            try:
+                v = np.asarray(m["values"], np.float32)
+                if np.isfinite(v).any() and float(np.nanmax(v)) <= 1.5:   # ECMWF tcc 0-1 aralığında gelir
+                    v = v * 100.0
+                cloud2[m["step"]] = np.clip(np.nan_to_num(regrid(v, m["lats"], m["lons"], lat2, lon2), nan=0.0), 0.0, 100.0)
+            except Exception as exc:
+                log(f"  uyarı: tcc işlenemedi ({exc!r})")
+            continue
         if m["short"] == "mwd":                                            # v16: dalga yönü daire üzerinde; bileşenlerden örnekle (359°/1° ortalaması 180° olmasın)
             rad = np.deg2rad(m["values"].astype(np.float32))
             cc = regrid(np.cos(rad), m["lats"], m["lons"], lat_t, lon_t)
@@ -374,11 +439,21 @@ def process(messages, out, base, near_until, far, source_label, now):
             del gust0[0]
     log(f"Alanlar: { {k: len(v) for k, v in acc.items()} }")
 
+    if cloud2:                                                          # v19: build_series.py bu dosyayı okuyup serilere 'cloud' alanı ekler (yoksa seri bulutsuz kalır)
+        try:
+            csteps = sorted(cloud2)
+            write_json(Path(out) / "series_cloud.json", {
+                "version": 1, "run": iso(run), "node": 2, "rows": int(lat2.size), "cols": int(lon2.size), "steps": csteps,
+                "b64": [base64.b64encode(np.rint(cloud2[t]).astype(np.uint8).tobytes()).decode("ascii") for t in csteps]})
+            log(f"bulut örtüsü: {len(csteps)} adım -> series_cloud.json")
+        except Exception as exc:
+            log(f"uyarı: series_cloud.json yazılamadı ({exc!r})")
     rain = rate_from_accum(acc.get("tp"), 1000.0)    # m -> mm
     snow = rate_from_accum(acc.get("sf"), 1000.0)    # m su eşdeğeri -> mm = cm kar (10:1)
     steps = sorted(acc["2t"])
     kfar = int(round(far / base))
     entries, total_bytes = [], 0
+    hiq_grids = {}                                                     # v19: uzak adımlar için 0,5° alanlar (seyreltilmeden)
     snow_cum, snow_prev, t_prev = None, 0, None              # başlangıçtan beri toplam kar (cm) ve önceki adımın 2 m sıcaklığı
     for s in steps:
         k = 1 if s <= near_until else kfar
@@ -392,6 +467,8 @@ def process(messages, out, base, near_until, far, source_label, now):
         t_prev = base_f.get("t2m", t_prev)
         if snow_cum is not None:
             base_f["snowacc"] = snow_cum
+        if k > 1 and abs(base - 0.5) < 1e-9:
+            hiq_grids[s] = {key: base_f[key] for key in HIQ_FIELDS if key in base_f}
         fields = {key: (smooth_far(arr) if (k > 1 and key != "mwd") else arr)[::k, ::k] for key, arr in base_f.items()}   # v14: uzak adımlarda önce süz, sonra seyrelt
         rows, cols = len(lat_t[::k]), len(lon_t[::k])
         layers = layers_for(fields)
@@ -436,6 +513,9 @@ def process(messages, out, base, near_until, far, source_label, now):
     }
     if snow025:
         manifest["snow025"] = snow025
+    hiq = write_hiq(out, hiq_grids, base, run)
+    if hiq:
+        manifest["hiq"] = hiq
     if far_files:
         manifest["hrFar"] = {"version": 1, "field": "wind", "grid": FAR_GRID, "rows": FAR_ROWS, "cols": FAR_COLS,
                              "minLat": -90.0, "minLon": -180.0, "scale": HR_SCALE, "unit": "km/h",

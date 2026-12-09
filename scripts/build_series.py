@@ -94,6 +94,33 @@ def read_steps(root: Path, manifest: dict):
     return keys, data, scale, entries
 
 
+def add_cloud(root: Path, manifest: dict, entries: list, keys: list, data: dict, scale: dict) -> None:
+    """v19: build_grib.py'nin yazdığı series_cloud.json (2° düğümlerde toplam bulut örtüsü, %) varsa 'cloud' alanı olarak ekler (ölçek 10)."""
+    f = root / "series_cloud.json"
+    if not f.is_file():
+        return
+    j = json.loads(f.read_text(encoding="utf-8"))
+    if str(j.get("run")) != str(manifest.get("run")) or int(j.get("rows", 0)) != len(LAT) or int(j.get("cols", 0)) != len(LON):
+        log("bulut dosyası bu çalıştırmayla eşleşmiyor; cloud alanı eklenmedi")
+        return
+    by = dict(zip(j["steps"], j["b64"]))
+    arr = np.full((len(entries), len(LAT), len(LON)), Q_NAN, dtype="<i2")
+    seen = 0
+    for ti, e in enumerate(entries):
+        b = by.get(int(e["step"]))
+        if not b:
+            continue
+        v = np.frombuffer(base64.b64decode(b), dtype=np.uint8)
+        if v.size != len(LAT) * len(LON):
+            continue
+        arr[ti] = (v.reshape(len(LAT), len(LON)).astype(np.int16) * 10)
+        seen += 1
+    if seen >= max(2, len(entries) // 2):
+        data["cloud"], scale["cloud"] = arr, 10
+        keys.append("cloud")
+        log(f"cloud alanı eklendi ({seen} adım)")
+
+
 def build_set(name: str, root: Path, out: Path, units: dict | None = None) -> dict | None:
     mpath = root / "manifest.json"
     if not mpath.is_file():
@@ -105,6 +132,11 @@ def build_set(name: str, root: Path, out: Path, units: dict | None = None) -> di
         if need not in keys:
             log(f"{name}: '{need}' alanı yeterli adımda yok, atlandı")
             return None
+    if name == "ecmwf":
+        try:
+            add_cloud(root, manifest, entries, keys, data, scale)
+        except Exception as exc:
+            log(f"cloud alanı atlandı ({exc!r})")
     T = len(entries)
     if out.exists():
         shutil.rmtree(out)

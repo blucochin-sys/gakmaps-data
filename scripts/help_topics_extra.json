@@ -1,0 +1,112 @@
+[
+ {
+  "slug": "donanim-gereksinimleri",
+  "name": "Donanım gereksinimleri",
+  "title": "Donanım Gereksinimleri: GakMaps Hangi Bilgisayar, Telefon ve Tablette Akıcı Çalışır? | GakMaps Yardım",
+  "desc": "GakMaps'in bilgisayar, telefon, tablet, laptop ve diğer cihazlarda Akıcı, Normal ve Lite Modda çalışması için gereken donanım. Parçaları seç, 3D bilgisayarı kur, yüzdeyi gör.",
+  "secs": [
+   [
+    "Nereden açılır?",
+    [
+     "Menü > Ayarlar > Donanım Gereksinimleri bölümünden Bilgisayar, Telefon, Tablet ya da Diğerleri sayfasını aç. Her sayfanın kendi adresi vardır; doğrudan https://gakmap.online/donanim/ adresinden de girebilirsin."
+    ]
+   ],
+   [
+    "Bilgisayar sayfası",
+    [
+     "Kasa, anakart, işlemci, soğutucu, bellek, ekran kartı, depolama ve güç kaynağını tek tek seçersin. Seçtiğin her parça üç boyutlu bilgisayara yerleşir. Uyumsuz parçalar kırmızıyla işaretlenir ve nedeni yazılır.",
+     "İşlemci, bellek ve ekran kartı seçilince GakMaps'in o sistemde ne kadar akıcı çalışacağı yüzde olarak gösterilir.",
+     [
+      "ul",
+      [
+       "%0-25 Yetersiz: Çalışırsın, ancak Akıcı Mod zorlanır. Lite Mod iş görür.",
+       "%25-50 Normal: Akıcı Modda takılma olabilir, Lite Mod rahat çalışır.",
+       "%50-75 Akıcı: Akıcı Mod rahat, Lite Mod hiç kasmaz.",
+       "%75-100 Full: Akıcı Mod da Lite Mod da sorunsuz açılır."
+      ]
+     ],
+     "Normal Mod'da Akıcılık İçin GTX 1650/RX 580 Üstü Ekran Kartı Önerilir."
+    ]
+   ],
+   [
+    "Telefon ve tablet",
+    [
+     "Akıcı Çalışması için Min. 4 GB RAM ve 2020 Çıkışlı İşlemci Gereklidir. Daha aşağısı Lite Modda Çalışır. Telefon sayfasında modelini seçersen üç boyutlu telefon ekrana gelir ve sonuç gösterilir.",
+     "Tablet sayfası tablet için gereken RAM, işlemci, sistem ve tarayıcı koşullarını yazı olarak verir."
+    ]
+   ],
+   [
+    "Diğer cihazlar",
+    [
+     "Televizyon, akıllı saat, süper bilgisayar ve laptop için koşullar Diğerleri sayfasındadır. Listede olmayan cihazı Diğerleri (Belirt) alanında RAM ve işlemci yılıyla denetleyebilir ya da Bu cihazı denetle düğmesini kullanabilirsin."
+    ]
+   ]
+  ],
+  "faq": [
+   [
+    "Yüzdeler resmî ölçüm mü?",
+    "Hayır. Değerler yaklaşık önerilerdir; üretici garantisi ya da resmî ölçüm değildir."
+   ],
+   [
+    "3D bilgisayar açılmıyorsa ne yapmalıyım?",
+    "Tarayıcının WebGL desteğini ve internet bağlantısını kontrol et. 3D görünüm açılmasa bile parça seçimi, uyum denetimi ve yüzde çalışır."
+   ]
+  ]
+ },
+ {
+  "slug": "uzun-vadeli-sayfalar",
+  "name": "15 Günlük, 30 Günlük ve Gelecek Sene sayfaları",
+  "title": "15 Günlük, 30 Günlük Hava Durumu ve Gelecek Sene Ortalamaları | GakMaps Yardım",
+  "desc": "GakMaps'in 15 günlük, 30 günlük ve gelecek sene ortalamaları sayfalarının nasıl çalıştığı, simgelerin ne anlama geldiği ve yüzdelerin nasıl okunacağı.",
+  "secs": [
+   [
+    "Nereden açılır?",
+    [
+     "Menü > Teknik 15 Gün Analizi bölümündeki Uzun vadeli sayfalar listesinden ya da seçili konumun altındaki 15 Günlük Hava Durumu bağlantısından açılır. Her sayfa ayrı sekmede açılır. İstediğin şehir, ilçe ya da köyü arama kutusundan seçebilirsin; seçtiğin yer adreste saklanır."
+    ]
+   ],
+   [
+    "15 günlük sayfa",
+    [
+     "Günler alt alta listelenir. Her günün simgesi sıcaklık, yağış miktarı, yağış türü, rüzgâr ve bulut verisinden kurallarla seçilir. Simgeler yalnızca uzun vadeli sayfalarda kullanılır. Arka plandaki sahne gerçek zamanlı çizilen üç boyutlu bir sahnedir, video değildir; bölgeye ve hava durumuna göre değişir."
+    ]
+   ],
+   [
+    "Yüzdeler",
+    [
+     "Yağış yüzdesi bir olasılık hesabı değildir, modellerin ne kadar yağış verdiğini ve modeller arasındaki uyumu gösteren bir göstergedir. Günler uzadıkça güven azalır ve yüzde ortaya yaklaşır."
+    ]
+   ],
+   [
+    "Simgelerin sınırı",
+    [
+     "Modelde CAPE alanı olmadığı için Dolu, Hortum ve Kasırga simgeleri otomatik seçilmez. Gök gürültülü fırtına simgesi yağış ve rüzgâr eşiklerinden çıkarılan bir tahmindir."
+    ]
+   ],
+   [
+    "30 günlük sayfa",
+    [
+     "İlk 15 gün model tahminidir. 16 ile 30. günler tahmin değil, son 10 yılın aynı tarihlerindeki ortalamalarıdır (Open-Meteo, ERA5, CC BY 4.0). Bu günler Premium ile açılır; 7 günlük ücretsiz deneme sunulur."
+    ]
+   ],
+   [
+    "Gelecek Sene Ortalamaları",
+    [
+     "Aylık ortalama sıcaklık ve yağış, iklim modeli (CMIP6) çıktısından gelir ve son yıllarla karşılaştırılır. Bunlar hava tahmini değil, iklim eğilimidir."
+    ]
+   ],
+   [
+    "Kasırga Takipçisi",
+    [
+     "Menü ve Katmanlar bölümünde bulunur. Veri NOAA IBTrACS etkin fırtına listesindendir ve ön (provizyonel) en iyi izdir; resmî uyarı yerine geçmez. Model çalışma döngüsüne bağlı olarak birkaç saat gecikebilir."
+    ]
+   ],
+   [
+    "Bildirim ve Yerlerim",
+    [
+     "Yerlerim ve favoriler bildirim listesiyle ortak çalışır. Yer ya da bildirim ayarı değiştiğinde izleme listesi hemen yenilenir, başka sekmede açık GakMaps da aynı değişikliği alır. Sekme tekrar öne geldiğinde 5 dakikayı geçen kontrol tazelenir. Bildirimler GakMaps tarayıcıda açıkken gelir; uygulama tamamen kapalıyken gönderilemez."
+    ]
+   ]
+  ]
+ }
+]
