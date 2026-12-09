@@ -1010,7 +1010,7 @@ body.rtl #menuPanel img.fl{margin-right:0;margin-left:8px}
   </div>
   <div id="attrib">
     <span id="attribData">Hava verisi yükleniyor…</span>
-    <span id="attribCred">GakMaps v16 · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
+    <span id="attribCred">GakMaps v18 · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
   </div>
 </div>
 
@@ -4284,7 +4284,6 @@ function renderScale() {
   }).join('');
   let cap = '';
   if (key === 'pm') cap = auxPmCap();
-  else if (key === 'pressure' || key === 't850') cap = auxBgCap(key);
   else if (key === 'rain') cap = `<div class="scap">Kar ve sulu karda değer, kar kalınlığı (cm) olarak gösterilir</div>`;
   else if (AUXL[key] && AUXL[key].note) cap = `<div class="scap" title="${esc(AUXL[key].note)}">${esc(AUXL[key].note)}</div>`;
   if (key === 'snow') {
@@ -4305,7 +4304,7 @@ function renderScale() {
     } catch (_) {}
   });
   $('scaleUnit').onclick = () => cycleUnit(q);
-  if (key === 'pm' || key === 'pressure' || key === 't850') auxBindCap(el);
+  if (key === 'pm') auxBindCap(el);
   if (lastPointer && lastPointer.key === key) setScalePointer(lastPointer.value, lastPointer.info);
 }
 function cycleUnit(q, to) {
@@ -6510,12 +6509,12 @@ function renderHomeV12() {
     </div>`;
   try { buildQuickTiles(); } catch (e) { console.warn('Hızlı katmanlar:', e?.message || e); }
 }
-const QUICK_SHORT = { gust: 'Ani Rüzgâr', feels: 'Hissedilen', pressure: 'Basınç / 850 hPa', ptype: 'Yağış Türü', pm: 'Partikül', aqi: 'Hava Kalitesi', ozone: 'Ozon', sst: 'Deniz Sıcaklığı', swell: 'Ölü Dalga', shear: 'Rüzgâr Makası' };
+const QUICK_SHORT = { gust: 'Ani Rüzgâr', feels: 'Hissedilen', pressure: 'Basınç', t850: '850 hPa', ptype: 'Yağış Türü', pm: 'Partikül', aqi: 'Hava Kalitesi', ozone: 'Ozon', sst: 'Deniz Sıcaklığı', swell: 'Ölü Dalga', shear: 'Rüzgâr Makası' };
 function buildQuickTiles() {                                                  // v16: hızlı katmanlar gerçek önizleme resimli karolar (menüyü taşırmaz: ızgara, sığmazsa kısaltır)
   const box = document.getElementById('qlayers'); if (!box) return;
   box.textContent = '';
   QUICK_LAYERS.forEach(([k, n], i) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'qt' + (state.layer === k || (k === 'pressure' && state.layer === 't850') ? ' on' : '');
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'qt' + (state.layer === k ? ' on' : '');
     b.dataset.act = 'layer'; b.dataset.l = k; b.title = n;
     b.appendChild(lpThumb({ k, ok: 1 }, i));
     const t = document.createElement('b'); t.textContent = QUICK_SHORT[k] || n; b.appendChild(t);
@@ -6843,8 +6842,8 @@ const AUX_PT_COL = { 1: [56, 152, 255], 3: [255, 90, 200], 5: [235, 246, 255], 6
 const AUX_PT_RAMP = (() => { const r = [[0, 30, 40, 70]]; for (const k of Object.keys(AUX_PT_COL)) { const c = AUX_PT_COL[k], n = +k; r.push([n - .46, c[0], c[1], c[2]], [n + .46, c[0], c[1], c[2]]); } r.push([13, 255, 255, 255]); return r; })();
 const AQI_CATS = [[50, 'İyi'], [100, 'Orta'], [150, 'Hassas gruplar için sağlıksız'], [200, 'Sağlıksız'], [300, 'Çok sağlıksız'], [999, 'Tehlikeli']];
 const AUXL = {
-  t850: { mode: 8, f: ['t850'], isoFrom: 'msl', bg: 1, title: 'Basınç + 850 hPa sıcaklık', q: 'temp', st: { min: -40, max: 40 }, ramp: RASTER_RAMPS.temp, al: () => .84, ticks: [-30, -20, -10, 0, 10, 20, 30], fade: 'temp',
-    note: 'Renkler 850 hPa (yaklaşık 1,5 km) sıcaklığı, beyaz çizgiler deniz seviyesi basıncı izobarlarıdır; cephe ve hava kütlelerini gösterir.' },
+  t850: { mode: 8, f: ['t850'], isoFrom: 'z850', bg: 1, title: '850 hPa sıcaklık ve basınç', q: 'temp', st: { min: -40, max: 40 }, ramp: RASTER_RAMPS.temp, al: () => .84, ticks: [-30, -20, -10, 0, 10, 20, 30], fade: 'temp',
+    note: 'Renkler 850 hPa (yaklaşık 1,5 km) sıcaklığı, beyaz çizgiler aynı seviyedeki basınç yüzeyinin yüksekliğidir (dam, 3 dam aralıklı); H yüksek, L alçak merkezdir. Cephe ve hava kütlelerini gösterir.' },
   pressure: { mode: 8, f: ['msl'], title: 'Deniz seviyesi basıncı', q: 'press', st: { min: 940, max: 1060 },
     ramp: [[940, 80, 20, 120], [975, 140, 60, 190], [995, 170, 150, 225], [1008, 215, 215, 235], [1013, 236, 236, 236], [1020, 200, 230, 200], [1030, 120, 200, 150], [1045, 40, 140, 110], [1060, 10, 80, 70]],
     al: () => .72, ticks: [960, 980, 1000, 1013, 1025, 1040], iso: true, bg: 1, note: 'Beyaz çizgiler 4 hPa aralıklı izobarlardır; H yüksek, L alçak basınç merkezidir.' },
@@ -7159,19 +7158,25 @@ function isoContours(S, rows, cols, g, lo, hi, step) {
   }
   return lines;
 }
-function isoCenters(S, rows, cols, g) {
+function isoCenters(S0, rows, cols, g, anom) {
+  let S = S0;
+  if (anom) {                                       // 850 hPa yüksekliği enleme göre değişir: enlem ortalamasından sapmaya bakılır
+    S = new Float32Array(S0.length);
+    for (let r = 0; r < rows; r++) { let a = 0, n = 0; for (let c = 0; c < cols; c++) { const v = S0[r * cols + c]; if (v === v) { a += v; n++; } } const m = n ? a / n : 0; for (let c = 0; c < cols; c++) { const v = S0[r * cols + c]; S[r * cols + c] = v === v ? v - m : NaN; } }
+  }
   const R = Math.max(4, Math.round(7 / g)), out = [];
   const lat = r => -90 + r * g, lon = c => -180 + c * g;
   const cand = [];
   for (let r = Math.round(15 / g); r < rows - Math.round(15 / g); r++) for (let c = 0; c < cols; c++) {
     const v = S[r * cols + c]; if (!(v === v)) continue;
-    if (v < 1014 && v > 1008) continue;
-    let isMax = v >= 1016, isMin = v <= 1008;
+    if (!anom && v < 1014 && v > 1008) continue;
+    let isMax = anom ? v >= 4 : v >= 1016, isMin = anom ? v <= -4 : v <= 1008;
     if (!isMax && !isMin) continue;
     for (let dr = -R; dr <= R && (isMax || isMin); dr += 2) { const rr = r + dr; if (rr < 0 || rr >= rows) continue; for (let dc = -R; dc <= R; dc += 2) { const w = S[rr * cols + ((c + dc) % cols + cols) % cols]; if (w !== w) continue; if (w > v) isMax = false; if (w < v) isMin = false; } }
-    if (isMax) cand.push({ t: 'H', v, lat: lat(r), lon: lon(c) }); else if (isMin) cand.push({ t: 'L', v, lat: lat(r), lon: lon(c) });
+    const raw = anom ? S0[r * cols + c] : v;
+    if (isMax) cand.push({ t: 'H', v: raw, a: v, lat: lat(r), lon: lon(c) }); else if (isMin) cand.push({ t: 'L', v: raw, a: v, lat: lat(r), lon: lon(c) });
   }
-  cand.sort((a, b) => (a.t === 'H' ? -a.v : a.v) - (b.t === 'H' ? -b.v : b.v));
+  cand.sort((a, b) => (a.t === 'H' ? -a.a : a.a) - (b.t === 'H' ? -b.a : b.a));
   for (const k of cand) {
     if (out.some(o => o.t === k.t && Math.abs(o.lat - k.lat) < 9 && Math.abs(((o.lon - k.lon + 540) % 360) - 180) < 14)) continue;
     out.push(k);
@@ -7214,7 +7219,7 @@ const IsoLayer = L.Layer.extend({
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     for (let k = k0; k <= k1; k++) {
       for (const ln of d.lines) {
-        const major = ln.lev % 20 === 0;
+        const major = ln.lev % (d.major || 20) === 0;
         ctx.beginPath(); let started = false, acc = 0, nextLab = 160, lx = 0, ly = 0, vis = false;
         const pts = ln.pts;
         for (let i = 0; i < pts.length; i++) {
@@ -7262,7 +7267,8 @@ function auxIsoUpdate() {
   if (isoKey === key) return;
   isoKey = key;
   const I = AUX.cur.iso, S = isoBlur(I.vals, I.rows, I.cols, 2);
-  isoLayer.setData({ lines: isoContours(S, I.rows, I.cols, I.g, 900, 1090, 4), centers: isoCenters(S, I.rows, I.cols, I.g) });
+  if (state.layer === 't850') isoLayer.setData({ lines: isoContours(S, I.rows, I.cols, I.g, 60, 190, 3), centers: isoCenters(S, I.rows, I.cols, I.g, true), major: 15 });   // 850 hPa yüksekliği (dam)
+  else isoLayer.setData({ lines: isoContours(S, I.rows, I.cols, I.g, 900, 1090, 4), centers: isoCenters(S, I.rows, I.cols, I.g), major: 20 });
 }
 
 /* ================= v14: Yerlerim (Ev, Tarla, Okul, İş...), Premium, harita işaretleri, bayraklar ================= */
@@ -7483,7 +7489,7 @@ function placesInit() {
   placesRender();
 }
 
-const QUICK_LAYERS = [['wind', 'Rüzgâr'], ['gust', 'Ani Rüzgâr'], ['rain', 'Yağmur'], ['snow', 'Yeni Kar'], ['temp', 'Sıcaklık'], ['feels', 'Hissedilen Sıcaklık'], ['pressure', 'Basınç / 850 hPa'],
+const QUICK_LAYERS = [['wind', 'Rüzgâr'], ['gust', 'Ani Rüzgâr'], ['rain', 'Yağmur'], ['snow', 'Yeni Kar'], ['temp', 'Sıcaklık'], ['feels', 'Hissedilen Sıcaklık'], ['pressure', 'Basınç'], ['t850', '850 hPa'],
   ['wave', 'Dalga'], ['lightning', 'Şimşek'], ['storm', 'Fırtına'], ['ptype', 'Yağış Türü'], ['fog', 'Sis'], ['pm', 'Partikül Madde'], ['aqi', 'Hava Kalitesi'],
   ['ozone', 'Ozon Tabakası'], ['sst', 'Deniz Suyu Sıcaklığı'], ['swell', 'Ölü Dalga'], ['shear', 'Rüzgâr Makası']];
 function notifyPlaces() { const a = getFavs(); return a.filter(f => f.kind).concat(a.filter(f => !f.kind)).slice(0, 10); }
@@ -7692,7 +7698,8 @@ const LAYER_CATALOG = [
   { cat: 'Rüzgar ve Atmosfer', items: [
     { k: 'wind', n: 'Rüzgar', d: 'Yön ve hız, akan parçacıklarla', ok: 1 },
     { k: 'gust', n: 'Ani Rüzgarlar', d: 'Hamle hızı', ok: 1 },
-    { k: 'pressure', n: 'Basınç ve 850 hPa', d: 'İzobarlar, H/L merkezleri; zemin: basınç ya da 850 hPa sıcaklık', isNew: 1, ok: 1 },
+    { k: 'pressure', n: 'Basınç', d: 'Deniz seviyesi basıncı, izobarlar, H/L merkezleri', isNew: 1, ok: 1 },
+    { k: 't850', n: '850 hPa', d: 'Sıcaklık ve 850 hPa basınç yüksekliği çizgileri', isNew: 1, ok: 1 },
     { k: 'shear', n: 'Rüzgar Makası', d: '10 m ile 500 hPa arasındaki rüzgar farkı', ok: 1 }] },
   { cat: 'Sıcaklık', items: [
     { k: 'temp', n: 'Sıcaklık', d: '2 m hava sıcaklığı', ok: 1 },
