@@ -70,6 +70,12 @@ jobs:
         continue-on-error: true
         run: python scripts/build_series.py --site-root site --max-site-mb 900
 
+      # Kasırga Takipçisi: NOAA IBTrACS ACTIVE (son 7 günde etkin tropikal siklonlar) -> tc/active.json. İsteğe bağlı.
+      - name: Kasırga verisini üret (tc/)
+        if: steps.build.outputs.changed == 'true'
+        continue-on-error: true
+        run: python scripts/build_tc.py --site-root site
+
       # Ek katmanlar (basınç, 850 hPa, makas, deniz sıcaklığı, ölü dalga, ozon, sis, PM2.5/PM10). İsteğe bağlı: başarısız olursa harita yine yayınlanır.
       - name: Ek katmanları üret (aux/)
         if: steps.build.outputs.changed == 'true'
