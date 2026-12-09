@@ -1,0 +1,364 @@
+/* GakMaps 15/30 günlük hava durumu, gelecek sene ortalamaları sayfaları (v19).
+   Veri: kendi hattımızdan model serileri (series/<ecmwf|gfs|icon>/…), konum arama: Photon (OpenStreetMap), ölçülü iklim: Open-Meteo (CC BY 4.0).
+   Arka plan: assets/fc-scene.js (tarayıcıda çizilen canlı 3D sahne; video dosyası değildir). */
+const $ = (s, r = document) => r.querySelector(s);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const MODE = document.body.dataset.mode || '15';                        // '15' | '30' | 'sene'
+const DAYS = MODE === '30' ? 30 : 15;
+const E = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const TR_DAY = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+const TR_DAY_S = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+const TR_MON = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const TR_MON_S = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+
+/* ---------------- simgeler (assets/wx-icons.webp: 5 sütun x 4 satır, her hücre 192 px) ---------------- */
+export const ICONS = {
+  gunesli: [0, 'Güneşli'], parcali: [1, 'Parçalı Bulutlu'], cokbulutlu: [2, 'Çok Bulutlu'], bulutlu: [3, 'Bulutlu'], kara: [4, 'Kara Bulutlu'],
+  yagmur: [5, 'Yağmur'], saganak: [6, 'Sağanak Yağmur'], firtina: [7, 'Gök Gürültülü Fırtına'], dolu: [8, 'Dolu'], ruzgarli: [9, 'Rüzgarlı'],
+  cokruzgarli: [10, 'Çok Rüzgarlı'], hortum: [11, 'Hortum'], kasirga: [12, 'Kasırga'], karlakarisik: [13, 'Karla Karışık Yağmur'], sulukar: [14, 'Sulu Kar'],
+  kar: [15, 'Kar'], donanyagmur: [16, 'Donan Yağmur'], yagisayaz: [17, 'Yağış ve Ayaz'], buztaneleri: [18, 'Buz Taneleri'], dolu2: [19, 'Dolu (iri)']
+};
+const icon = (k, s = 56) => { const i = (ICONS[k] || ICONS.parcali)[0]; return `<i class="wxi" role="img" aria-label="${E((ICONS[k] || ICONS.parcali)[1])}" style="--s:${s}px;--c:${i % 5};--r:${Math.floor(i / 5)}"></i>`; };
+
+/* ---------------- günlük sınıflandırma ----------------
+   Girdi: tmin, tmax (°C), rain (mm, toplam yağış), snow (cm kar ≈ mm su eşdeğeri), gmax (km/sa), cloud (0–1 ya da null).
+   Hortum, kasırga ve iri dolu modelde doğrudan olmadığı için otomatik atanmaz (bkz. sayfadaki açıklama). */
+export function estCloud(d) { return (d.rain || 0) > 0.2 ? 0.85 : clamp(1 - ((d.tmax - d.tmin) - 3) / 11, 0.1, 0.92); }
+export function classify(d) {
+  const P = d.rain || 0, f = P > 0 ? clamp((d.snow || 0) / P, 0, 1) : 0, g = d.gmax || 0;
+  const cl = d.cloud != null ? d.cloud : estCloud(d);
+  if (P >= 0.8) {
+    if (f >= 0.85) return 'kar';
+    if (f >= 0.5) return 'sulukar';
+    if (f >= 0.15) return d.tmax <= 1 ? 'buztaneleri' : 'karlakarisik';
+    if (d.tmax <= 0.5 && d.tmin >= -6) return 'donanyagmur';
+    if (d.tmin <= -2 && d.tmax >= 2) return 'yagisayaz';
+    if (P >= 10 && d.tmax >= 16 && g >= 55) return 'firtina';
+    if (P >= 15) return 'saganak';
+    return 'yagmur';
+  }
+  if (g >= 90) return 'cokruzgarli';
+  if (g >= 60) return 'ruzgarli';
+  if (cl < 0.15) return 'gunesli';
+  if (cl < 0.4) return 'parcali';
+  if (cl < 0.65) return 'cokbulutlu';
+  if (cl < 0.85) return 'bulutlu';
+  return 'kara';
+}
+const KIND_TR = { gunesli: 'Gün boyu açık', parcali: 'Parçalı bulutlu', cokbulutlu: 'Çok bulutlu', bulutlu: 'Bulutlu', kara: 'Kapalı, kara bulutlu', yagmur: 'Yağmur', saganak: 'Sağanak yağmur', firtina: 'Gök gürültülü fırtına olası', ruzgarli: 'Rüzgarlı', cokruzgarli: 'Çok rüzgarlı', karlakarisik: 'Karla karışık yağmur', sulukar: 'Sulu kar', kar: 'Kar yağışı', donanyagmur: 'Donan yağmur olası', yagisayaz: 'Yağış, gece ayaz', buztaneleri: 'Buz taneleri' };
+
+/* ---------------- bölge sınıflandırma (3D sahne dosyasıyla aynı kural; sahne yüklenmese de ad için gerekir) ---------------- */
+let scene = null, sceneMod = null;
+async function loadScene() {
+  try {
+    sceneMod = await import(new URL('fc-scene.js', import.meta.url).href);
+    scene = new sceneMod.FcScene($('#fcCanvas'));
+    document.body.classList.add('scene-ok');
+    return true;
+  } catch (e) {
+    console.warn('3D sahne yüklenemedi', e);
+    document.body.classList.add('scene-fail');
+    return false;
+  }
+}
+
+/* ---------------- veri ---------------- */
+const BASES = (() => {
+  const own = new URL('../', location.href).href, remote = 'https://blucochin-sys.github.io/gakmaps-data/';
+  return /gakmap\.online$|github\.io$/i.test(location.hostname) ? [own] : [own, remote];
+})();
+async function getJson(rel, opt = {}) {
+  let last;
+  for (const b of BASES) {
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), opt.timeout || 30000);
+    try { const r = await fetch(b + rel, { signal: ac.signal, cache: opt.cache || 'default' }); if (!r.ok) throw new Error('HTTP ' + r.status); return opt.buf ? await r.arrayBuffer() : await r.json(); }
+    catch (e) { last = e; } finally { clearTimeout(tm); }
+  }
+  throw last || new Error('ağ');
+}
+const idxCache = {}, tileCache = new Map();
+async function seriesIndex(set) {
+  if (idxCache[set] !== undefined) return idxCache[set];
+  try { const j = await getJson(`series/${set}/index.json`, { cache: 'no-cache', timeout: 20000 }); if (j && j.version === 1 && Array.isArray(j.steps) && j.bytesPerTile) return (idxCache[set] = j); } catch (_) { /* yok */ }
+  return (idxCache[set] = null);
+}
+async function seriesTile(set, idx, tx, ty) {
+  const key = `${set}|${idx.run}|${tx}_${ty}`;
+  if (tileCache.has(key)) return tileCache.get(key);
+  const buf = await getJson(`series/${set}/${tx}_${ty}.bin?r=${encodeURIComponent(idx.run || '')}`, { buf: true, timeout: 40000 });
+  if (buf.byteLength !== idx.bytesPerTile) throw new Error('döşeme boyutu');
+  const a = new Int16Array(buf); tileCache.set(key, a);
+  while (tileCache.size > 8) tileCache.delete(tileCache.keys().next().value);
+  return a;
+}
+function addr(idx, lat, lon) {
+  const span = idx.node * idx.cells, latC = clamp(lat, -90, 90), lonN = (((lon + 180) % 360) + 360) % 360;
+  const tx = Math.min(idx.nx - 1, Math.floor(lonN / span)), ty = Math.min(idx.ny - 1, Math.floor((latC + 90) / span));
+  return { tx, ty, fi: (latC + 90 - ty * span) / idx.node, fj: (lonN - tx * span) / idx.node };
+}
+function values(idx, tile, a) {
+  const N = idx.nodes, T = idx.steps.length, NAN = idx.nan;
+  const i0 = Math.min(N - 2, Math.floor(a.fi)), j0 = Math.min(N - 2, Math.floor(a.fj)), di = a.fi - i0, dj = a.fj - j0;
+  const w = [(1 - di) * (1 - dj), (1 - di) * dj, di * (1 - dj), di * dj], off = [i0 * N + j0, i0 * N + j0 + 1, (i0 + 1) * N + j0, (i0 + 1) * N + j0 + 1], out = {};
+  idx.fields.forEach((fd, f) => {
+    const arr = new Float32Array(T), base = f * N * N;
+    for (let t = 0; t < T; t++) {
+      let s = 0, ws = 0;
+      for (let c = 0; c < 4; c++) { const q = tile[(base + off[c]) * T + t]; if (q !== NAN && w[c] > 0) { s += w[c] * q; ws += w[c]; } }
+      arr[t] = ws > 1e-6 ? s / ws / fd.scale : NaN;
+    }
+    out[fd.key] = arr;
+  });
+  return out;
+}
+const inTR = (lat, lon) => lat >= 35.7 && lat <= 42.3 && lon >= 25.6 && lon <= 44.9;
+const tzOf = (lat, lon) => inTR(lat, lon) ? 3 : Math.round(lon / 15);               // yaklaşık yerel saat dilimi (saat)
+/* Bir modelin seri değerlerinden günlük özet: yerel gün sınırlarında. */
+function dailyFromSeries(idx, vals, tz) {
+  const times = idx.valid.map(s => Date.parse(s)), T = times.length, OFF = tz * 3600e3, key = ms => Math.floor((ms + OFF) / 864e5);
+  const days = new Map(), get = k => { let d = days.get(k); if (!d) days.set(k, d = { key: k, tmin: Infinity, tmax: -Infinity, rain: 0, snow: 0, gmax: 0, wmax: 0, csum: 0, cn: 0, n: 0, hours: [] }); return d; };
+  for (let i = 0; i < T; i++) {
+    const d = get(key(times[i])), t = vals.t2m ? vals.t2m[i] : NaN, u = vals.u10[i], v = vals.v10[i], w = Math.hypot(u, v) * 3.6, g = vals.gust ? vals.gust[i] * 3.6 : NaN;
+    if (Number.isFinite(t)) { d.tmin = Math.min(d.tmin, t); d.tmax = Math.max(d.tmax, t); d.n++; }
+    if (Number.isFinite(w)) d.wmax = Math.max(d.wmax, w);
+    d.gmax = Math.max(d.gmax, Number.isFinite(g) ? g : w);
+    if (vals.cloud && Number.isFinite(vals.cloud[i])) { d.csum += vals.cloud[i] / 100; d.cn++; }
+    d.hours.push({ ms: times[i], t, w, g: Number.isFinite(g) ? g : w, rate: vals.rain ? vals.rain[i] : NaN, snow: vals.snow ? vals.snow[i] : NaN, cl: vals.cloud ? vals.cloud[i] / 100 : NaN });
+  }
+  for (let i = 1; i < T; i++) {
+    const h = idx.steps[i] - idx.steps[i - 1], d = get(key(times[i] - 1));
+    if (Number.isFinite(vals.rain?.[i])) d.rain += vals.rain[i] * h;
+    if (Number.isFinite(vals.snow?.[i])) d.snow += vals.snow[i] * h;
+  }
+  const out = new Map();
+  for (const d of days.values()) if (d.n >= 2) out.set(d.key, { ...d, cloud: d.cn ? d.csum / d.cn : null });
+  return out;
+}
+async function loadModel(set, lat, lon, tz) {
+  const idx = await seriesIndex(set); if (!idx) return null;
+  const a = addr(idx, lat, lon), tile = await seriesTile(set, idx, a.tx, a.ty), vals = values(idx, tile, a);
+  return { set, run: idx.run, model: idx.model || set, days: dailyFromSeries(idx, vals, tz), cloud: !!vals.cloud };
+}
+
+/* ---------------- olasılık göstergesi ----------------
+   Gerçek bir olasılıksal (topluluk) tahmin değildir: modeller arası uyum ve vade uzadıkça azalan güvenin birleşimidir.
+   p_m = 1 - exp(-yağış/1,5) (1,5 mm ≈ %63); modellerin ortalaması, vade ile azalan bir ağırlıkla iklim tabanına (%32) çekilir. */
+const BASE_WET = 0.32;
+function wetProb(perModel, lead) {
+  const ps = perModel.filter(x => Number.isFinite(x)).map(x => 1 - Math.exp(-x / 1.5));
+  if (!ps.length) return null;
+  const mean = ps.reduce((a, b) => a + b, 0) / ps.length;
+  const spread = ps.length > 1 ? Math.max(...ps) - Math.min(...ps) : 0.35;                      // tek model: belirsizlik yüksek sayılır
+  const conf = Math.exp(-lead / 9) * (1 - 0.5 * spread);
+  const k = 0.3 + 0.7 * conf;
+  const p = BASE_WET + (mean - BASE_WET) * k;
+  return { p: clamp(Math.round(p * 20) * 5, 3, 97), conf, models: ps.length, spread };
+}
+const confLabel = c => c >= 0.6 ? 'Yüksek' : c >= 0.35 ? 'Orta' : 'Düşük';
+
+/* ---------------- Open-Meteo (yalnız 30 günlük ve sene sayfaları) ---------------- */
+async function omJson(url) { const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
+const pad = n => String(n).padStart(2, '0');
+async function climatology(lat, lon) {                                                        // son 10 yıl (2015–2024), her takvim günü ±3 gün pencere
+  const y1 = new Date().getUTCFullYear() - 1, y0 = y1 - 9;
+  const j = await omJson(`https://archive-api.open-meteo.com/v1/archive?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&start_date=${y0}-01-01&end_date=${y1}-12-31&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto`);
+  const D = j.daily, n = D.time.length, byDoy = Array.from({ length: 367 }, () => ({ tmax: [], tmin: [], p: [] }));
+  for (let i = 0; i < n; i++) {
+    const d = new Date(D.time[i] + 'T00:00:00Z'), doy = Math.floor((d - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5);
+    if (D.temperature_2m_max[i] == null) continue;
+    byDoy[doy].tmax.push(D.temperature_2m_max[i]); byDoy[doy].tmin.push(D.temperature_2m_min[i]); byDoy[doy].p.push(D.precipitation_sum[i] || 0);
+  }
+  const avg = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
+  return doy => {
+    const T1 = [], T2 = [], P = [];
+    for (let k = -3; k <= 3; k++) { const r = byDoy[((doy + k - 1 + 365) % 365) + 1]; T1.push(...r.tmax); T2.push(...r.tmin); P.push(...r.p); }
+    return { tmax: avg(T1), tmin: avg(T2), rain: avg(P), wet: P.filter(x => x >= 1).length / Math.max(1, P.length) };
+  };
+}
+async function nextYear(lat, lon) {
+  const y = new Date().getUTCFullYear() + 1;
+  const j = await omJson(`https://climate-api.open-meteo.com/v1/climate?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&start_date=${y}-01-01&end_date=${y}-12-31&models=EC_Earth3P_HR&daily=temperature_2m_mean,temperature_2m_max,temperature_2m_min,precipitation_sum`);
+  const D = j.daily, m = Array.from({ length: 12 }, () => ({ t: [], hi: [], lo: [], p: 0 }));
+  D.time.forEach((s, i) => { const mo = +s.slice(5, 7) - 1; if (D.temperature_2m_mean[i] != null) { m[mo].t.push(D.temperature_2m_mean[i]); m[mo].hi.push(D.temperature_2m_max?.[i] ?? NaN); m[mo].lo.push(D.temperature_2m_min?.[i] ?? NaN); } m[mo].p += D.precipitation_sum[i] || 0; });
+  const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN;
+  return { year: y, months: m.map(o => ({ t: avg(o.t), hi: avg(o.hi.filter(Number.isFinite)), lo: avg(o.lo.filter(Number.isFinite)), p: o.p })) };
+}
+async function pastMonths(lat, lon) {                                                         // son 10 yılın aylık ortalamaları (karşılaştırma için)
+  const y1 = new Date().getUTCFullYear() - 1, y0 = y1 - 9;
+  const j = await omJson(`https://archive-api.open-meteo.com/v1/archive?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&start_date=${y0}-01-01&end_date=${y1}-12-31&daily=temperature_2m_mean,precipitation_sum&timezone=auto`);
+  const D = j.daily, m = Array.from({ length: 12 }, () => ({ t: [], p: 0 }));
+  D.time.forEach((s, i) => { const mo = +s.slice(5, 7) - 1; if (D.temperature_2m_mean[i] != null) m[mo].t.push(D.temperature_2m_mean[i]); m[mo].p += D.precipitation_sum[i] || 0; });
+  return m.map(o => ({ t: o.t.reduce((a, b) => a + b, 0) / Math.max(1, o.t.length), p: o.p / 10 }));
+}
+
+/* ---------------- konum arama (Photon / OpenStreetMap) ---------------- */
+let place = null;
+function fmtPlace(f) {
+  const p = f.properties || {}, name = p.name || p.city || p.county || p.state || 'Konum';
+  const sub = [p.district && p.district !== name ? p.district : '', p.city && p.city !== name ? p.city : '', p.county && p.county !== name && p.county !== p.city ? p.county : '', p.state && p.state !== name ? p.state : '', p.country || ''].filter(Boolean);
+  const seen = new Set(), parts = sub.filter(x => !seen.has(x) && seen.add(x));
+  return { name, sub: parts.slice(0, 3).join(', '), lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], type: p.osm_value || p.type || '' };
+}
+async function photon(q) {
+  const u = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lat=39&lon=35&zoom=6`;
+  const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json(), seen = new Set(), out = [];
+  for (const f of j.features || []) { if (!f.geometry || f.geometry.type !== 'Point') continue; const x = fmtPlace(f), k = x.name + '|' + x.sub; if (seen.has(k)) continue; seen.add(k); out.push(x); }
+  return out;
+}
+function setupSearch() {
+  const inp = $('#fcQ'), box = $('#fcSug'); let tm = 0, seq = 0;
+  const close = () => { box.hidden = true; box.innerHTML = ''; };
+  inp.addEventListener('input', () => {
+    clearTimeout(tm); const q = inp.value.trim();
+    if (q.length < 2) return close();
+    tm = setTimeout(async () => {
+      const my = ++seq;
+      try {
+        const r = await photon(q); if (my !== seq) return;
+        box.innerHTML = r.length ? r.map((x, i) => `<button type="button" data-i="${i}" role="option"><b>${E(x.name)}</b><small>${E(x.sub)}</small></button>`).join('') : '<div class="none">Sonuç yok</div>';
+        box.hidden = false; box._r = r;
+      } catch (_) { if (my === seq) { box.innerHTML = '<div class="none">Arama şu an yapılamıyor. Bağlantını kontrol et.</div>'; box.hidden = false; } }
+    }, 280);
+  });
+  box.addEventListener('click', ev => { const b = ev.target.closest('button[data-i]'); if (!b) return; const x = box._r[+b.dataset.i]; close(); inp.value = x.name; pick(x); });
+  inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') { const b = box.querySelector('button[data-i]'); if (b) b.click(); } if (ev.key === 'Escape') close(); });
+  document.addEventListener('click', ev => { if (!ev.target.closest('.fc-search')) close(); });
+  $('#fcLoc')?.addEventListener('click', () => {
+    if (!navigator.geolocation) return toast('Tarayıcı konum özelliğini desteklemiyor.');
+    toast('Konum izni isteniyor…');
+    navigator.geolocation.getCurrentPosition(p => pick({ name: 'Konumum', sub: `${p.coords.latitude.toFixed(2)}, ${p.coords.longitude.toFixed(2)}`, lat: p.coords.latitude, lon: p.coords.longitude }), () => toast('Konum alınamadı. İzin verdiğinden emin ol.'), { timeout: 12000, maximumAge: 600000 });
+  });
+  document.querySelectorAll('[data-city]').forEach(b => b.addEventListener('click', () => { const [n, la, lo] = b.dataset.city.split('|'); pick({ name: n, sub: 'Türkiye', lat: +la, lon: +lo }); $('#fcQ').value = n; }));
+}
+let toastT = 0;
+function toast(m) { const t = $('#fcToast'); if (!t) return; t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); }
+
+/* ---------------- sayfa durumu ve çizim ---------------- */
+let cur = null, sel = 0, night = false, loadSeq = 0;
+function urlSync() { try { const u = new URL(location.href); u.searchParams.set('lat', place.lat.toFixed(3)); u.searchParams.set('lon', place.lon.toFixed(3)); u.searchParams.set('ad', place.name); history.replaceState(null, '', u.pathname + u.search); } catch (_) { /* önemsiz */ } }
+function premiumOn() { try { const s = JSON.parse(localStorage.getItem('gakmaps:settings-v7') || '{}'); return (+s.premiumUntil || 0) > Date.now(); } catch (_) { return false; } }
+function startTrial() { try { const s = JSON.parse(localStorage.getItem('gakmaps:settings-v7') || '{}'); if (s.premiumUntil) return false; s.premiumUntil = Date.now() + 7 * 864e5; localStorage.setItem('gakmaps:settings-v7', JSON.stringify(s)); return true; } catch (_) { return false; } }
+
+async function pick(x) {
+  place = x; try { localStorage.setItem('gakmaps:fc-last', JSON.stringify(x)); } catch (_) { /* önemsiz */ }
+  urlSync();
+  const my = ++loadSeq;
+  $('#fcEmpty')?.setAttribute('hidden', ''); $('#fcRes').hidden = false;
+  $('#fcRes').innerHTML = `<div class="fc-load"><span class="spin"></span>${E(x.name)} için tahmin hazırlanıyor…</div>`;
+  document.title = MODE === 'sene' ? `${x.name} Gelecek Sene Hava Ortalamaları | GakMaps` : `${x.name} ${DAYS} Günlük Hava Durumu | GakMaps`;
+  try {
+    if (MODE === 'sene') { const r = await renderYear(x); if (my !== loadSeq) return; return r; }
+    const tz = tzOf(x.lat, x.lon);
+    const sets = ['ecmwf', 'gfs', 'icon'], res = await Promise.all(sets.map(s => loadModel(s, x.lat, x.lon, tz).catch(() => null)));
+    if (my !== loadSeq) return;
+    const models = res.filter(Boolean);
+    if (!models.length) throw new Error('Tahmin serisi bulunamadı. Veri hattı henüz yayımlamamış olabilir; birkaç dakika sonra yeniden dene.');
+    let clim = null;
+    if (MODE === '30') { try { clim = await climatology(x.lat, x.lon); } catch (_) { clim = null; } if (my !== loadSeq) return; }
+    cur = build(x, models, tz, clim);
+    sel = 0; render();
+  } catch (e) {
+    if (my !== loadSeq) return;
+    $('#fcRes').innerHTML = `<div class="fc-err"><b>Tahmin yüklenemedi</b><span>${E(e.message || e)}</span></div>`;
+  }
+}
+
+function build(x, models, tz, clim) {
+  const prim = models.find(m => m.set === 'ecmwf') || models[0], now = Date.now(), OFF = tz * 3600e3, today = Math.floor((now + OFF) / 864e5);
+  const keys = [...prim.days.keys()].filter(k => k >= today).sort((a, b) => a - b);
+  const rows = [];
+  for (const k of keys) {
+    if (rows.length >= 16) break;
+    const d = prim.days.get(k), lead = k - today;
+    const per = models.map(m => m.days.get(k)?.rain).filter(v => v != null), pw = wetProb(per, lead);
+    const d2 = { ...d }, kind = classify(d2);
+    const dt = new Date(k * 864e5);                                                       // yerel gün (UTC alanlarıyla okunur)
+    rows.push({ key: k, lead, dow: dt.getUTCDay(), day: dt.getUTCDate(), mon: dt.getUTCMonth(), tmin: d.tmin, tmax: d.tmax, rain: d.rain, snow: d.snow, gmax: d.gmax, wmax: d.wmax, kind, prob: pw, hours: d.hours, cloudSrc: d.cloud != null ? 'model' : 'tahmin', n: models.filter(m => m.days.has(k)).length, climate: false });
+  }
+  // gün sayısı: 15 sayfasında en çok 15
+  let list = rows.slice(0, 15);
+  if (DAYS === 30) {
+    let lastKey = list.length ? list[list.length - 1].key : today - 1;
+    const n0 = list.length;
+    for (let i = n0; i < 30; i++) {
+      const k = lastKey + 1 + (i - n0), dt = new Date(k * 864e5), doy = Math.floor((dt - Date.UTC(dt.getUTCFullYear(), 0, 0)) / 864e5);
+      if (!clim) { list.push({ key: k, lead: k - today, dow: dt.getUTCDay(), day: dt.getUTCDate(), mon: dt.getUTCMonth(), none: true, climate: true }); continue; }
+      const c = clim(doy), kind = classify({ tmin: c.tmin, tmax: c.tmax, rain: c.wet > 0.5 ? 2 : 0, snow: c.tmax < 1 && c.wet > 0.5 ? 2 : 0, gmax: 20, cloud: clamp(0.15 + c.wet * 1.1, 0.1, 0.9) });
+      list.push({ key: k, lead: k - today, dow: dt.getUTCDay(), day: dt.getUTCDate(), mon: dt.getUTCMonth(), tmin: c.tmin, tmax: c.tmax, rain: c.rain, snow: 0, gmax: NaN, wmax: NaN, kind, prob: { p: clamp(Math.round(c.wet * 20) * 5, 3, 97), conf: 0, models: 0 }, hours: [], climate: true, n: 0 });
+    }
+  }
+  return { place: x, tz, rows: list, models, run: prim.run, cloudModel: models.some(m => m.cloud) };
+}
+
+const f0 = v => Number.isFinite(v) ? Math.round(v) : '–', f1 = v => Number.isFinite(v) ? (Math.round(v * 10) / 10).toLocaleString('tr-TR') : '–';
+function dayName(r, i) { return i === 0 ? 'Bugün' : i === 1 ? 'Yarın' : TR_DAY[r.dow]; }
+function render() {
+  const c = cur, root = $('#fcRes'), locked = MODE === '30' && !premiumOn();
+  const reg = sceneMod ? sceneMod.regionOf(c.place.lat, c.place.lon, c.place.name) : 'temperate', regName = sceneMod ? sceneMod.REGION_NAMES[reg] : '';
+  const mTxt = c.models.map(m => ({ ecmwf: 'ECMWF', gfs: 'GFS', icon: 'DWD ICON' }[m.set] || m.set)).join(', ');
+  const list = c.rows.map((r, i) => {
+    const lock = locked && i >= 15;
+    if (r.none) return `<li class="fc-day none"><div class="dn"><b>${TR_DAY[r.dow]}</b><small>${r.day} ${TR_MON_S[r.mon]}</small></div><div class="dsc">Bu gün için iklim verisi alınamadı.</div></li>`;
+    const p = r.prob ? `<span class="pp" title="${r.climate ? 'Bu tarihte son 10 yılda yağışlı gün sıklığı' : 'Yağış ihtimali göstergesi'}"><i class="dr"></i>%${r.prob.p}</span>` : '';
+    return `<li class="fc-day${i === sel ? ' on' : ''}${r.climate ? ' clim' : ''}${lock ? ' lock' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="${E(dayName(r, i))} ${r.day} ${TR_MON[r.mon]}">
+      <div class="dn"><b>${dayName(r, i)}</b><small>${r.day} ${TR_MON_S[r.mon]}</small></div>
+      <div class="ic">${icon(r.kind, 52)}</div>
+      <div class="dsc"><b>${E(ICONS[r.kind][1])}</b><small>${r.climate ? 'Normal değer, tahmin değil' : (r.rain >= 0.8 ? f1(r.rain) + ' mm yağış' : 'Yağış beklenmiyor') + (Number.isFinite(r.gmax) && r.gmax >= 40 ? ' · hamle ' + f0(r.gmax) + ' km/sa' : '')}</small></div>
+      <div class="tp"><b>${f0(r.tmax)}°</b><span>${f0(r.tmin)}°</span></div>${p}
+    </li>`;
+  }).join('');
+  const head = `<section class="fc-head"><div class="nm"><h2>${E(c.place.name)}</h2><p>${[E(c.place.sub || ''), regName ? `<span title="3D arka plan bölgesi">${E(regName)}</span>` : ''].filter(Boolean).join(' · ')}</p></div><div class="tg"><button type="button" id="fcNight" aria-pressed="${night}">${night ? 'Gece' : 'Gündüz'}</button></div></section>`;
+  const lockCard = locked ? `<div class="fc-lock"><b>16-30. günler Premium'a özel</b><span>İlk 15 gün modelden gelir ve herkese açıktır. 16-30. günler son 10 yılın aynı tarih normallerinden hesaplanır; tahmin değildir. Premium'u bu cihazda 7 gün ücretsiz deneyebilirsin (ödeme yok).</span><button type="button" id="fcTrial">7 gün ücretsiz dene</button></div>` : '';
+  root.innerHTML = head + `<ul class="fc-list" id="fcList">${list}</ul>${lockCard}
+    <div id="fcDetail" class="fc-detail"></div>
+    <p class="fc-note">Modeller: ${E(mTxt)}${c.run ? ' · çalıştırma ' + E(String(c.run).replace('T', ' ').slice(0, 16)) + ' UTC' : ''}. Gün sınırları yaklaşık yerel saate göredir (UTC${c.tz >= 0 ? '+' : ''}${c.tz}). %'ler <b>gerçek bir olasılık değil</b>; modeller arası uyum ve vade uzadıkça azalan güvenin birleşimidir: yakın günlerde uç değerlere (düşük/yüksek) gider, uzak günlerde iklim ortalamasına yaklaşır.${c.cloudModel ? '' : ' Bulutluluk, modelde bulut alanı olmadığından gün içi sıcaklık farkından ve yağıştan kestirilir.'}</p>`;
+  $('#fcList').addEventListener('click', ev => { const li = ev.target.closest('.fc-day[data-i]'); if (li) choose(+li.dataset.i); });
+  $('#fcList').addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { const li = ev.target.closest('.fc-day[data-i]'); if (li) { ev.preventDefault(); choose(+li.dataset.i); } } });
+  $('#fcNight')?.addEventListener('click', () => { night = !night; render(); });
+  $('#fcTrial')?.addEventListener('click', () => { if (startTrial()) { toast('Deneme başladı: 7 gün.'); render(); } else toast('Deneme daha önce kullanılmış. Premium için GakMaps menüsüne bak.'); });
+  detail(); applyScene();
+}
+function choose(i) { sel = i; document.querySelectorAll('.fc-day').forEach(li => li.classList.toggle('on', +li.dataset.i === i)); detail(); applyScene(); }
+function detail() {
+  const r = cur.rows[sel], box = $('#fcDetail'); if (!r || r.none) { box.innerHTML = ''; return; }
+  if (r.climate) { box.innerHTML = `<h3>${dayName(r, sel)}, ${r.day} ${TR_MON[r.mon]}</h3><p class="mu">Bu gün, son 10 yılın aynı tarih ortalamasıdır. Ortalama en yüksek ${f0(r.tmax)}°, en düşük ${f0(r.tmin)}°; yağışlı gün sıklığı %${r.prob.p}. Gerçek hava bundan belirgin biçimde ayrışabilir.</p>`; return; }
+  const hrs = (r.hours || []).filter(h => Number.isFinite(h.t)), off = cur.tz * 3600e3;
+  const rows = hrs.map(h => { const d = new Date(h.ms + off), pr = Number.isFinite(h.rate) ? h.rate : 0, kind = classify({ tmin: h.t, tmax: h.t, rain: pr * 2.5, snow: (Number.isFinite(h.snow) ? h.snow : 0) * 2.5, gmax: h.g, cloud: Number.isFinite(h.cl) ? h.cl : estCloud(r) }); return `<tr><td>${pad(d.getUTCHours())}:00</td><td>${icon(kind, 28)}</td><td><b>${f0(h.t)}°</b></td><td>${pr >= 0.1 ? f1(pr) + ' mm/sa' : '–'}</td><td>${f0(h.w)} <small>km/sa</small></td><td>${f0(h.g)}</td></tr>`; }).join('');
+  const pr = r.prob ? `<div class="pr"><div class="bar"><i style="width:${r.prob.p}%"></i></div><b>%${r.prob.p}</b><span>yağış ihtimali göstergesi · güven: ${confLabel(r.prob.conf)} · ${r.prob.models} model</span></div>` : '';
+  box.innerHTML = `<h3>${dayName(r, sel)}, ${r.day} ${TR_MON[r.mon]}</h3><p class="mu">${E(KIND_TR[r.kind] || '')}. En yüksek ${f0(r.tmax)}°, en düşük ${f0(r.tmin)}°${r.snow >= 0.2 ? `, kar ${f1(r.snow)} cm` : ''}${r.rain >= 0.8 ? `, toplam yağış ${f1(r.rain)} mm` : ''}, en güçlü hamle ${f0(r.gmax)} km/sa.</p>${pr}<div class="tw"><table><thead><tr><th>Saat</th><th></th><th>°C</th><th>Yağış</th><th>Rüzgâr</th><th>Hamle</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function applyScene() {
+  if (!scene || !cur) return; const r = cur.rows[sel]; if (!r || r.none) return;
+  const reg = sceneMod.regionOf(cur.place.lat, cur.place.lon, cur.place.name);
+  const cloudMap = { gunesli: 0.05, parcali: 0.3, cokbulutlu: 0.55, bulutlu: 0.8, kara: 1 };
+  scene.set({ region: reg, name: cur.place.name, code: r.kind, hour: night ? 23 : 14, cloud: cloudMap[r.kind], wind: r.wmax, gust: r.gmax, tempC: (r.tmax + r.tmin) / 2, snowCm: r.snow });
+}
+
+/* ---------------- gelecek sene ortalamaları ---------------- */
+async function renderYear(x) {
+  const [ny, past] = await Promise.all([nextYear(x.lat, x.lon), pastMonths(x.lat, x.lon).catch(() => null)]);
+  const ts = ny.months.map(m => m.t).filter(Number.isFinite), lo = Math.min(...ts, 0), hi = Math.max(...ts), pm = Math.max(...ny.months.map(m => m.p), 1);
+  const rows = ny.months.map((m, i) => {
+    const dT = past && Number.isFinite(m.t) ? m.t - past[i].t : null, dP = past ? m.p - past[i].p : null;
+    const w = Number.isFinite(m.t) ? clamp((m.t - lo) / Math.max(1, hi - lo), 0.04, 1) * 100 : 0;
+    return `<tr><th scope="row">${TR_MON[i]}</th><td class="bt"><i style="width:${w.toFixed(0)}%"></i><b>${f1(m.t)}°</b></td><td>${f0(m.hi)}° / ${f0(m.lo)}°</td><td class="bp"><i style="width:${(m.p / pm * 100).toFixed(0)}%"></i><b>${f0(m.p)} mm</b></td><td class="dl">${dT == null ? '–' : (dT >= 0 ? '+' : '') + f1(dT) + '°'}<small>${dP == null ? '' : (dP >= 0 ? '+' : '') + f0(dP) + ' mm'}</small></td></tr>`;
+  }).join('');
+  const yearT = ny.months.reduce((a, m) => a + (Number.isFinite(m.t) ? m.t : 0), 0) / 12, yearP = ny.months.reduce((a, m) => a + m.p, 0);
+  $('#fcRes').innerHTML = `<section class="fc-head"><div class="nm"><h2>${E(x.name)}</h2><p>${[E(x.sub || ''), ny.year + ' yılı'].filter(Boolean).join(' · ')}</p></div></section>
+  <div class="fc-sum"><div><small>Yıllık ortalama sıcaklık</small><b>${f1(yearT)}°C</b></div><div><small>Yıllık toplam yağış</small><b>${f0(yearP)} mm</b></div></div>
+  <div class="tw"><table class="fc-year"><thead><tr><th>Ay</th><th>Ortalama sıcaklık</th><th>Ort. en yüksek / en düşük</th><th>Yağış</th><th>Son 10 yıla göre</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="fc-note">Bunlar ${ny.year} yılının <b>hava tahmini değildir</b>; iklim modeli (EC-Earth3P-HR, CMIP6 HighResMIP) projeksiyonunun aylık ortalamalarıdır. Tek bir günün ya da ayın gerçek havası bu değerlerden belirgin biçimde ayrışır. Karşılaştırma sütunu, aynı konumun 2015-2024 ERA5 ortalamasına farktır. Veri: Open-Meteo (CC BY 4.0).</p>`;
+}
+
+/* ---------------- açılış ---------------- */
+async function init() {
+  setupSearch();
+  const q = new URLSearchParams(location.search), la = parseFloat(q.get('lat')), lo = parseFloat(q.get('lon'));
+  let start = null;
+  if (Number.isFinite(la) && Number.isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180) start = { name: (q.get('ad') || 'Seçili konum').slice(0, 60), sub: '', lat: la, lon: lo };
+  else { try { const s = JSON.parse(localStorage.getItem('gakmaps:fc-last') || 'null'); if (s && Number.isFinite(s.lat) && Number.isFinite(s.lon)) start = s; } catch (_) { /* yok */ } }
+  if (MODE !== 'sene') await loadScene();
+  if (start) { $('#fcQ').value = start.name; pick(start); }
+}
+init();

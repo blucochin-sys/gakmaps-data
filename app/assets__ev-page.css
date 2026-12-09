@@ -227,3 +227,5 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
   .ev-hero.sm{height:30vh;min-height:200px}
   .evs .ev-body{min-height:0}
 }
+.ev-h3{font-size:15px;margin:18px 0 2px;letter-spacing:-.1px;color:#e6edf8}
+a.evc{text-decoration:none;color:inherit}a.evc:hover{border-color:rgba(255,255,255,.3)}
