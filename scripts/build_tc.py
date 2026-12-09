@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kasırga Takipçisi verisi (v19): NOAA NCEI IBTrACS "ACTIVE" listesinden aktif tropikal siklonları site/tc/active.json olarak yazar.
+"""Kasırga Takipçisi verisi (v20): NOAA NCEI IBTrACS "ACTIVE" listesinden aktif tropikal siklonları site/tc/active.json olarak yazar.
 
 IBTrACS ACTIVE: son 7 günde etkin olan fırtınalar (NHC, JTWC, JMA, IMD, Météo-France, BoM, Fiji vb. kurumların geçici en iyi izi).
 Tarayıcı CORS sorunu yaşamasın diye veri burada, sunucu tarafında alınır ve kendi sitemizden sunulur.
@@ -22,8 +22,14 @@ URLS = [
     "https://www.ncei.noaa.gov/data/international-best-track-archive-for-climate-stewardship-ibtracs/v04r01/access/csv/ibtracs.ACTIVE.list.v04r01.csv",
     "https://www.ncei.noaa.gov/data/international-best-track-archive-for-climate-stewardship-ibtracs/v04r00/access/csv/ibtracs.ACTIVE.list.v04r00.csv",
 ]
+# ACTIVE listesi alınamaz ya da boş çıkarsa: son 3 yılın tam listesi (büyük dosya), yalnız son 7 günde etkin olanlar alınır
+URLS_FALLBACK = [
+    "https://www.ncei.noaa.gov/data/international-best-track-archive-for-climate-stewardship-ibtracs/v04r01/access/csv/ibtracs.last3years.list.v04r01.csv",
+    "https://www.ncei.noaa.gov/data/international-best-track-archive-for-climate-stewardship-ibtracs/v04r00/access/csv/ibtracs.last3years.list.v04r00.csv",
+]
+MAX_AGE_H = 7 * 24
 BASINS = {"NA": "Kuzey Atlantik", "EP": "Doğu Pasifik", "WP": "Batı Pasifik", "NI": "Kuzey Hint Okyanusu", "SI": "Güney Hint Okyanusu", "SP": "Güney Pasifik", "SA": "Güney Atlantik"}
-ACTIVE_HOURS = 36            # son nokta bundan eskiyse "sona erdi" sayılır
+ACTIVE_HOURS = 48            # son nokta bundan eskiyse "sona erdi" sayılır
 MAX_TRACK = 90
 
 
@@ -99,6 +105,8 @@ def parse(text, now=None):
         peak = max((p["kt"] for p in pts if p["kt"] is not None), default=None)
         name = last["name"] if last["name"] and last["name"].upper() != "NOT_NAMED" else "Adsız"
         age_h = (now - last["t"]).total_seconds() / 3600
+        if age_h > MAX_AGE_H:
+            continue
         step = max(1, len(pts) // MAX_TRACK)
         trk = [[round(p["lat"], 2), round(p["lon"], 2), None if p["kt"] is None else round(p["kt"]), p["t"].strftime("%Y-%m-%dT%H:%MZ")] for p in pts[::step]]
         if trk[-1][3] != last["t"].strftime("%Y-%m-%dT%H:%MZ"):
@@ -139,9 +147,18 @@ def main(argv=None):
     try:
         if a.csv:
             text, src = Path(a.csv).read_text(encoding="utf-8"), a.csv
+            storms = parse(text)
         else:
-            text, src = fetch(URLS)
-        storms = parse(text)
+            storms = []
+            try:
+                text, src = fetch(URLS)
+                storms = parse(text)
+            except Exception as e:                                      # noqa: BLE001
+                log(f"ACTIVE kullanılamadı: {e!r}")
+            if not storms:
+                log("ACTIVE boş ya da alınamadı; last3years deneniyor")
+                text, src = fetch(URLS_FALLBACK)
+                storms = parse(text)
     except Exception as e:                                              # noqa: BLE001
         log(f"atlandı: {e!r}")
         return 0

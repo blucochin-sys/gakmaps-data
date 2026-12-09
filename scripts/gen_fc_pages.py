@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GakMaps 15/30 günlük hava durumu, gelecek sene ortalamaları ve İklim Nedir? sayfaları üreticisi (v19).
+"""GakMaps 15/30 günlük hava durumu, gelecek sene ortalamaları ve İklim Nedir? sayfaları üreticisi (v20).
 
 Sayfalar: /15-gunluk-hava-durumu/, /30-gunluk-hava-durumu/, /gelecek-sene-ortalamalari/, /iklim-nedir/
 Düz adla app/ içine yazılır; build_grib.nest_flat_app_files iç içe klasöre taşır. Statik metin arama motorları ve yapay zeka tarayıcıları içindir;
@@ -171,7 +171,7 @@ def page_15():
 FAQ30 = [
     ("30 günlük hava durumu neden Premium?", "30 günlük görünüm, ilk 15 günü modelden, 16-30. günleri ise son 10 yılın aynı tarih normallerinden birleştirir. Ek veri çekimi ve hesap gerektirdiği için Premium özelliğidir. Premium'u bu cihazda 7 gün ücretsiz deneyebilirsin."),
     ("16-30. günler gerçek tahmin mi?", "Hayır. Günlük hava durumunu 15 günün ötesinde bilimsel olarak öngörmek mümkün değildir. 16-30. günler, o tarih için son 10 yılın ortalama sıcaklığını ve yağışlı gün sıklığını gösterir. Gerçek hava bu değerlerden belirgin biçimde ayrışabilir."),
-    ("Veriler nereden geliyor?", "İlk 15 gün ECMWF, GFS ve DWD ICON model serilerinden; iklim normalleri Open-Meteo üzerinden ERA5 yeniden analizinden gelir (CC BY 4.0)."),
+    ("Veriler nereden geliyor?", "İlk 15 gün ECMWF, GFS ve DWD ICON model serilerinden; iklim normalleri NASA POWER'dan (gözlem ve yeniden analiz, kamu malı) gelir."),
 ]
 
 
@@ -188,7 +188,7 @@ def page_30():
 <p>İlk 15 gün, 15 günlük sayfadaki gibi ECMWF, GFS ve ICON model serilerinden gelir. 16. günden itibaren satırlar kesikli çerçeveyle gösterilir ve o takvim gününün son 10 yıldaki (artı eksi 3 gün) ortalama en yüksek ve en düşük sıcaklığını, yağış miktarını ve yağışlı gün sıklığını verir. Bu bir tahmin değil, bir normaldir; soğuk ya da sıcak bir dalga bu değerleri kolayca aşabilir.</p></section>
 <section><h2>Simgeler</h2><p>Simgeler 15 günlük sayfayla aynıdır; iklim normali satırlarında ortalama sıcaklık ve yağışlı gün sıklığından seçilir.</p>{icon_table()}</section>
 {faq_html(FAQ30)}
-<section><h2>Kaynak</h2><p>İklim normali: Open-Meteo Historical Weather API (ERA5, Copernicus). Veri CC BY 4.0 lisanslıdır; Open-Meteo.com ve Copernicus kaynak olarak gösterilir.</p></section>
+<section><h2>Kaynak</h2><p>İklim normali: NASA POWER günlük verisi (power.larc.nasa.gov, kamu malı). Kaynak olarak NASA POWER gösterilir.</p></section>
 </div>
 {foot()}
 <script type="module" src="../assets/fc.js"></script>
@@ -199,8 +199,8 @@ def page_30():
 
 
 FAQY = [
-    ("Gelecek sene ortalamaları yıllık hava tahmini mi?", "Hayır. Bir iklim modelinin gelecek yıl için ürettiği aylık ortalama sıcaklık ve toplam yağıştır. Belirli bir günün ya da ayın gerçek havasını kestirmez."),
-    ("Hangi model kullanılıyor?", "Open-Meteo iklim arayüzünden EC-Earth3P-HR (CMIP6 HighResMIP) modeli. Karşılaştırma için aynı konumun son 10 yıllık ERA5 ortalamaları kullanılır."),
+    ("Gelecek sene ortalamaları yıllık hava tahmini mi?", "Hayır. Son 15 yılın aylık ortalamasına yıllık ısınma eğilimi eklenerek hesaplanan istatistiksel bir beklentidir; iklim modeli çıktısı değildir. Belirli bir günün ya da ayın gerçek havasını kestirmez."),
+    ("Hangi veri kullanılıyor?", "NASA POWER aylık gözlem ve yeniden analiz verisi (son 15 yıl). Karşılaştırma için aynı konumun son 10 yıllık ortalaması kullanılır."),
     ("Neden son 10 yıla göre fark gösteriliyor?", "Aylık ortalama tek başına anlam taşımaz; aynı ayın yakın geçmişteki ortalamasından kaç derece sıcak ya da kaç mm yağışlı olduğunu görmek eğilimi gösterir."),
 ]
 
@@ -209,16 +209,16 @@ def page_year():
     slug = "gelecek-sene-ortalamalari"
     url = f"{BASE}/{slug}/"
     title = "Gelecek Sene Hava Ortalamaları: Aylık Sıcaklık ve Yağış Projeksiyonu | GakMaps"
-    desc = "Seçtiğin şehir, ilçe ya da köy için gelecek yılın aylık ortalama sıcaklık ve yağış projeksiyonu; son 10 yılla karşılaştırma. İklim modeli çıktısıdır, hava tahmini değildir."
+    desc = "Seçtiğin şehir, ilçe ya da köy için gelecek yılın aylık ortalama sıcaklık ve yağış beklentisi; son 10 yılla karşılaştırma. İstatistiksel bir beklentidir, hava tahmini değildir."
     ldj = crumbs("Gelecek Sene Ortalamaları", slug) + faq_ld(FAQY)
     body = head(title, desc, url, ldj, False) + '<body class="fc" data-mode="sene">\n' + top(slug)
-    body += tool("Gelecek Sene Ortalamaları", "Seçtiğin yerin gelecek yılki aylık ortalama sıcaklık ve yağış projeksiyonu. Bu bir hava tahmini değil, iklim modeli ortalamasıdır.", "sene").replace('class="fc-wrap"', 'class="fc-wrap wide"')
+    body += tool("Gelecek Sene Ortalamaları", "Seçtiğin yerin gelecek yılki aylık ortalama sıcaklık ve yağış beklentisi. Bu bir hava tahmini değil, istatistiksel bir beklentidir.", "sene").replace('class="fc-wrap"', 'class="fc-wrap wide"')
     body += f"""<div class="fc-info">
 <section><h2>Bu sayfa neyi gösterir?</h2>
-<p>Her ay için ortalama sıcaklık, ortalama en yüksek ve en düşük sıcaklık ile toplam yağış gösterilir. Değerler bir iklim modelinin aylık ortalamalarıdır ve aynı konumun 2015-2024 ortalamasıyla karşılaştırılır. Tek bir günün havasını söylemez; sezonun genel eğilimini, örneğin gelecek yazın son yıllara göre daha sıcak ya da daha kurak geçip geçmeyeceğini görmek için kullanılır.</p></section>
-<section><h2>Sınırlar</h2><ul><li>İklim modelleri günlük havayı değil, uzun dönem ortalamalarını çözer. Tek bir yıl için aylık değerler bile belirgin sapma gösterebilir.</li><li>Model çözünürlüğü kabadır; kıyı, vadi ve dağ gibi yerel etkiler tam yansımaz.</li><li>Yağış toplamları sıcaklığa göre daha belirsizdir.</li></ul></section>
+<p>Her ay için ortalama sıcaklık, ortalama en yüksek ve en düşük sıcaklık ile toplam yağış gösterilir. Değerler son 15 yılın aylık ortalamasına yıllık ısınma eğilimi eklenerek hesaplanır ve aynı konumun son 10 yıllık ortalamasıyla karşılaştırılır. Tek bir günün havasını söylemez; sezonun genel eğilimini, örneğin gelecek yazın son yıllara göre daha sıcak ya da daha kurak geçip geçmeyeceğini görmek için kullanılır.</p></section>
+<section><h2>Sınırlar</h2><ul><li>İstatistiksel beklenti günlük havayı değil, uzun dönem ortalamalarını gösterir. Tek bir yıl için aylık değerler bile belirgin sapma gösterebilir.</li><li>Veri ızgarası kabadır; kıyı, vadi ve dağ gibi yerel etkiler tam yansımaz.</li><li>Yağış toplamları sıcaklığa göre daha belirsizdir.</li></ul></section>
 {faq_html(FAQY)}
-<section><h2>Kaynak</h2><p>Open-Meteo Climate API (CMIP6 HighResMIP, EC-Earth3P-HR) ve Historical Weather API (ERA5, Copernicus). CC BY 4.0; kaynak: Open-Meteo.com.</p></section>
+<section><h2>Kaynak</h2><p>NASA POWER aylık verisi (power.larc.nasa.gov, kamu malı).</p></section>
 </div>
 {foot()}
 <script type="module" src="../assets/fc.js"></script>

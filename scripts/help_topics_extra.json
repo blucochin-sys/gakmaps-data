@@ -86,13 +86,13 @@
    [
     "30 günlük sayfa",
     [
-     "İlk 15 gün model tahminidir. 16 ile 30. günler tahmin değil, son 10 yılın aynı tarihlerindeki ortalamalarıdır (Open-Meteo, ERA5, CC BY 4.0). Bu günler Premium ile açılır; 7 günlük ücretsiz deneme sunulur."
+     "İlk 15 gün model tahminidir. 16 ile 30. günler tahmin değil, son 10 yılın aynı tarihlerindeki ortalamalarıdır (NASA POWER, kamu malı). Bu günler Premium ile açılır; 7 günlük ücretsiz deneme sunulur."
     ]
    ],
    [
     "Gelecek Sene Ortalamaları",
     [
-     "Aylık ortalama sıcaklık ve yağış, iklim modeli (CMIP6) çıktısından gelir ve son yıllarla karşılaştırılır. Bunlar hava tahmini değil, iklim eğilimidir."
+     "Aylık ortalama sıcaklık ve yağış, son 15 yılın NASA POWER ortalamasına yıllık ısınma eğilimi eklenerek hesaplanır ve son 10 yılla karşılaştırılır. Bunlar hava tahmini değil, istatistiksel beklentidir; iklim modeli çıktısı değildir."
     ]
    ],
    [
