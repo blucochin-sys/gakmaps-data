@@ -54,6 +54,7 @@ GEFS_STEPS = list(range(0, 121, 3))                                 # 41 adım
 FIELDS = {
     "msl":    dict(unit="hPa",  scale=10,  off=0,    grid=0.5, src="ecmwf", mean=(990, 1030),  prio=100),
     "t850":   dict(unit="°C",   scale=10,  off=1000, grid=0.5, src="ecmwf", mean=(-12, 18),    prio=95),
+    "z850":   dict(unit="dam",  scale=10,  off=0,    grid=0.5, src="ecmwf", mean=(110, 160),   prio=94),
     "shear":  dict(unit="m/s",  scale=10,  off=0,    grid=0.5, src="ecmwf", mean=(3, 40),      prio=90),
     "sst":    dict(unit="°C",   scale=10,  off=100,  grid=0.25, src="ecmwf", mean=(5, 25),      prio=92),
     "fdelta": dict(unit="°C",   scale=10,  off=500,  grid=0.5, src="ecmwf", mean=(-12, 6),     prio=88),
@@ -212,12 +213,12 @@ def feels_like(t, td, ws):
 EC_WANT = {
     ("2t", "sfc", ""): "t2m", ("2d", "sfc", ""): "d2m", ("10u", "sfc", ""): "u10", ("10v", "sfc", ""): "v10",
     ("msl", "sfc", ""): "msl", ("skt", "sfc", ""): "skt", ("ptype", "sfc", ""): "ptype",
-    ("t", "pl", "850"): "t850", ("u", "pl", "500"): "u500", ("v", "pl", "500"): "v500",
+    ("t", "pl", "850"): "t850", ("gh", "pl", "850"): "z850", ("u", "pl", "500"): "u500", ("v", "pl", "500"): "v500",
 }
 
 
 def ec_keys_for(step):
-    k = {"t2m", "d2m", "u10", "v10", "msl", "t850", "u500", "v500"}
+    k = {"t2m", "d2m", "u10", "v10", "msl", "t850", "z850", "u500", "v500"}
     if step <= EC_PTYPE_MAX:
         k.add("ptype")
     if step in EC_SST_STEPS:
@@ -290,6 +291,13 @@ def ec_step_fields(msgs, step):
     if "t850" in dec:
         m = dec["t850"]; m["values"] = m["values"] - 273.15
         out["t850"] = to_grid(m, FIELDS["t850"]["grid"])
+    if "z850" in dec:                                              # 850 hPa jeopotansiyel yükseklik (dam); ECMWF "gh" gpm verir
+        m = dec["z850"]; v = np.asarray(m["values"], dtype=np.float64)
+        fin = v[np.isfinite(v)]
+        if fin.size and float(fin.mean()) > 5000:                  # m²/s² (z) gelmişse metreye çevir
+            v = v / 9.80665
+        m["values"] = v / 10.0
+        out["z850"] = to_grid(m, FIELDS["z850"]["grid"])
     if {"u500", "v500", "u10", "v10"} <= set(dec):
         g = {k: to_grid(dec[k], FIELDS["shear"]["grid"]) for k in ("u500", "v500", "u10", "v10")}
         out["shear"] = np.hypot(g["u500"] - g["u10"], g["v500"] - g["v10"]).astype(np.float32)
@@ -346,14 +354,14 @@ def build_ecmwf(run, sources, workers, now):
         except Exception as e:
             return None, e
 
-    res = {k: {} for k in ("msl", "t850", "shear", "fdelta", "ptype", "sst")}
+    res = {k: {} for k in ("msl", "t850", "z850", "shear", "fdelta", "ptype", "sst")}
     failed, t0 = [], time.time()
     for i, (s, (f, err)) in enumerate(be.prefetch(work, steps, workers, workers * 2), 1):
         if err is not None:
             failed.append(s)
             log(f"  T+{s} alınamadı: {err}")
             continue
-        for k in ("msl", "t850", "shear", "fdelta", "ptype"):
+        for k in ("msl", "t850", "z850", "shear", "fdelta", "ptype"):
             if k in f:
                 res[k][s] = f[k]
         if "_skt" in f and swh is not None:
