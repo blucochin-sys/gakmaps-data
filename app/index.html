@@ -476,6 +476,11 @@ html,body,.leaflet-container{background:#0a1220}
 #mapStatus{background:rgba(8,14,26,.96);border-color:var(--bd2);color:#c7d3e6;font-size:12px}
 #mapStatus.warn{color:#fcd34d}
 .label-tiles{opacity:.55}
+.geo-lbl{pointer-events:none}.geo-lbl span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-weight:700;text-transform:uppercase;color:#fff;letter-spacing:.34em;
+  text-shadow:0 0 2px #000,0 0 4px #000,0 0 8px rgba(0,0,0,.95),0 1px 12px rgba(0,0,0,.9);font-size:calc(7px + var(--gz,3) * 3.4px)}
+.geo-lbl.geo-o span{color:#cfe6ff;font-weight:600;letter-spacing:.28em;font-size:calc(6px + var(--gz,3) * 2.6px)}
+.geo-lbl.geo-c span{opacity:.96}
+
 #sidebar{gap:8px;padding:10px 8px}
 .lbtn{gap:2px;padding:3px 0 0}
 .lbtn .lb{font-size:8.4px;line-height:1.05;max-width:52px;white-space:normal;letter-spacing:0;color:#9db0cc}
@@ -1032,7 +1037,7 @@ body.rtl #menuPanel img.fl{margin-right:0;margin-left:8px}
   </div>
   <div id="attrib">
     <span id="attribData">Hava verisi yükleniyor…</span>
-    <span id="attribCred">GakMaps v19 · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
+    <span id="attribCred">GakMaps v20 · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
   </div>
 </div>
 
@@ -1316,6 +1321,7 @@ function initMap() {
   map.createPane('labelsPane');                                // koyu altlığın yer adları: hava renklerinin ÜSTÜNDE
   map.getPane('labelsPane').style.zIndex = '480';
   map.getPane('labelsPane').style.pointerEvents = 'none';
+  initGeoLabels();
 
   // Do NOT use tile.openstreetmap.org as a local file:// page has no normal HTTP Referer.
   // Some OSM blocks are returned as normal images, so Leaflet's tileerror event never fires.
@@ -3473,7 +3479,7 @@ const GLForecastLayer = L.Layer.extend({
     return ev;
   },
   _zStart: function () { this._zm = true; },
-  _zEnd: function () { this._zm = false; },
+  _zEnd: function () { this._zm = false; this._zoomContEnd(); },
   _onMoveEnd: function (e) {
     this._zm = false; this._fk = '';
     if (this._qLow) { this._qLow = false; this._maskKey = ''; this._maskBase = ''; }         // v13: zum sırasında düşük çözünürlük / göl atlanmıştı; şimdi tam kalite bir kez çizilir
@@ -3481,6 +3487,7 @@ const GLForecastLayer = L.Layer.extend({
   },
   _onMove: function (e) {
     const map = this._map;
+    if (this._zc) return;
     if (e && e.flyTo && map) {                                                                 // v13: ülkeye uçuşta altlıkla aynı karede çiz (bir kare gecikme = kayma)
       let key = '';
       try { const po = map.getPixelBounds().min; key = map._zoom + '|' + po.x + '|' + po.y; } catch (_) {}
@@ -3493,13 +3500,49 @@ const GLForecastLayer = L.Layer.extend({
     if (this._raf) return;
     this._raf = requestAnimationFrame(() => { this._raf = 0; if (this._map) this._reset(); });
   },
+  /* v20: yakınlaştırma sırasında katman, eski kareyi CSS ile büyütüp küçültmek yerine animasyonun HER KARESİNDE kesirli zoom ile yeniden çizilir
+     (eski yöntem uzaklaşırken katmanı ekranın ortasında küçük bir dikdörtgene çevirip bozuk gösteriyordu). Maske isteyen katmanlar (kar, dalga, deniz) eski yöntemle kalır. */
+  _contOk: function () {
+    const m = glModeFor(state.layer);
+    if (m < 0 || m === 3 || m === 5) return false;
+    if (m >= 8 && auxMaskKind()) return false;
+    return !!(this._gl && this._gridRef);
+  },
   _animateZoom: function (e) {
     try {
       const map = this._map, scale = map.getZoomScale(e.zoom);
       const nw = this._nw || map.containerPointToLatLng([0, 0]);
       const offset = map._latLngToNewLayerPoint(nw, e.zoom, e.center);
+      if (this._contOk() && window.DOMMatrixReadOnly) { this._zoomCont(scale, offset); return; }
       L.DomUtil.setTransform(this._canvas, offset, scale);
     } catch (_) {}
+  },
+  _zoomCont: function (scale, offset) {
+    const map = this._map, c = this._canvas, pp = map._getMapPanePos(), o0 = map.getPixelBounds().min;
+    let P = this._zp;
+    if (!P) { P = this._zp = L.DomUtil.create('div', 'leaflet-zoom-animated'); P.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:1px;visibility:hidden;pointer-events:none'; map.getPane(this.options.pane).appendChild(P); }
+    P.style.transition = 'none'; L.DomUtil.setTransform(P, L.point(-pp.x, -pp.y), 1); void P.offsetWidth; P.style.transition = '';
+    L.DomUtil.setTransform(P, offset, scale);
+    c.style.transition = 'none'; L.DomUtil.setTransform(c, L.point(-pp.x, -pp.y), 1);
+    this._zc = { z0: map.getZoom(), ox: o0.x, oy: o0.y, px: pp.x, py: pp.y };
+    if (this._zraf) cancelAnimationFrame(this._zraf);
+    const loop = () => {
+      const zc = this._zc; if (!zc || !this._map) { this._zraf = 0; return; }
+      try {
+        const t = getComputedStyle(P).transform;
+        if (t && t !== 'none') {
+          const m = new DOMMatrixReadOnly(t), s = m.a;
+          if (s > 0 && Number.isFinite(s)) { this._view = { z: zc.z0 + Math.log2(s), org: { x: zc.ox * s - zc.px - m.e, y: zc.oy * s - zc.py - m.f } }; this._draw(); }
+        }
+      } catch (_) {}
+      this._zraf = requestAnimationFrame(loop);
+    };
+    this._zraf = requestAnimationFrame(loop);
+  },
+  _zoomContEnd: function () {
+    if (this._zraf) cancelAnimationFrame(this._zraf);
+    this._zraf = 0; this._zc = null; this._view = null;
+    if (this._canvas) this._canvas.style.transition = '';
   },
   redraw: function () { if (this._map) this._draw(); return this; },
   _reset: function () {
@@ -3689,9 +3732,9 @@ const GLForecastLayer = L.Layer.extend({
     if (!T || mode < 0) return;
     if (!(mode === 0 ? T.rain : mode <= 2 ? (T.rain && T.gust && T.capeJ) : mode === 3 ? T.snowNew : mode === 5 ? T.wave : mode === 6 ? T.wind : mode === 7 ? T.gust : mode >= 8 ? T[state.layer] : T.temp)) return;
     if (this._gridRef !== grid || this._modeRef !== mode || this._verRef !== (grid.glVer || 0) || (mode === 7 && this._gHR !== !!(T.gustRatio && HR_OK && hrCurrent(false)))) this._upload(grid, mode);
-    const zoom = map.getZoom(), lut = getLayerLut(mode >= 8 ? state.layer : GL_MODE_KEYS[mode], zoom);
+    const V = this._view, zoom = V ? V.z : map.getZoom(), lut = getLayerLut(mode >= 8 ? state.layer : GL_MODE_KEYS[mode], V ? Math.round(V.z) : zoom);
     if (this._lutRef !== lut) this._uploadLut(lut);
-    const world = map.options.crs.scale(zoom), org = map.getPixelBounds().min, U = this._u;
+    const world = V ? 256 * Math.pow(2, V.z) : map.options.crs.scale(zoom), org = V ? V.org : map.getPixelBounds().min, U = this._u;
     const lon0 = org.x / world * 360 - 180, my0 = 180 * (1 - 2 * org.y / world), dpp = 360 / world;
     const merc = !!grid.merc, wrap = !!grid.wrapLon, lonStep = grid.spec.lonStep, latStep = grid.spec.latStep;
     const xBase = (((lon0 - grid.minLon) % 360) + 360) % 360, cell = 22;
@@ -6456,14 +6499,28 @@ function goBounds(b, mode, maxZoom) {
   goView((sw.lat + ne.lat) / 2, (sw.lng + ne.lng) / 2, z, mode);
 }
 
-/* ---------- Arama: yerel + Open-Meteo geocoding + Photon, Türkçe karakter duyarsız, klavye ile gezinme ---------- */
-const GEO_CACHE = new Map();
-async function geoOpenMeteo(q, signal) {
-  const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=${geoLang()}&format=json`, { signal });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  const d = await r.json();
-  return (d.results || []).map(x => ({ n: x.name, lat: x.latitude, lon: x.longitude, sub: [x.admin2, x.admin1, x.country].filter((v, i, a) => v && v !== x.name && a.indexOf(v) === i).join(', '), z: x.feature_code === 'PPLC' || (x.population || 0) > 3e5 ? 9 : 11, pop: x.population || 0, cc: x.country_code, src: 'om' }));
+/* ---------- Arama: yerel + Photon, Türkçe karakter duyarsız, klavye ile gezinme ---------- */
+/* v20: kıta ve okyanus adları (Esri referans karoları bunları düşük yakınlaştırmada göstermez). Harf aralıklı büyük harf, koyu halo ile her renkte okunur. */
+const GEO_LBL = [
+  ['c', 47, -102, 'Kuzey Amerika', 'North America'], ['c', -13, -60, 'Güney Amerika', 'South America'], ['c', 52, 17, 'Avrupa', 'Europe'], ['c', 52, 95, 'Asya', 'Asia'],
+  ['c', 6, 20, 'Afrika', 'Africa'], ['c', -25, 134, 'Avustralya', 'Australia'], ['c', -80, 40, 'Antarktika', 'Antarctica'], ['c', 72, -42, 'Grönland', 'Greenland'],
+  ['o', 28, -42, 'Atlas Okyanusu', 'Atlantic Ocean'], ['o', -22, -14, 'Atlas Okyanusu', 'Atlantic Ocean'], ['o', 26, -150, 'Pasifik Okyanusu', 'Pacific Ocean'],
+  ['o', -22, -125, 'Pasifik Okyanusu', 'Pacific Ocean'], ['o', 18, 165, 'Pasifik Okyanusu', 'Pacific Ocean'], ['o', -14, 82, 'Hint Okyanusu', 'Indian Ocean'],
+  ['o', 84, 20, 'Arktik Okyanusu', 'Arctic Ocean'], ['o', -62, 110, 'Güney Okyanusu', 'Southern Ocean'], ['o', -62, -100, 'Güney Okyanusu', 'Southern Ocean'],
+];
+let geoLblLayer = null;
+function initGeoLabels() {
+  if (geoLblLayer) return;
+  geoLblLayer = L.layerGroup();
+  const en = !!(settings.lang && settings.lang !== 'tr');
+  for (const [k, la, lo, tr, enn] of GEO_LBL) for (const off of [-360, 0, 360]) {
+    geoLblLayer.addLayer(L.marker([la, lo + off], { pane: 'labelsPane', interactive: false, keyboard: false,
+      icon: L.divIcon({ className: 'geo-lbl geo-' + k, html: '<span>' + (en ? enn : tr) + '</span>', iconSize: [0, 0] }) }));
+  }
+  const upd = () => { const z = map.getZoom(), on = z >= 2 && z <= 5.5; if (on && !map.hasLayer(geoLblLayer)) geoLblLayer.addTo(map); else if (!on && map.hasLayer(geoLblLayer)) map.removeLayer(geoLblLayer); map.getContainer().style.setProperty('--gz', String(Math.max(2, Math.min(5.5, z)))); };
+  map.on('zoomend', upd); upd();
 }
+const GEO_CACHE = new Map();
 async function geoPhoton(q, signal) {
   const c = map ? map.getCenter() : { lat: 39, lng: 35 };
   const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lat=${c.lat.toFixed(2)}&lon=${clamp(c.lng, -180, 180).toFixed(2)}${photonLang()}`, { signal });
@@ -6501,14 +6558,13 @@ function geoMerge(local, remote, q) {
 async function geoSearch(q, my, getSeq, onPartial) {
   const key = trFold(q);
   if (GEO_CACHE.has(key)) return GEO_CACHE.get(key);
-  const tasks = [geoOpenMeteo, geoPhoton].map(fn => (async () => {
+  const tasks = [geoPhoton].map(fn => (async () => {
     const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 6500);
     try { return await fn(q, ctl.signal); } catch (_) { return []; } finally { clearTimeout(tm); }
   })());
-  const [om, ph] = await Promise.all(tasks);
+  const [ph] = await Promise.all(tasks);
   if (my !== getSeq()) return null;
-  om.sort((a, b) => (b.pop || 0) - (a.pop || 0));
-  const res = geoMerge(geoLocal(q), om.concat(ph), q);
+  const res = geoMerge(geoLocal(q), ph, q);
   if (res.length > 1) { GEO_CACHE.set(key, res); if (GEO_CACHE.size > 60) GEO_CACHE.delete(GEO_CACHE.keys().next().value); }
   return res;
 }
@@ -7743,7 +7799,7 @@ function renderSourcesView() {
     ${row('Ozon tabakası, sis (görüş)', 'ECMWF IFS toplam ozon kolonu ve yüzey görüş mesafesi.')}
     ${row('Radar', 'RainViewer (gerçek zamanlı yağış radarı).')}
     ${row('Harita altlığı ve sınırlar', 'Esri, OpenStreetMap katkıcıları, Natural Earth.')}
-    ${row('Yer arama', 'Open-Meteo Geocoding ve Photon (OpenStreetMap). Bayraklar: flag-icons (MIT).')}`;
+    ${row('Yer arama', 'Photon (OpenStreetMap). Bayraklar: flag-icons (MIT).')}`;
 }
 function renderHelpView() {
   const row = (t, d) => `<div class="mrow" style="display:block"><b>${t}</b><small>${d}</small></div>`;
@@ -8115,7 +8171,7 @@ function buildLayersPanel() {
     + soc('soon', '<circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/>', 'Diğerleri', 'Çok Yakında', '');
   body.appendChild(sg);
   const ft = document.createElement('div'); ft.className = 'lp-foot';
-  ft.innerHTML = `<b>Kaynaklar</b><br>Hava verisi: ECMWF IFS açık verisi (CC BY 4.0), NOAA/NCEP GFS, DWD ICON (CC BY 4.0). Radar: RainViewer. Harita altlığı: Esri, HERE, Garmin ve OpenStreetMap katkıcıları. Sınırlar: Natural Earth. Yer arama: Open-Meteo Geocoding ve Photon (OpenStreetMap). Katman görselleri GakMaps ekran görüntüleridir.<div class="cp">Ownius - GakMaps © 2026</div>`;
+  ft.innerHTML = `<b>Kaynaklar</b><br>Hava verisi: ECMWF IFS açık verisi (CC BY 4.0), NOAA/NCEP GFS, DWD ICON (CC BY 4.0). Radar: RainViewer. Harita altlığı: Esri, HERE, Garmin ve OpenStreetMap katkıcıları. Sınırlar: Natural Earth. Yer arama: Photon (OpenStreetMap). Katman görselleri GakMaps ekran görüntüleridir.<div class="cp">Ownius - GakMaps © 2026</div>`;
   body.appendChild(ft);
   wrap.addEventListener('mousedown', e => { if (e.target === wrap) closeLayersPanel(); });
   wrap.querySelector('#lpClose').onclick = closeLayersPanel;

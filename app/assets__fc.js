@@ -1,5 +1,5 @@
-/* GakMaps 15/30 günlük hava durumu, gelecek sene ortalamaları sayfaları (v19).
-   Veri: kendi hattımızdan model serileri (series/<ecmwf|gfs|icon>/…), konum arama: Photon (OpenStreetMap), ölçülü iklim: Open-Meteo (CC BY 4.0).
+/* GakMaps 15/30 günlük hava durumu, gelecek sene ortalamaları sayfaları (v20).
+   Veri: kendi hattımızdan model serileri (series/<ecmwf|gfs|icon>/…), konum arama: Photon (OpenStreetMap), ölçülü iklim: NASA POWER (kamu malı).
    Arka plan: assets/fc-scene.js (tarayıcıda çizilen canlı 3D sahne; video dosyası değildir). */
 const $ = (s, r = document) => r.querySelector(s);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -156,17 +156,25 @@ function wetProb(perModel, lead) {
 }
 const confLabel = c => c >= 0.6 ? 'Yüksek' : c >= 0.35 ? 'Orta' : 'Düşük';
 
-/* ---------------- Open-Meteo (yalnız 30 günlük ve sene sayfaları) ---------------- */
+/* ---------------- NASA POWER (yalnız 30 günlük ve sene sayfaları) ----------------
+   NASA POWER (power.larc.nasa.gov): ücretsiz, anahtarsız, NASA/MERRA-2 ve CERES tabanlı gözlem+yeniden analiz verisi. Üçüncü taraf hava API'si değildir. */
 async function omJson(url) { const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
 const pad = n => String(n).padStart(2, '0');
+const POWER = 'https://power.larc.nasa.gov/api/temporal/';
+const pv = v => (v == null || v <= -990) ? null : v;
+async function powerDaily(lat, lon, y0, y1) {
+  const u = `${POWER}daily/point?parameters=T2M_MAX,T2M_MIN,PRECTOTCORR&community=RE&longitude=${lon.toFixed(3)}&latitude=${lat.toFixed(3)}&start=${y0}0101&end=${y1}1231&format=JSON`;
+  const j = await omJson(u), P = j.properties.parameter;
+  return { hi: P.T2M_MAX, lo: P.T2M_MIN, p: P.PRECTOTCORR };
+}
 async function climatology(lat, lon) {                                                        // son 10 yıl (2015–2024), her takvim günü ±3 gün pencere
-  const y1 = new Date().getUTCFullYear() - 1, y0 = y1 - 9;
-  const j = await omJson(`https://archive-api.open-meteo.com/v1/archive?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&start_date=${y0}-01-01&end_date=${y1}-12-31&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto`);
-  const D = j.daily, n = D.time.length, byDoy = Array.from({ length: 367 }, () => ({ tmax: [], tmin: [], p: [] }));
-  for (let i = 0; i < n; i++) {
-    const d = new Date(D.time[i] + 'T00:00:00Z'), doy = Math.floor((d - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5);
-    if (D.temperature_2m_max[i] == null) continue;
-    byDoy[doy].tmax.push(D.temperature_2m_max[i]); byDoy[doy].tmin.push(D.temperature_2m_min[i]); byDoy[doy].p.push(D.precipitation_sum[i] || 0);
+  const y1 = new Date().getUTCFullYear() - 1, y0 = y1 - 9, ym = y0 + 4;
+  const [A, B] = await Promise.all([powerDaily(lat, lon, y0, ym), powerDaily(lat, lon, ym + 1, y1)]);
+  const byDoy = Array.from({ length: 367 }, () => ({ tmax: [], tmin: [], p: [] }));
+  for (const D of [A, B]) for (const k of Object.keys(D.hi)) {
+    const hi = pv(D.hi[k]), lo = pv(D.lo[k]); if (hi == null || lo == null) continue;
+    const d = new Date(Date.UTC(+k.slice(0, 4), +k.slice(4, 6) - 1, +k.slice(6, 8))), doy = Math.floor((d - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5);
+    byDoy[doy].tmax.push(hi); byDoy[doy].tmin.push(lo); byDoy[doy].p.push(pv(D.p[k]) || 0);
   }
   const avg = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
   return doy => {
@@ -175,20 +183,37 @@ async function climatology(lat, lon) {                                          
     return { tmax: avg(T1), tmin: avg(T2), rain: avg(P), wet: P.filter(x => x >= 1).length / Math.max(1, P.length) };
   };
 }
-async function nextYear(lat, lon) {
-  const y = new Date().getUTCFullYear() + 1;
-  const j = await omJson(`https://climate-api.open-meteo.com/v1/climate?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&start_date=${y}-01-01&end_date=${y}-12-31&models=EC_Earth3P_HR&daily=temperature_2m_mean,temperature_2m_max,temperature_2m_min,precipitation_sum`);
-  const D = j.daily, m = Array.from({ length: 12 }, () => ({ t: [], hi: [], lo: [], p: 0 }));
-  D.time.forEach((s, i) => { const mo = +s.slice(5, 7) - 1; if (D.temperature_2m_mean[i] != null) { m[mo].t.push(D.temperature_2m_mean[i]); m[mo].hi.push(D.temperature_2m_max?.[i] ?? NaN); m[mo].lo.push(D.temperature_2m_min?.[i] ?? NaN); } m[mo].p += D.precipitation_sum[i] || 0; });
-  const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN;
-  return { year: y, months: m.map(o => ({ t: avg(o.t), hi: avg(o.hi.filter(Number.isFinite)), lo: avg(o.lo.filter(Number.isFinite)), p: o.p })) };
+const monthCache = new Map();
+function monthly(lat, lon) {                                                                  // 2010–2024 aylık ortalamalar, tek istek
+  const key = lat.toFixed(2) + ',' + lon.toFixed(2);
+  if (!monthCache.has(key)) {
+    const y1 = new Date().getUTCFullYear() - 1, y0 = y1 - 14;
+    monthCache.set(key, omJson(`${POWER}monthly/point?parameters=T2M,T2M_MAX,T2M_MIN,PRECTOTCORR&community=RE&longitude=${lon.toFixed(3)}&latitude=${lat.toFixed(3)}&start=${y0}&end=${y1}&format=JSON`).then(j => {
+      const P = j.properties.parameter, out = [];
+      for (let y = y0; y <= y1; y++) for (let m = 1; m <= 12; m++) {
+        const k = '' + y + pad(m), t = pv(P.T2M[k]); if (t == null) continue;
+        const dim = new Date(Date.UTC(y, m, 0)).getUTCDate(), pr = pv(P.PRECTOTCORR[k]);
+        out.push({ y, m: m - 1, t, hi: pv(P.T2M_MAX[k]), lo: pv(P.T2M_MIN[k]), p: pr == null ? NaN : pr * dim });
+      }
+      return { y0, y1, rows: out };
+    }));
+  }
+  return monthCache.get(key);
+}
+const mean = a => { const b = a.filter(Number.isFinite); return b.length ? b.reduce((x, y) => x + y, 0) / b.length : NaN; };
+async function nextYear(lat, lon) {                                                           // istatistiksel eğilim: 15 yıllık aylık ortalama + yıllık ısınma eğilimi (iklim modeli değil)
+  const y = new Date().getUTCFullYear() + 1, M = await monthly(lat, lon);
+  const ann = [];
+  for (let yy = M.y0; yy <= M.y1; yy++) { const r = M.rows.filter(o => o.y === yy); if (r.length >= 10) ann.push([yy, mean(r.map(o => o.t))]); }
+  let slope = 0;
+  if (ann.length >= 8) { const mx = mean(ann.map(a => a[0])), my = mean(ann.map(a => a[1])); slope = ann.reduce((s, a) => s + (a[0] - mx) * (a[1] - my), 0) / ann.reduce((s, a) => s + (a[0] - mx) ** 2, 0); slope = clamp(slope, -0.02, 0.08); }
+  const mid = (M.y0 + M.y1) / 2, shift = slope * (y - mid);
+  const months = Array.from({ length: 12 }, (_, i) => { const r = M.rows.filter(o => o.m === i); return { t: mean(r.map(o => o.t)) + shift, hi: mean(r.map(o => o.hi)) + shift, lo: mean(r.map(o => o.lo)) + shift, p: mean(r.map(o => o.p)) }; });
+  return { year: y, months, slope, span: `${M.y0}-${M.y1}` };
 }
 async function pastMonths(lat, lon) {                                                         // son 10 yılın aylık ortalamaları (karşılaştırma için)
-  const y1 = new Date().getUTCFullYear() - 1, y0 = y1 - 9;
-  const j = await omJson(`https://archive-api.open-meteo.com/v1/archive?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&start_date=${y0}-01-01&end_date=${y1}-12-31&daily=temperature_2m_mean,precipitation_sum&timezone=auto`);
-  const D = j.daily, m = Array.from({ length: 12 }, () => ({ t: [], p: 0 }));
-  D.time.forEach((s, i) => { const mo = +s.slice(5, 7) - 1; if (D.temperature_2m_mean[i] != null) m[mo].t.push(D.temperature_2m_mean[i]); m[mo].p += D.precipitation_sum[i] || 0; });
-  return m.map(o => ({ t: o.t.reduce((a, b) => a + b, 0) / Math.max(1, o.t.length), p: o.p / 10 }));
+  const M = await monthly(lat, lon), from = M.y1 - 9;
+  return Array.from({ length: 12 }, (_, i) => { const r = M.rows.filter(o => o.m === i && o.y >= from); return { t: mean(r.map(o => o.t)), p: mean(r.map(o => o.p)) }; });
 }
 
 /* ---------------- konum arama (Photon / OpenStreetMap) ---------------- */
@@ -348,7 +373,7 @@ async function renderYear(x) {
   $('#fcRes').innerHTML = `<section class="fc-head"><div class="nm"><h2>${E(x.name)}</h2><p>${[E(x.sub || ''), ny.year + ' yılı'].filter(Boolean).join(' · ')}</p></div></section>
   <div class="fc-sum"><div><small>Yıllık ortalama sıcaklık</small><b>${f1(yearT)}°C</b></div><div><small>Yıllık toplam yağış</small><b>${f0(yearP)} mm</b></div></div>
   <div class="tw"><table class="fc-year"><thead><tr><th>Ay</th><th>Ortalama sıcaklık</th><th>Ort. en yüksek / en düşük</th><th>Yağış</th><th>Son 10 yıla göre</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="fc-note">Bunlar ${ny.year} yılının <b>hava tahmini değildir</b>; iklim modeli (EC-Earth3P-HR, CMIP6 HighResMIP) projeksiyonunun aylık ortalamalarıdır. Tek bir günün ya da ayın gerçek havası bu değerlerden belirgin biçimde ayrışır. Karşılaştırma sütunu, aynı konumun 2015-2024 ERA5 ortalamasına farktır. Veri: Open-Meteo (CC BY 4.0).</p>`;
+  <p class="fc-note">Bunlar ${ny.year} yılının <b>hava tahmini değildir</b>. Aylık değerler, ${ny.span} arası gözlem ve yeniden analiz ortalamasına yıllık ısınma eğilimi (${ny.slope >= 0 ? '+' : ''}${(ny.slope * 10).toFixed(2)} °C / 10 yıl) eklenerek hesaplanan istatistiksel bir beklentidir; iklim modeli çıktısı değildir. Tek bir günün ya da ayın gerçek havası bu değerlerden belirgin biçimde ayrışır. Karşılaştırma sütunu, aynı konumun son 10 yıl ortalamasına farktır. Veri: NASA POWER (kamu malı).</p>`;
 }
 
 /* ---------------- açılış ---------------- */
