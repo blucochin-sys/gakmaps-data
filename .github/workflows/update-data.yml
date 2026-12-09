@@ -75,7 +75,7 @@ jobs:
         if: steps.build.outputs.changed == 'true'
         continue-on-error: true
         timeout-minutes: 40
-        run: python scripts/build_aux.py --site-root site --max-aux-mb 175 --max-site-mb 975
+        run: python scripts/build_aux.py --site-root site --max-aux-mb 175 --max-site-mb 1010
 
       - name: Boyut kontrolü (Pages sınırı 1 GB)
         if: steps.build.outputs.changed == 'true'
