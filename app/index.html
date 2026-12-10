@@ -3041,7 +3041,7 @@ async function hrFetch(hr, rel) {
   HRW.pending.set(ck, job);
   try { return await job; } finally { HRW.pending.delete(ck); }
 }
-function hrCurrent(strict) { const c = HRW.cur; if (!c || !HR_OK) return null; if (strict && HRW.want !== c.ck) return null; return c; }
+function hrCurrent(strict) { if (window.__scenHR0) return null; const c = HRW.cur; if (!c || !HR_OK) return null; if (strict && HRW.want !== c.ck) return null; return c; }
 function hrRefresh() {
   try { if ((state.layer === 'wind' || state.layer === 'gust') && forecastLayer && map?.hasLayer(forecastLayer)) forecastLayer.redraw(); } catch (_) {}
   try { setDataInfo(gribStatusText(null).info); } catch (_) {}
@@ -3092,6 +3092,7 @@ function hrGustEnsure() {
   } catch (_) {}
 }
 function hrValueAt(lat, lon, cur) {
+  if (window.__scenHR0) return null;
   const c = cur || hrCurrent(true);
   if (!c) return null;
   const D = c.data, R = c.rows, C = c.cols, G = c.grid;
