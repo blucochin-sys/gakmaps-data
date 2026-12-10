@@ -7041,7 +7041,7 @@ function renderHomeV12() {
 }
 const QUICK_SHORT = { gust: 'Ani Rüzgâr', feels: 'Hissedilen', pressure: 'Basınç', t850: '850 hPa', ptype: 'Yağış Türü', pm: 'Partikül', aqi: 'Hava Kalitesi', ozone: 'Ozon', sst: 'Deniz Sıcaklığı', swell: 'Ölü Dalga', shear: 'Rüzgâr Makası' };
 /* v29: yeni ek katmanlar verisi yayınlanana kadar menüde gösterilmez (boş harita açılmasın). */
-var AUX_NEW = new Set(['dew', 'rh', 'cloud', 'cape', 'swellp']);
+var AUX_NEW = new Set(['dew', 'rh', 'cloud', 'cape', 'swellp', 'tprec', 'tsnow']);
 function layerReady(k) { if (!AUX_NEW.has(k)) return true; const L = AUXL[k]; return !!(L && AUX.man && AUX.man.fields && AUX.man.fields[auxLayerField(L)]); }
 function buildQuickTiles() {                                                  // v16: hızlı katmanlar gerçek önizleme resimli karolar (menüyü taşırmaz: ızgara, sığmazsa kısaltır)
   const box = document.getElementById('qlayers'); if (!box) return;
@@ -7499,6 +7499,12 @@ const AUXL = {
   cape: { mode: 8, f: ['cape'], title: 'Konvektif enerji (CAPE)', q: 'jkg', st: { min: 0, max: 4000, sqrt: true },
     ramp: [[0, 40, 60, 150], [100, 40, 150, 200], [300, 60, 200, 120], [800, 240, 220, 60], [1500, 245, 140, 40], [2500, 225, 50, 60], [4000, 170, 40, 160]],
     al: v => v < 50 ? 0 : clamp(.35 + v / 2000 * .5, .35, .88), ticks: [100, 300, 800, 1500, 2500, 4000], note: 'En kararsız CAPE (J/kg): fırtına ve sağanak için atmosferdeki yükselme enerjisi. 1000 üstü güçlü, 2500 üstü çok güçlü konveksiyon demektir.' },
+  tprec: { mode: 8, f: ['tpacc'], title: 'Toplam yağış', q: 'rain', st: { min: 0, max: 800, sqrt: true },
+    ramp: [[0, 40, 60, 150], [1, 90, 170, 255], [5, 40, 120, 240], [10, 30, 180, 170], [25, 90, 215, 100], [50, 230, 225, 60], [100, 250, 150, 40], [200, 235, 70, 50], [400, 200, 40, 130], [800, 150, 50, 200]],
+    al: v => v < .15 ? 0 : clamp(.5 + v / 60 * .38, .5, .88), ticks: [1, 5, 10, 25, 50, 100, 200, 400], note: 'Model başlangıcından seçilen zamana kadar biriken toplam yağış (mm).' },
+  tsnow: { mode: 8, f: ['sfacc'], title: 'Toplam kar', q: 'snow', st: { min: 0, max: 150, sqrt: true },
+    ramp: [[0, 60, 80, 170], [.2, 196, 214, 255], [1, 120, 160, 255], [2, 64, 112, 244], [5, 48, 168, 238], [10, 46, 204, 172], [20, 128, 216, 76], [35, 242, 226, 60], [50, 250, 160, 42], [75, 236, 60, 60], [100, 208, 52, 190], [150, 255, 236, 255]],
+    al: v => v < .1 ? 0 : clamp(.5 + v / 30 * .38, .5, .88), ticks: [1, 5, 10, 20, 35, 50, 100], note: 'Model başlangıcından seçilen zamana kadar biriken toplam kar (cm, 10:1 oranıyla).' },
   z850: { mode: 8, f: ['z850'], title: '850 hPa jeopotansiyel yükseklik', q: 'dam', st: { min: 110, max: 165 },
     ramp: [[110, 90, 40, 140], [125, 60, 90, 200], [137, 70, 170, 200], [145, 170, 215, 120], [152, 245, 200, 70], [158, 235, 120, 60], [165, 200, 50, 70]],
     al: () => .8, ticks: [120, 130, 140, 150, 160], note: '850 hPa basınç yüzeyinin yüksekliği (dekametre). Düşük değerler soğuk alçak basınç, yüksek değerler sıcak yüksek basınç alanıdır.' },
@@ -7537,8 +7543,8 @@ const AUXL = {
 };
 for (const k of Object.keys(AUXL)) { const A = AUXL[k]; LAYER_STYLE[k] = Object.assign({ sqrt: false }, A.st); RASTER_RAMPS[k] = A.ramp; SCALE_TICKS[k] = A.ticks || null; LAYER_TITLE[k] = A.title; if (A.fade && FADE_CFG[A.fade]) FADE_CFG[k] = FADE_CFG[A.fade]; if (!A.ticks) delete SCALE_TICKS[k]; }
 /* v15: ek katmanlar da renk paleti düzenleyicisinde; Windy tarzı hazır palet */
-Object.assign(PAL_NAMES, { sst: 'Deniz Sıcaklığı', t850: '850 hPa', feels: 'Hissedilen', pressure: 'Basınç', shear: 'Makas', swell: 'Ölü Dalga', ozone: 'Ozon', pm: 'Partikül', aqi: 'Hava Kalitesi', fog: 'Sis' });
-Object.assign(PAL_UNITS, { sst: '°C', t850: '°C', feels: '°C', pressure: 'hPa', shear: 'km/sa', swell: 'm', ozone: 'DU', pm: 'µg/m³', aqi: 'AKİ', fog: 'm' });
+Object.assign(PAL_NAMES, { tprec: 'Toplam Yağış', tsnow: 'Toplam Kar', sst: 'Deniz Sıcaklığı', t850: '850 hPa', feels: 'Hissedilen', pressure: 'Basınç', shear: 'Makas', swell: 'Ölü Dalga', ozone: 'Ozon', pm: 'Partikül', aqi: 'Hava Kalitesi', fog: 'Sis' });
+Object.assign(PAL_UNITS, { tprec: 'mm', tsnow: 'cm', sst: '°C', t850: '°C', feels: '°C', pressure: 'hPa', shear: 'km/sa', swell: 'm', ozone: 'DU', pm: 'µg/m³', aqi: 'AKİ', fog: 'm' });
 for (const k of Object.keys(AUXL)) {
   if (RASTER_RAMPS[k] && !RAMP_DEFAULTS[k]) RAMP_DEFAULTS[k] = JSON.parse(JSON.stringify(RASTER_RAMPS[k]));
   const sv = settings.palettes && settings.palettes[k];
@@ -8166,7 +8172,7 @@ function placesInit() {
 
 const QUICK_LAYERS = [['wind', 'Rüzgâr'], ['gust', 'Ani Rüzgâr'], ['rain', 'Yağmur'], ['snow', 'Yeni Kar'], ['temp', 'Sıcaklık'], ['feels', 'Hissedilen Sıcaklık'], ['pressure', 'Basınç'], ['t850', '850 hPa'],
   ['wave', 'Dalga'], ['lightning', 'Şimşek'], ['storm', 'Fırtına'], ['ptype', 'Yağış Türü'], ['fog', 'Sis'], ['pm', 'Partikül Madde'], ['aqi', 'Hava Kalitesi'],
-  ['ozone', 'Ozon Tabakası'], ['sst', 'Deniz Suyu Sıcaklığı'], ['swell', 'Ölü Dalga'], ['shear', 'Rüzgâr Makası'], ['radar', 'Radar'], ['rh', 'Bağıl Nem'], ['cloud', 'Bulut Örtüsü'], ['dew', 'Çiy Noktası'], ['swellp', 'Dalga Periyodu'], ['cape', 'Konvektif Enerji']];
+  ['ozone', 'Ozon Tabakası'], ['sst', 'Deniz Suyu Sıcaklığı'], ['swell', 'Ölü Dalga'], ['shear', 'Rüzgâr Makası'], ['radar', 'Radar'], ['rh', 'Bağıl Nem'], ['cloud', 'Bulut Örtüsü'], ['dew', 'Çiy Noktası'], ['swellp', 'Dalga Periyodu'], ['cape', 'Konvektif Enerji'], ['tprec', 'Toplam Yağış'], ['tsnow', 'Toplam Kar']];
 function notifyPlaces() { const a = getFavs(); return a.filter(f => f.kind).concat(a.filter(f => !f.kind)).slice(0, 10); }
 function renderSubsView() {
   const act = premiumActive(), avail = premiumTrialAvailable();
@@ -8400,6 +8406,8 @@ const LAYER_CATALOG = [
     { k: 'lightning', n: 'Şimşek', d: 'Yıldırım olasılığı', ok: 1 },
     { k: 'storm', n: 'Fırtına', d: 'Oraj ve gök gürültülü fırtına', ok: 1 },
     { k: 'snow', n: 'Yeni Kar', d: 'Günlük toplam yeni kar', ok: 1 },
+    { k: 'tprec', n: 'Toplam Yağış', d: 'Model başlangıcından beri biriken yağış (mm)', isNew: 1, ok: 1 },
+    { k: 'tsnow', n: 'Toplam Kar', d: 'Model başlangıcından beri biriken kar (cm)', isNew: 1, ok: 1 },
     { k: 'ptype', n: 'Yağış Türü', d: 'Yağmur, dolu, donan yağmur, kar', isNew: 1, ok: 1, kids: 1 }] },
   { cat: 'Kasırga', items: [
     { k: 'tc', n: 'Kasırga Takipçisi', d: 'Oluşan gerçek kasırgalar, tayfunlar ve siklonlar', isNew: 1, ok: 1 },
