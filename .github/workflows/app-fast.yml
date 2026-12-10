@@ -76,6 +76,19 @@ jobs:
             echo "series/ zaten var"
           fi
 
+      # Yayındaki pakette DWD ICON (icon/) yoksa yalnız ICON yeniden üretilir (diğer veriler dokunulmaz).
+      - name: Eksik ICON verisini üret
+        if: steps.base.outputs.ready == 'true'
+        continue-on-error: true
+        run: |
+          if [ ! -f site/icon/manifest.json ]; then
+            pip install --quiet numpy eccodes
+            python -m eccodes selfcheck || { sudo apt-get update && sudo apt-get install -y libeccodes-dev && python -m eccodes selfcheck; }
+            python scripts/build_extra.py --model icon --out site/icon --site-root site --max-site-mb 1500
+          else
+            echo "icon/ zaten var"
+          fi
+
       - uses: actions/configure-pages@v5
         if: steps.base.outputs.ready == 'true'
 
