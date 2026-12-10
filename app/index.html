@@ -4894,6 +4894,7 @@ function pickRefresh() { if (pickPin) { try { pickRender(); } catch (_) {} } }
 function pickBindMove() { try { map.on('moveend zoomend resize', pickRefresh); } catch (_) {} }
 function onMapPick(e) {
   if (!e.latlng) return;
+  try { if (window.SCEN && SCEN.onPick(e)) return; } catch (_) {}
   if (placePickHandle(e)) return;
   if (scaleLayerKey()) updateScalePointer(e.latlng, true);
   pickSet(e.latlng);
@@ -7509,7 +7510,7 @@ const AUXL = {
     al: () => .8, ticks: [0, 15, 30, 50, 75, 100, 140], note: '10 m ile 500 hPa (yaklaşık 5,5 km) rüzgârı arasındaki vektörel fark. Yüksek makas, fırtına ve kasırga gelişimini bozar ya da organize eder.' },
   sst: { mode: 8, f: ['sst'], title: 'Deniz suyu sıcaklığı', q: 'temp', st: { min: -2, max: 34 }, mask: 'sea',
     ramp: [[-2, 70, 40, 150], [0, 60, 70, 200], [6, 40, 130, 230], [12, 40, 190, 220], [17, 70, 210, 150], [20, 170, 225, 70], [23, 250, 215, 50], [25, 252, 175, 42], [27, 247, 130, 36], [29.5, 240, 85, 38], [32, 222, 50, 56], [34, 180, 30, 70]],
-    al: () => .88, ticks: [0, 6, 12, 18, 24, 30], fade: 'wave', note: 'Deniz yüzeyi sıcaklığı (günlük). Kara üzerinde gösterilmez.' },
+    al: () => .88, ticks: [0, 6, 12, 18, 24, 30], fade: 'wave', note: 'Deniz ve büyük göllerin (Van, Tuz, Hazar, Baykal, Büyük Göller...) yüzey sıcaklığı (günlük). Kara üzerinde gösterilmez.' },
   feels: { mode: 8, f: ['fdelta'], derive: 'feels', title: 'Hissedilen sıcaklık', q: 'temp', st: { min: -40, max: 50 }, ramp: RASTER_RAMPS.temp, al: () => .84, ticks: [-30, -20, -10, 0, 10, 20, 30, 40], fade: 'temp',
     note: 'Soğukta rüzgâr etkisi (rüzgâr üşütmesi), sıcakta nem etkisi (ısı indeksi) hesaba katılır.' },
   swell: { mode: 8, f: ['swth'], title: 'Ölü dalga yüksekliği', q: 'wave', st: { min: 0, max: 10, sqrt: true }, mask: 'sea', ramp: RASTER_RAMPS.wave, al: v => clamp(v / .25, 0, 1) * clamp(.55 + v / 8 * .35, .5, .92), ticks: [0, .5, 1, 2, 3.5, 6, 9], fade: 'wave',
@@ -8379,7 +8380,7 @@ const LAYER_CATALOG = [
     { k: 'cape', n: 'Konvektif Enerji', d: 'CAPE: fırtına ve sağanak enerjisi (J/kg)', isNew: 1, ok: 1 }] },
   { cat: 'Sıcaklık', items: [
     { k: 'temp', n: 'Sıcaklık', d: '2 m hava sıcaklığı', ok: 1 },
-    { k: 'sst', n: 'Deniz Suyu Sıcaklığı', d: 'Deniz yüzeyi sıcaklığı', isNew: 1, ok: 1 },
+    { k: 'sst', n: 'Deniz Suyu Sıcaklığı', d: 'Deniz ve büyük göllerin yüzey sıcaklığı', isNew: 1, ok: 1 },
     { k: 'feels', n: 'Hissedilen Sıcaklık', d: 'Rüzgar ve nem etkisiyle', ok: 1 },
     { k: 'dew', n: 'Çiy Noktası', d: 'Havanın doyma sıcaklığı', isNew: 1, ok: 1 }] },
   { cat: 'Nem ve Bulut', items: [
@@ -8399,7 +8400,8 @@ const LAYER_CATALOG = [
     { k: 'snow', n: 'Yeni Kar', d: 'Günlük toplam yeni kar', ok: 1 },
     { k: 'ptype', n: 'Yağış Türü', d: 'Yağmur, dolu, donan yağmur, kar', isNew: 1, ok: 1, kids: 1 }] },
   { cat: 'Kasırga', items: [
-    { k: 'tc', n: 'Kasırga Takipçisi', d: 'Oluşan gerçek kasırgalar, tayfunlar ve siklonlar', isNew: 1, ok: 1 }] },
+    { k: 'tc', n: 'Kasırga Takipçisi', d: 'Oluşan gerçek kasırgalar, tayfunlar ve siklonlar', isNew: 1, ok: 1 },
+    { k: 'scen', n: 'Kasırga Senaryosu', d: 'Kendi kasırganı kur, rotasını çiz ve izle (gerçek tahmin değildir)', isNew: 1, ok: 1 }] },
   { cat: 'Hava ve Ozon', items: [
     { k: 'ozone', n: 'Ozon Tabakası', d: 'Toplam ozon kolonu', ok: 1 },
     { k: 'pm', n: 'Partikül Madde', d: 'PM2.5 ve PM10', isNew: 1, ok: 1 },
@@ -8418,7 +8420,7 @@ const PTYPE_MORE = [{ n: 'Karla Karışık Yağmur', d: 'Kar ve yağmur birlikte
 let lpBuilt = false;
 function lpThumb(it, idx) {
   const th = document.createElement('div'); th.className = 'th';
-  const src = LAYER_THUMBS[it.k];
+  const src = LAYER_THUMBS[it.k === 'scen' ? 'storm' : it.k];
   if (it.ok && src) { const im = new Image(); im.src = src; im.alt = ''; im.loading = 'lazy'; th.appendChild(im); }
   else if (it.ok && AUXL[it.k]) {                                   // v15: gerçek model verisinden üretilen önizleme (aux/thumbs); olmazsa sade renk geçişi
     const fb = () => { th.textContent = ''; th.appendChild(previewCanvas((it.k === 'swell1' || it.k === 'swell2') ? 'swell' : it.k, 1.3 + idx * 1.9)); };
@@ -8485,6 +8487,7 @@ function buildLayersPanel() {
 function lpPick(it, card) {
   if (it.kids) { $('ptypesBox').classList.toggle('on'); return; }
   if (it.k === 'tc') { closeLayersPanel(); tcOpen(); return; }
+  if (it.k === 'scen') { closeLayersPanel(); try { closeMenu(); } catch (_) {} if (window.SCEN) SCEN.open(); else toast('Kasırga Senaryosu yüklenemedi.'); return; }
   if (!it.ok) { toast(`${it.n} katmanı için veri hattı hazırlanıyor; çok yakında.`, 3600); return; }
   closeLayersPanel(); closeMenu(); setLayer(it.k);
 }
@@ -8823,5 +8826,6 @@ boot();
 try { notifySchedule(); notifySync('init'); } catch (e) { console.warn(e); }
 
 </script>
+<script src="assets/scen.js" defer></script>
 </body>
 </html>
