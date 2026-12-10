@@ -70,6 +70,10 @@ FIELDS = {
     "vis":    dict(unit="m",    scale=.1,  off=0,    grid=0.5, src="gfs",   mean=(5000, 30000), prio=75),
     "pm25":   dict(unit="µg/m³", scale=10, off=0,    grid=0.5, src="gefs",  mean=(0.3, 90),    prio=86),
     "pm10":   dict(unit="µg/m³", scale=10, off=0,    grid=0.5, src="gefs",  mean=(0.5, 220),   prio=78),
+    # v29: yeni katmanlar (düşük öncelik: bütçe aşılırsa önce bunlar atılır, mevcut katmanlar etkilenmez)
+    "dew":    dict(unit="°C",   scale=10,  off=1000, grid=0.5, src="ecmwf", mean=(-25, 20),    prio=56),
+    "rh":     dict(unit="%",    scale=10,  off=0,    grid=0.5, src="ecmwf", mean=(40, 95),     prio=55),
+    "tcc":    dict(unit="%",    scale=1,   off=0,    grid=0.5, src="ecmwf", mean=(30, 90),     prio=54),
 }
 ATTRIB = {
     "ecmwf": "ECMWF IFS 0.25° açık veri (CC BY 4.0)",
@@ -213,12 +217,13 @@ def feels_like(t, td, ws):
 EC_WANT = {
     ("2t", "sfc", ""): "t2m", ("2d", "sfc", ""): "d2m", ("10u", "sfc", ""): "u10", ("10v", "sfc", ""): "v10",
     ("msl", "sfc", ""): "msl", ("skt", "sfc", ""): "skt", ("ptype", "sfc", ""): "ptype",
+    ("tcc", "sfc", ""): "tcc",
     ("t", "pl", "850"): "t850", ("gh", "pl", "850"): "z850", ("u", "pl", "500"): "u500", ("v", "pl", "500"): "v500",
 }
 
 
 def ec_keys_for(step):
-    k = {"t2m", "d2m", "u10", "v10", "msl", "t850", "z850", "u500", "v500"}
+    k = {"t2m", "d2m", "u10", "v10", "msl", "t850", "z850", "u500", "v500", "tcc"}
     if step <= EC_PTYPE_MAX:
         k.add("ptype")
     if step in EC_SST_STEPS:
@@ -305,8 +310,24 @@ def ec_step_fields(msgs, step):
         g = {k: to_grid(dec[k], FIELDS["fdelta"]["grid"]) for k in ("t2m", "d2m", "u10", "v10")}
         t, td, ws = g["t2m"] - 273.15, g["d2m"] - 273.15, np.hypot(g["u10"], g["v10"])
         out["fdelta"] = (feels_like(t, td, ws) - t).astype(np.float32)
+        try:                                                       # v29: çiy noktası ve bağıl nem (Magnus)
+            out["dew"] = td.astype(np.float32)
+            es = lambda x: np.exp(17.625 * x / (243.04 + x))
+            out["rh"] = np.clip(100.0 * es(td) / es(t), 0, 100).astype(np.float32)
+        except Exception as e:
+            log(f"  T+{step} nem: {e}")
         if step == 0:
             THUMB_EXTRA["_feels"] = (run_none_guard(t) + out["fdelta"]).astype(np.float32)
+    if "tcc" in dec:                                               # v29: toplam bulut örtüsü (%)
+        try:
+            m = dec["tcc"]; v = np.asarray(m["values"], dtype=np.float64)
+            fin = v[np.isfinite(v)]
+            if fin.size and float(fin.max()) <= 1.01:
+                v = v * 100.0
+            m["values"] = np.clip(v, 0, 100)
+            out["tcc"] = to_grid(m, FIELDS["tcc"]["grid"])
+        except Exception as e:
+            log(f"  T+{step} tcc: {e}")
     if "ptype" in dec:
         out["ptype"] = to_grid_nearest(dec["ptype"], FIELDS["ptype"]["grid"])
     if "skt" in dec:
@@ -354,14 +375,14 @@ def build_ecmwf(run, sources, workers, now):
         except Exception as e:
             return None, e
 
-    res = {k: {} for k in ("msl", "t850", "z850", "shear", "fdelta", "ptype", "sst")}
+    res = {k: {} for k in ("msl", "t850", "z850", "shear", "fdelta", "ptype", "sst", "dew", "rh", "tcc")}
     failed, t0 = [], time.time()
     for i, (s, (f, err)) in enumerate(be.prefetch(work, steps, workers, workers * 2), 1):
         if err is not None:
             failed.append(s)
             log(f"  T+{s} alınamadı: {err}")
             continue
-        for k in ("msl", "t850", "z850", "shear", "fdelta", "ptype"):
+        for k in ("msl", "t850", "z850", "shear", "fdelta", "ptype", "dew", "rh", "tcc"):
             if k in f:
                 res[k][s] = f[k]
         if "_skt" in f and swh is not None:
