@@ -83,6 +83,15 @@ jobs:
         timeout-minutes: 40
         run: python scripts/build_aux.py --site-root site --max-aux-mb 175 --max-site-mb 1500
 
+      # GKW / GKW-ME: GakMaps bölgesel ürünü (ECMWF+ICON+GFS birleşimi, 0,08° arazi düzeltmeli). İsteğe bağlı.
+      - name: GKW bölgesel ürünü (gkw/, gkwme/)
+        if: steps.build.outputs.changed == 'true'
+        continue-on-error: true
+        timeout-minutes: 25
+        run: |
+          pip install pillow
+          python scripts/build_gkw.py --site-root site --max-site-mb 1500
+
       # Bir isteğe bağlı adım (ICON, aux, GFS, seriler) başarısız olursa o veri yayından silinmesin:
       # eksik klasörler en yeni önceki Pages paketlerinden geri getirilir (en çok 4 paket denenir).
       - name: Eksik verileri önceki yayından geri getir
