@@ -287,7 +287,7 @@ export const BUILD = {
     for (let x = -10; x < W + 10;) { const w = (3 + rnd() * 4) * u, h = (7 + rnd() * 13) * u * (Math.abs(x + w / 2 - cx) < clr ? .45 : 1); bldg(S, A, x, hz + 2.5 * u, w, h, pick(rnd, TOWER), .78, null); x += w * (.55 + rnd() * .5); }
     for (let x = -10; x < W + 10;) { const w = (3.4 + rnd() * 4.5) * u, h = (9 + rnd() * 18) * u, near = Math.abs(x + w / 2 - cx) < clr; bldg(S, A, x, yb, w, near ? Math.min(h * .4, 9 * u) : h, pick(rnd, TOWER), .42, rnd() < .4 ? 'ant' : rnd() < .5 ? 'box' : 'step'); x += w * (.7 + rnd() * .5); }
     landmark(S, A, lmk, cx, yb);
-    const wt = (S.big && WATER[S.big.name]) || 'r', wh = wt === 'r' ? 6 * u : wt === 'n' ? 5.5 * u : 13.5 * u, y0 = yb + wh;
+    const wt = ({ sea: 's', lake: 'l', river: 'r' })[S.wt] || 'n', wh = wt === 'r' ? 6 * u : wt === 'n' ? 5.5 * u : 13.5 * u, y0 = yb + wh;
     if (wt === 'n') {
       rect(A, -10, yb, W + 20, wh, S.c('#b9b3a4', .08)); rect(A, -10, yb, W + 20, .5 * u, S.c('#8d887c', .08));
       for (let x = 0; x < W; x += 5 * u) rect(A, x, yb + 2.6 * u, 2.4 * u, .35 * u, S.c('#e8e4d4', .08));

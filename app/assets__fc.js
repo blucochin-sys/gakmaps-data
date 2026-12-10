@@ -366,7 +366,7 @@ function render() {
     </li>`;
   }).join('');
     const nm = bgPref.night || 'auto', nL = nm === 'auto' ? 'Gece/gündüz: otomatik' : nm === 'day' ? 'Gündüz' : 'Gece';
-  const head = `<section class="fc-head"><div class="nm"><h2>${flag(c.place.cc)}${E(c.place.name)}</h2><p>${E(c.place.sub || '')}</p></div><div class="tg"><button type="button" id="fcNight" title="Gece / gündüz: otomatik, gündüz, gece">${nL}</button><button type="button" id="fcBgBtn" aria-expanded="false">Arka plan</button></div></section><div class="fc-bgp" id="fcBgP" hidden></div><div id="fcHrs"></div>`;
+  const head = `<section class="fc-head"><div class="nm"><h2>${flag(c.place.cc)}${E(c.place.name)}</h2><p>${E(c.place.sub || '')}</p></div><div class="tg"><button type="button" id="fcNight" title="Gece / gündüz: otomatik, gündüz, gece">${nL}</button></div></section><div id="fcHrs"></div>`;
   const lockCard = locked ? `<div class="fc-lock"><b>16-30. günler Premium'a özel</b><span>İlk 15 gün modelden gelir ve herkese açıktır. 16-30. günler son 10 yılın aynı tarih normallerinden hesaplanır; tahmin değildir. Premium'u bu cihazda 7 gün ücretsiz deneyebilirsin (ödeme yok).</span><button type="button" id="fcTrial">7 gün ücretsiz dene</button></div>` : '';
   root.innerHTML = head + `<ul class="fc-list" id="fcList">${list}</ul>${lockCard}
     <div id="fcDetail" class="fc-detail"></div>
@@ -374,7 +374,6 @@ function render() {
   $('#fcList').addEventListener('click', ev => { const li = ev.target.closest('.fc-day[data-i]'); if (li) choose(+li.dataset.i); });
   $('#fcList').addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { const li = ev.target.closest('.fc-day[data-i]'); if (li) { ev.preventDefault(); choose(+li.dataset.i); } } });
   $('#fcNight')?.addEventListener('click', () => { const o = ['auto', 'day', 'night'], i = (o.indexOf(bgPref.night || 'auto') + 1) % 3; bgPref.night = o[i]; saveBg(); toast('Gece / gündüz: ' + NIGHT_LBL[o[i]]); $('#fcNight').textContent = o[i] === 'auto' ? 'Gece/gündüz: otomatik' : NIGHT_LBL[o[i]]; applyScene(); });
-  $('#fcBgBtn')?.addEventListener('click', toggleBgPanel);
   $('#fcTrial')?.addEventListener('click', () => { if (startTrial()) { toast('Deneme başladı: 7 gün.'); render(); } else toast('Deneme daha önce kullanılmış. Premium için GakMaps menüsüne bak.'); });
   detail(); applyScene();
 }
@@ -423,20 +422,63 @@ function hourStrip(r, hrs, off) {
 function settleInfo(reg) {
   if (!sceneMod || !cur) return { s: '', big: null };
   const p = cur.place, region = reg || sceneMod.regionOf(p.lat, p.lon, p.name);
-  if (bgPref.settle && bgPref.settle !== 'auto') return { s: bgPref.settle, big: bgPref.settle === 'buyuksehir' ? sceneMod.bigCityOf(p.lat, p.lon) : null };
   return sceneMod.settlementOf({ lat: p.lat, lon: p.lon, name: p.name, key: p.key || '', type: p.type || '', cc: p.cc || '' }, region);
 }
 const settleNow = reg => settleInfo(reg).s;
+/* ---- gerçek coğrafya: OpenStreetMap (Overpass), anahtarsız ve ücretsiz ---- */
+const OVP = ['https://overpass.openstreetmap.fr/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+const envMem = new Map(), envBusy = new Set();
+const envKey = p => p.lat.toFixed(2) + ',' + p.lon.toFixed(2);
+function envQuery(la, lo) {
+  const a = (r, f, n) => `${f}(around:${r},${la},${lo})->.${n};.${n} out count;`;
+  return `[out:json][timeout:20];`
+    + a(3000, 'way[natural=coastline]', 'c1') + a(9000, 'way[natural=coastline]', 'c2')
+    + a(1500, 'way[waterway~"^(river|canal)$"]', 'r') + a(3000, 'nwr[natural=water][name]', 'l')
+    + a(4000, 'way[natural=wood]', 'f') + a(20000, 'node[natural=peak][ele~"^[2-9][0-9]{3}"]', 'p');
+}
+async function envFetch(p) {
+  for (const host of OVP) {
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 26000);
+    try {
+      const r = await fetch(host, { method: 'POST', body: 'data=' + encodeURIComponent(envQuery(p.lat, p.lon)), signal: ctl.signal });
+      const j = JSON.parse(await r.text()), c = j.elements.map(e => +e.tags.total);
+      if (c.length === 6 && c.every(Number.isFinite)) return { coastN: c[0], coastF: c[1], river: c[2], lake: c[3], wood: c[4], peaksHi: c[5] };
+    } catch (_) { /* sıradaki sunucu */ } finally { clearTimeout(tm); }
+  }
+  return null;
+}
+function envFor(p) {
+  const k = envKey(p); if (envMem.has(k)) return envMem.get(k);
+  try { const v = JSON.parse(localStorage.getItem('gakmaps:env1:' + k) || 'null'); if (v && v.t > Date.now() - 90 * 864e5) { envMem.set(k, v.e); return v.e; } } catch (_) { /* önemsiz */ }
+  if (!envBusy.has(k)) {
+    envBusy.add(k);
+    envFetch(p).then(e => {
+      if (e) { envMem.set(k, e); try { localStorage.setItem('gakmaps:env1:' + k, JSON.stringify({ t: Date.now(), e })); } catch (_) { /* önemsiz */ } }
+      envBusy.delete(k); if (e && cur && envKey(cur.place) === k) applyScene();
+    });
+  }
+  return null;
+}
+/* Konumun gerçek çevresine göre sahne: veri yoksa su çizilmez */
+function envScene(si, e) {
+  let s = si.s; const big = si.big; if (!e) return { s, big, water: null };
+  if (s === 'buyuksehir') return { s, big, water: e.coastF ? 'sea' : e.river ? 'river' : e.lake >= 5 ? 'lake' : null };
+  const town = ['sehir', 'kent', 'kasaba', 'koy'].includes(s); let water = null;
+  if (town) {
+    water = e.coastN ? 'sea' : e.lake ? 'lake' : e.river ? 'river' : null;
+    if (!water && e.peaksHi >= 6 && (s === 'koy' || s === 'kasaba')) s = 'dag';
+  }
+  return { s, big, water };
+}
 function applyScene() {
   if (!scene || !cur) return; const r = cur.rows[sel]; if (!r || r.none) return;
   const p = cur.place, reg = sceneMod.regionOf(p.lat, p.lon, p.name), off = cur.tz * 3600e3;
   const h = hourly(r).find(x => new Date(x.ms + off).getUTCHours() === selH);
   let kind = h ? hourKind(r, h) : r.kind;
-  if (bgPref.wx && bgPref.wx !== 'auto' && sceneMod.WX[bgPref.wx]) kind = bgPref.wx;
   const hour = selH != null ? selH : 14, nm = bgPref.night || 'auto';
   const night = nm === 'night' ? true : nm === 'day' ? false : isNightAt(p.lat, p.lon, r.key, cur.tz, hour);
-  const si = settleInfo(reg), settle = si.s, big = si.big;
-  scene.set({ kind, night, settle, big, name: p.name, lat: p.lat, lon: p.lon, cc: p.cc || '', region: reg, wind: h && Number.isFinite(h.w) ? h.w : r.wmax, gust: h && Number.isFinite(h.g) ? h.g : r.gmax, tempC: h ? h.t : (r.tmax + r.tmin) / 2, snowCm: r.snow, robot: bgPref.robot !== false });
+  const d = envScene(settleInfo(reg), envFor(p)), settle = d.s, big = d.big;
+  scene.set({ kind, night, settle, big, water: d.water, name: p.name, lat: p.lat, lon: p.lon, cc: p.cc || '', region: reg, wind: h && Number.isFinite(h.w) ? h.w : r.wmax, gust: h && Number.isFinite(h.g) ? h.g : r.gmax, tempC: h ? h.t : (r.tmax + r.tmin) / 2, snowCm: r.snow, robot: bgPref.robot !== false });
 }
 window.GAK_AI_URL = 'https://gvfwxpxvufdvsfylimio.supabase.co/functions/v1/gak-ai';   // Kitos uç noktası (ana sayfadakiyle aynı)
 function setRobot(on) {
@@ -465,18 +507,6 @@ function setupRobot() {
   addEventListener('click', ev => { if (scene && free(ev.target) && scene.robotHit(ev.clientX, ev.clientY)) openKitos(); });
   const chip = document.createElement('button'); chip.type = 'button'; chip.id = 'fcKchip'; chip.textContent = 'Kitos'; chip.setAttribute('aria-label', 'Kitos yapay zekâyı aç'); chip.addEventListener('click', openKitos); document.body.appendChild(chip);
 }
-function toggleBgPanel() {
-  const box = $('#fcBgP'), btn = $('#fcBgBtn'); if (!box) return;
-  if (!box.hidden) { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); return; }
-  const opt = (v, l, cur0) => `<option value="${E(v)}"${v === cur0 ? ' selected' : ''}>${E(l)}</option>`;
-  const wxs = sceneMod ? sceneMod.WX_KEYS.map(k => opt(k, sceneMod.WX[k].n, bgPref.wx || 'auto')).join('') : '';
-  const sts = sceneMod ? Object.entries(sceneMod.SETTLEMENTS).map(([k, l]) => opt(k, l, bgPref.settle || 'auto')).join('') : '';
-  box.innerHTML = `<label>Hava<select id="bgWx">${opt('auto', 'Otomatik (tahmine göre)', bgPref.wx || 'auto')}${wxs}</select></label><label>Yer<select id="bgSt">${opt('auto', 'Otomatik (konuma göre)', bgPref.settle || 'auto')}${sts}</select></label><label class="ck"><input type="checkbox" id="bgRb"${bgPref.robot !== false ? ' checked' : ''}> Robot</label><small>Seçimler bu cihazda saklanır. Otomatiğe dönmek için ilk seçeneği seç.</small>`;
-  box.hidden = false; btn.setAttribute('aria-expanded', 'true');
-  const chg = () => { bgPref.wx = $('#bgWx').value; bgPref.settle = $('#bgSt').value; setRobot($('#bgRb').checked); applyScene();  };
-  box.querySelectorAll('select,input').forEach(x => x.addEventListener('change', chg));
-}
-
 /* ---------------- gelecek sene ortalamaları ---------------- */
 async function renderYear(x) {
   const [ny, past] = await Promise.all([nextYear(x.lat, x.lon), pastMonths(x.lat, x.lon).catch(() => null)]);

@@ -103,7 +103,7 @@ export class FcBg {
     const P = this.P;
     const S = this.S = {
       W, H, u, hz, cx, rnd, night, snow, wind, wave: wx.wave || 0, sun: wx.sun, lon: o.lon ?? 0, biome, mosque: MUSLIM.includes(String(o.cc || '').toUpperCase()) || (!o.cc && /^(izmir|istanbul|ankara|marmara|karadeniz|ege|akdeniz|icanadolu|dogu|guneydogu)$/.test(region)),
-      big: o.big || null, grass: bio.grass, grass2: bio.grass2, foliage: bio.foliage, pine: bio.pine, sand: bio.sand, trees: [], smoke: [], spin: [], water: null, mist: null, foam: null, beam: null, fire: null
+      big: o.big || null, wt: o.water || null, grass: bio.grass, grass2: bio.grass2, foliage: bio.foliage, pine: bio.pine, sand: bio.sand, trees: [], smoke: [], spin: [], water: null, mist: null, foam: null, beam: null, fire: null
     };
     S.rgb = (c, d = 0) => { let x = rgbOf(c).slice(); if (d) x = mix(x, P.fog, d * .55); if (night) x = mix(x, P.nt, .6); if (dark) x = mix(x, P.dt, dark * .42); return x; };
     S.c = (c, d = 0) => css(S.rgb(c, d)); S.cg = (c, d = 0) => css(S.rgb(mix(rgbOf(c), [246, 249, 252], snow * .9), d)); S.ct = (c, d = 0) => css(S.rgb(mix(rgbOf(c), [240, 246, 250], snow * .38), d));
@@ -113,6 +113,12 @@ export class FcBg {
     const sk = this.layer(), A = this.layer(), F = this.layer(); S.A = A.x; S.F = F.x;
     sk.x.fillStyle = lg(sk.x, 0, 0, 0, hz, [[0, css(t)], [1, css(b)]]); sk.x.fillRect(0, 0, W, H);
     BUILD[settle](S);
+    if (o.water && !S.water && ['sehir', 'kent', 'kasaba', 'koy'].includes(settle)) {
+      const k = o.water, bh = (k === 'sea' ? 11 : k === 'lake' ? 9 : 5.5) * u, by = H - bh;
+      S.waterF = { rect: [-10, by, W + 20, bh + 10], c1: k === 'river' ? '#4b86ae' : '#3f82b0', c2: k === 'river' ? '#2b6290' : '#215c8a', amp: (k === 'sea' ? .26 : .15) * u, kind: k === 'sea' ? 'sea' : k };
+      const bank = k === 'sea' ? '#e1cf9f' : '#8a9a6a'; rect(F.x, -10, by - 1.1 * u, W + 20, 1.2 * u, S.c(bank, .02));
+      S.trees = S.trees.filter(tr => tr.y < by - .5 * u);
+    }
     S.trees.sort((p, q) => p.y - q.y);
     this.L = { sky: sk.c, A: A.c, F: F.c }; this.settle = settle;
     this.bigName = S.big ? S.big.name : null;
@@ -175,6 +181,7 @@ export class FcBg {
     this.drawWater(c, t); this.drawMist(c, t);
     if (wx.tornado) this.drawTornado(c, t);
     c.drawImage(this.L.F, 0, 0, W, H);
+    if (S.waterF) this.drawWater(c, t, S.waterF);
     if (S.foam) this.drawFoam(c, t);
     for (const tr of S.trees) drawTree(c, S, tr, t);
     this.drawSmoke(c, t); this.drawSpin(c, t); this.drawBeam(c, t); this.drawFlies(c, t);
@@ -232,8 +239,8 @@ export class FcBg {
     });
     rect(c, 0, hz - 1.2 * u, W, 4 * u, css(cols[2]));
   }
-  drawWater(c, t) {
-    const w = this.S.water; if (!w) return; const S = this.S, P = this.P, u = this.u, wx = this.wx;
+  drawWater(c, t, w0) {
+    const w = w0 || this.S.water; if (!w) return; const S = this.S, P = this.P, u = this.u, wx = this.wx;
     c.save(); let bx, by, bw, bh;
     if (w.rect) { [bx, by, bw, bh] = w.rect; c.beginPath(); c.rect(bx, by, bw, bh); c.clip(); } else { c.clip(w.path); [bx, by, bw, bh] = w.bbox; }
     const c1 = S.rgb(w.c1, .12), c2 = S.rgb(w.c2, 0);
