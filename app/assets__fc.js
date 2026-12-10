@@ -358,7 +358,7 @@ function applyScene() {
   if (!scene || !cur) return; const r = cur.rows[sel]; if (!r || r.none) return;
   const reg = sceneMod.regionOf(cur.place.lat, cur.place.lon, cur.place.name);
   const cloudMap = { gunesli: 0.05, parcali: 0.3, cokbulutlu: 0.55, bulutlu: 0.8, kara: 1 };
-  scene.set({ region: reg, name: cur.place.name, code: r.kind, hour: night ? 23 : 14, cloud: cloudMap[r.kind], wind: r.wmax, gust: r.gmax, tempC: (r.tmax + r.tmin) / 2, snowCm: r.snow });
+  scene.set({ region: reg, name: cur.place.name, lat: cur.place.lat, lon: cur.place.lon, code: r.kind, hour: night ? 23 : 14, cloud: cloudMap[r.kind], wind: r.wmax, gust: r.gmax, tempC: (r.tmax + r.tmin) / 2, snowCm: r.snow });
 }
 
 /* ---------------- gelecek sene ortalamaları ---------------- */

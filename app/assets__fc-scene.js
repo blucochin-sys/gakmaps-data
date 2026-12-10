@@ -70,6 +70,40 @@ export function weatherKind(code) {
   return m[code] || m.parcali;
 }
 
+/* Gerçek bina verisi: OpenStreetMap (Overpass API; ücretsiz, anahtarsız). Sunucular sırayla denenir.
+   Veri gelmezse sahne eski kutu şehirle kalır (hiçbir şey kaybolmaz). Sonuç tarayıcıda 30 gün saklanır. */
+const OVERPASS = ['https://overpass.openstreetmap.fr/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+const bCache = new Map();
+function osmBuildings(lat, lon) {
+  const key = lat.toFixed(3) + ',' + lon.toFixed(3);
+  if (bCache.has(key)) return bCache.get(key);
+  const job = (async () => {
+    try { const s = localStorage.getItem('gm_bld_' + key); if (s) { const j = JSON.parse(s); if (j && j.b && Date.now() - j.t < 30 * 864e5) return j.b; } } catch (_) { /* önemsiz */ }
+    const q = `[out:json][timeout:20];way["building"](around:300,${lat.toFixed(5)},${lon.toFixed(5)});out geom qt 900;`;
+    const kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110540;
+    for (const url of OVERPASS) {
+      const ac = new AbortController(), to = setTimeout(() => ac.abort(), 15000);
+      try {
+        const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), signal: ac.signal });
+        if (!r.ok) continue;
+        const j = JSON.parse(await r.text());
+        if (!j || !Array.isArray(j.elements)) continue;
+        const out = [];
+        for (const e of j.elements) {
+          if (e.type !== 'way' || !e.geometry || e.geometry.length < 4) continue;
+          const t = e.tags || {}; let h = parseFloat(t.height || t['building:height']); if (!(h > 0)) { const lv = parseFloat(t['building:levels'] || t.levels); h = lv > 0 ? lv * 3.2 + 1.5 : 0; }
+          out.push({ h: Math.round(h * 10) / 10, p: e.geometry.map(g => [Math.round((g.lon - lon) * kx * 10) / 10, Math.round((g.lat - lat) * ky * 10) / 10]) });
+        }
+        if (out.length) { try { localStorage.setItem('gm_bld_' + key, JSON.stringify({ t: Date.now(), b: out })); } catch (_) { /* önemsiz */ } }
+        return out;
+      } catch (_) { /* sıradaki sunucu */ } finally { clearTimeout(to); }
+    }
+    return null;
+  })();
+  bCache.set(key, job); job.then(v => { if (!v) bCache.delete(key); });
+  return job;
+}
+
 export class FcScene {
   constructor(canvas) {
     this.cv = canvas; this.r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'low-power' });
@@ -87,7 +121,7 @@ export class FcScene {
   clear() { for (const o of [...this.world.children]) { this.world.remove(o); o.traverse(c => { if (c.geometry) c.geometry.dispose(); if (c.material) { (Array.isArray(c.material) ? c.material : [c.material]).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); } }); } this.fx = {}; this.anim = []; }
   /* opts: { region, name, code, hour (0-24), cloud (0-1), rainMm, snowCm, wind (km/sa), gust (km/sa), tempC } */
   set(o) {
-    this.clear();
+    this.clear(); this._tok = this._tok || 0;
     const region = o.region || 'temperate', T = TERRAIN[region] || TERRAIN.temperate, [skyKey, rain, snow, thunder] = weatherKind(o.code), S = SKY[skyKey];
     const night = (o.hour != null) && (o.hour < 6.2 || o.hour > 19.8), dusk = (o.hour != null) && ((o.hour >= 5.2 && o.hour <= 7) || (o.hour >= 18 && o.hour <= 20.2));
     const rnd = rng(hash((o.name || region) + region)); this.rnd = rnd;
@@ -100,7 +134,7 @@ export class FcScene {
     this.hemi.intensity = night ? 0.25 : 0.55 + 0.7 * (1 - S.gray * 0.7); this.hemi.color.set(night ? '#4a5a88' : '#cfe3ff');
     this.sunL.intensity = night ? 0.1 : 2.4 * S.sun + 0.15; this.sunL.color.set(dusk ? '#ffb27a' : '#fff4d8');
     this.sunL.position.set(night ? -30 : 35, night ? 50 : dusk ? 20 : 70, 60);
-    this.terrain(T, region, night, snow || (o.tempC != null && o.tempC < -1 && (o.snowCm || 0) > 0.1 || T.snowline === -99), o); this.city(T, region, night, rnd, o); if (region === 'izmir' || region === 'istanbul' || region === 'ankara') this.landmark(region, night, this.cam.aspect > 1.15 ? 17 : 0);
+    this.terrain(T, region, night, snow || (o.tempC != null && o.tempC < -1 && (o.snowCm || 0) > 0.1 || T.snowline === -99), o); this.city(T, region, night, rnd, o); this.realCity(T, region, night, rnd, o, ++this._tok); if (region === 'izmir' || region === 'istanbul' || region === 'ankara') this.landmark(region, night, this.cam.aspect > 1.15 ? 17 : 0);
     this.clouds(S, night, rnd, o.cloud != null ? o.cloud : S.cl, o.wind || 0);
     if (S.sun > 0.3 && !night) this.sunDisc(dusk);
     if (night) this.stars(rnd, S.cl);
@@ -178,9 +212,50 @@ export class FcScene {
       if (night && rnd() < 0.55) win.push([x, h - 4 + 0.4 + rnd() * (hh - 0.8), z + d / 2 + 0.02]);
       k++;
     }
-    I.count = k; this.world.add(I);
-    if (win.length) { const wg = new THREE.PlaneGeometry(0.34, 0.34), wm = new THREE.MeshBasicMaterial({ color: '#ffd98a' }), W = new THREE.InstancedMesh(wg, wm, win.length); win.forEach((a, i) => { mt.makeTranslation(a[0], a[1], a[2]); W.setMatrixAt(i, mt); }); this.world.add(W); }
+    I.count = k; this.world.add(I); this.fx.fake = [I];
+    if (win.length) { const wg = new THREE.PlaneGeometry(0.34, 0.34), wm = new THREE.MeshBasicMaterial({ color: '#ffd98a' }), W = new THREE.InstancedMesh(wg, wm, win.length); win.forEach((a, i) => { mt.makeTranslation(a[0], a[1], a[2]); W.setMatrixAt(i, mt); }); this.world.add(W); this.fx.fake.push(W); }
   }
+  /* Gerçek şehir: seçilen yerin çevresindeki OpenStreetMap binalarını yükselterek çizer; olmazsa kutu şehir kalır. 1 sahne birimi ≈ 5 m. */
+  realCity(T, region, night, rnd, o, tok) {
+    if (o.lat == null || o.lon == null) return;
+    osmBuildings(o.lat, o.lon).then(list => { if (tok === this._tok && list && list.length) this.buildReal(list, T, region, night, rnd); }).catch(() => {});
+  }
+  buildReal(list, T, region, night, rnd) {
+    const U = 5, cx = region === 'istanbul' ? 0 : -10, cz = region === 'istanbul' ? -52 : -46, items = [];
+    for (const b of list) {
+      let pts = b.p.map(a => [cx + a[0] / U, cz - a[1] / U]); const f = pts[0], l = pts[pts.length - 1];
+      if (f[0] === l[0] && f[1] === l[1]) pts.pop(); if (pts.length < 3) continue;
+      let mx = 0, mz = 0; for (const a of pts) { mx += a[0]; mz += a[1]; } mx /= pts.length; mz /= pts.length;
+      if (mz > -16 || Math.abs(mx - cx) > 72) continue;                      // kameraya çok yakın / çok yanda olanları alma
+      items.push({ pts, mx, mz, h: b.h, d: (mx - cx) * (mx - cx) + (mz - cz) * (mz - cz) });
+    }
+    if (!items.length) return;
+    items.sort((a, c) => a.d - c.d); items.length = Math.min(items.length, 750);
+    const pos = [], col = [], win = [], cc = new THREE.Color(), V2 = THREE.Vector2;
+    for (const it of items) {
+      let gy = this.height(T, it.mx, it.mz + 60);
+      if (T.sea === 1) gy -= 5 * smooth(20, 90, it.mz + 60) + 6 * smooth(40, 120, it.mz + 60);
+      if (T.sea === 2) { const ch = Math.exp(-Math.pow((it.mx * 0.6 + (it.mz + 60) * 0.8 + 5) / 14, 2)); if (ch > 0.12) continue; gy -= ch * 18; }
+      gy = Math.max(gy, 0.7);
+      const mh = it.h > 0 ? it.h : 6 + rnd() * 5, hh = clamp(mh / U, 0.9, 40), base = gy - 4 - 1.2, top = gy - 4 + hh, pts = it.pts, n = pts.length;
+      cc.setHSL(0.08 + rnd() * 0.06, 0.08 + rnd() * 0.12, night ? 0.1 + rnd() * 0.06 : 0.62 + rnd() * 0.22);
+      const wr = cc.r, wg = cc.g, wb = cc.b, rr = night ? wr * 0.7 : wr * 0.78, rg = night ? wg * 0.7 : wg * 0.78, rb = night ? wb * 0.7 : wb * 0.78;
+      for (let i = 0; i < n; i++) {
+        const a = pts[i], c = pts[(i + 1) % n];
+        pos.push(a[0], base, a[1], c[0], base, c[1], c[0], top, c[1], a[0], base, a[1], c[0], top, c[1], a[0], top, a[1]);
+        for (let k = 0; k < 6; k++) col.push(wr, wg, wb);
+      }
+      let tri = []; try { tri = THREE.ShapeUtils.triangulateShape(pts.map(a => new V2(a[0], a[1])), []); } catch (_) { tri = []; }
+      for (const t of tri) { for (const k of t) pos.push(pts[k][0], top, pts[k][1]), col.push(rr, rg, rb); }
+      if (night) { const m = rnd() < 0.7 ? 1 + Math.floor(rnd() * 3) : 0; for (let w = 0; w < m; w++) { const i = Math.floor(rnd() * n), a = pts[i], c = pts[(i + 1) % n], u = 0.2 + rnd() * 0.6; win.push(a[0] + (c[0] - a[0]) * u, base + 1.4 + rnd() * Math.max(0.2, hh - 1.4), a[1] + (c[1] - a[1]) * u); } }
+    }
+    if (!pos.length) return;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3)); g.computeVertexNormals();
+    const M = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })); this.world.add(M);
+    if (win.length) { const wg2 = new THREE.BufferGeometry(); wg2.setAttribute('position', new THREE.BufferAttribute(new Float32Array(win), 3)); this.world.add(new THREE.Points(wg2, new THREE.PointsMaterial({ color: '#ffd98a', size: 0.45, sizeAttenuation: true }))); }
+    for (const o of (this.fx.fake || [])) { this.world.remove(o); if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); } this.fx.fake = null;
+  }
+
   landmark(region, night, dx = 0) {
     const g = new THREE.Group(), stone = new THREE.MeshStandardMaterial({ color: night ? '#3a3a44' : '#d8cfb8', roughness: 0.8 }), dark = new THREE.MeshStandardMaterial({ color: night ? '#22232c' : '#8b8575', roughness: 0.8 }), gold = new THREE.MeshStandardMaterial({ color: '#d4a84a', metalness: 0.6, roughness: 0.35 });
     const add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
