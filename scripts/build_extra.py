@@ -45,7 +45,7 @@ GFS_ROOTS = {
     "nomads": "https://nomads.ncep.noaa.gov/pub/data/nccf/com/gfs/prod",
 }
 GFS_MAX_STEP = 360
-ICON_ROOT = "https://opendata.dwd.de/weather/nwp/icon/grib"
+ICON_ROOT = "https://opendata.dwd.de/weather/nwp/v1/m/icon/p"
 
 MODELS = {
     "gfs": dict(
@@ -456,13 +456,14 @@ def build_gfs(tmp_out, now, a):
 # DWD ICON
 # ---------------------------------------------------------------------------
 def icon_url(run, step, folder, name):
-    stamp = run.strftime("%Y%m%d%H")
-    return f"{ICON_ROOT}/{run.strftime('%H')}/{folder}/icon_global_icosahedral_single-level_{stamp}_{step:03d}_{name}.grib2.bz2"
+    # DWD yeni yapı (v1): /weather/nwp/v1/m/icon/p/<DEĞİŞKEN>/r/<UTC çalıştırma>/s/PTnnnH00M.grib2 (sıkıştırmasız)
+    stamp = run.strftime("%Y-%m-%dT%H:00")
+    return f"{ICON_ROOT}/{name}/r/{stamp}/s/PT{step:03d}H00M.grib2"
 
 
 def icon_grid_url(run, name):
-    stamp = run.strftime("%Y%m%d%H")
-    return f"{ICON_ROOT}/{run.strftime('%H')}/{name.lower()}/icon_global_icosahedral_time-invariant_{stamp}_{name}.grib2.bz2"
+    stamp = run.strftime("%Y-%m-%dT%H:00")
+    return f"{ICON_ROOT}/{name}/r/{stamp}/s/PT000H00M.grib2"
 
 
 def icon_get(url):
@@ -473,7 +474,7 @@ def icon_get(url):
         if e.code in (403, 404):
             return None
         raise
-    return bz2.decompress(data)
+    return bz2.decompress(data) if data[:3] == b"BZh" else data   # yeni DWD yapısında dosyalar sıkıştırmasız
 
 
 def icon_fetch_step(run, step):
