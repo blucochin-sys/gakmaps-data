@@ -1,0 +1,86 @@
+name: Hızlı yayın (yalnız uygulama)
+
+# app/ içinde bir şey değişince veriyi yeniden üretmeden yayınlar (yaklaşık 5-10 dk).
+# Yöntem: son yayının Pages paketi indirilir, üzerine app/ uygulanır, yeniden yüklenip yayınlanır.
+# Paket bulunamazsa ya da bir adım başarısız olursa tam kurulum (update-data.yml) otomatik başlatılır.
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      ready: ${{ steps.base.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Son yayının paketini bul ve indir
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -e
+          ID=$(gh api "repos/$REPO/actions/artifacts?name=github-pages&per_page=50" \
+            --jq '[.artifacts[] | select(.expired==false)] | sort_by(.created_at) | last | .id // empty')
+          if [ -z "$ID" ]; then
+            echo "Kullanılabilir github-pages paketi yok; tam kurulum başlatılacak."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "paket: $ID"
+          curl -sSL --fail -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$REPO/actions/artifacts/$ID/zip" -o base.zip
+          mkdir -p dl site
+          unzip -q base.zip -d dl
+          rm base.zip
+          tar -xf dl/artifact.tar -C site
+          rm -rf dl
+          test -f site/manifest.json
+          du -sm site
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Uygulamayı uygula
+        if: steps.base.outputs.ready == 'true'
+        run: python3 scripts/apply_app.py --site site
+
+      - uses: actions/configure-pages@v5
+        if: steps.base.outputs.ready == 'true'
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.base.outputs.ready == 'true'
+        with:
+          path: site
+          retention-days: 3
+
+      - name: Hızlı yol olmadı; tam kurulumu başlat
+        if: steps.base.outputs.ready != 'true' || failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run update-data.yml --repo "${{ github.repository }}"
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:               # Actions sekmesinden elle başlatma
   push:
     branches: [main]
-    paths: ["scripts/**", "!scripts/build_aux.py", ".github/workflows/**", "!.github/workflows/aux-test.yml", "app/**"]
+    paths: ["scripts/**", "!scripts/build_aux.py", ".github/workflows/**", "!.github/workflows/aux-test.yml", "!.github/workflows/app-fast.yml"]
 
 permissions:
   contents: read
@@ -57,18 +57,18 @@ jobs:
       - name: NOAA GFS indir ve işle
         if: steps.build.outputs.changed == 'true'
         continue-on-error: true
-        run: python scripts/build_extra.py --model gfs --out site/gfs --site-root site --max-site-mb 900
+        run: python scripts/build_extra.py --model gfs --out site/gfs --site-root site --max-site-mb 1500
 
       - name: DWD ICON indir ve işle
         if: steps.build.outputs.changed == 'true'
         continue-on-error: true
-        run: python scripts/build_extra.py --model icon --out site/icon --site-root site --max-site-mb 900
+        run: python scripts/build_extra.py --model icon --out site/icon --site-root site --max-site-mb 1500
 
       # Hava paneli grafiği için nokta serileri (küçük döşemeler). İsteğe bağlı: başarısız olursa harita yine yayınlanır.
       - name: Nokta serilerini üret (series/)
         if: steps.build.outputs.changed == 'true'
         continue-on-error: true
-        run: python scripts/build_series.py --site-root site --max-site-mb 900
+        run: python scripts/build_series.py --site-root site --max-site-mb 1500
 
       # Kasırga Takipçisi: NOAA IBTrACS ACTIVE (son 7 günde etkin tropikal siklonlar) -> tc/active.json. İsteğe bağlı.
       - name: Kasırga verisini üret (tc/)
@@ -81,14 +81,39 @@ jobs:
         if: steps.build.outputs.changed == 'true'
         continue-on-error: true
         timeout-minutes: 40
-        run: python scripts/build_aux.py --site-root site --max-aux-mb 175 --max-site-mb 1010
+        run: python scripts/build_aux.py --site-root site --max-aux-mb 175 --max-site-mb 1500
 
-      - name: Boyut kontrolü (Pages sınırı 1 GB)
+      # Bir isteğe bağlı adım (ICON, aux, GFS, seriler) başarısız olursa o veri yayından silinmesin:
+      # eksik klasörler en yeni önceki Pages paketlerinden geri getirilir (en çok 4 paket denenir).
+      - name: Eksik verileri önceki yayından geri getir
+        if: steps.build.outputs.changed == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          IDS=$(gh api "repos/$REPO/actions/artifacts?name=github-pages&per_page=20" \
+            --jq '[.artifacts[] | select(.expired==false)] | sort_by(.created_at) | reverse | .[].id')
+          N=0
+          for ID in $IDS; do
+            if python scripts/restore_prev.py --site site --check; then break; fi
+            N=$((N+1)); [ "$N" -gt 4 ] && break
+            curl -sSL --fail -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$REPO/actions/artifacts/$ID/zip" -o /tmp/prev.zip || continue
+            python scripts/restore_prev.py --site site --zip /tmp/prev.zip || true
+            rm -f /tmp/prev.zip
+          done
+          python scripts/restore_prev.py --site site --check || true
+
+      # Pages sınırı yayınlanan Pages paketine (sıkıştırılmış) uygulanır: gerçek boyut ölçülür, 900 MB'ı aşarsa yayın durur.
+      - name: Boyut kontrolü (Pages paketi, sıkıştırılmış)
         if: steps.build.outputs.changed == 'true'
         run: |
           du -sm site site/* | sort -n | tail -n 12
-          SIZE=$(du -sm site | cut -f1)
-          if [ "$SIZE" -gt 985 ]; then echo "Site $SIZE MB > 985 MB"; exit 1; fi
+          RAW=$(du -sm --apparent-size site | cut -f1)
+          PACKED=$(( $(tar -cf - -C site . | gzip -1 | wc -c) / 1048576 ))
+          echo "Ham: ${RAW} MB, sıkıştırılmış paket: ${PACKED} MB"
+          if [ "$PACKED" -gt 900 ]; then echo "Paket ${PACKED} MB > 900 MB"; exit 1; fi
 
       - uses: actions/configure-pages@v5
         if: steps.build.outputs.changed == 'true'
@@ -97,6 +122,7 @@ jobs:
         if: steps.build.outputs.changed == 'true'
         with:
           path: site
+          retention-days: 3     # hızlı yayın (app-fast.yml) son paketi buradan alır
 
       - name: Zamanlanmış işi canlı tut (60 gün kuralı)
         if: github.event_name == 'schedule'
