@@ -3706,6 +3706,12 @@ const GLForecastLayer = L.Layer.extend({
       ctx.globalCompositeOperation = 'destination-over'; ctx.fillStyle = '#000';          // bilinen karo alanı: deniz = siyah, kara = beyaz; inmemiş alan şeffaf kalır
       for (let i = 0; i < rects.length; i += 4) ctx.fillRect(rects[i], rects[i + 1], rects[i + 2], rects[i + 3]);
       ctx.globalCompositeOperation = 'source-over';
+      if (r.partial && LAND) {                                                          // v22: yakınlaştırma sonrası karolar inene kadar katman boş kalmasın; inmemiş alan kara poligonlarından doldurulur
+        const pc = this._polyCv || (this._polyCv = document.createElement('canvas'));
+        if (pc.width !== mw || pc.height !== mh) { pc.width = mw; pc.height = mh; }
+        this._maskFromPolys(pc.getContext('2d'), mw, mh, ms, world, ro, rs);
+        ctx.globalCompositeOperation = 'destination-over'; ctx.drawImage(pc, 0, 0); ctx.globalCompositeOperation = 'source-over';
+      }
     }
     if (lk) this._lakesIntoMask(ctx, mw, mh, ms, world, ro, rs, zoom, low);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this._texMask);
