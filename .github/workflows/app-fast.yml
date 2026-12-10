@@ -59,6 +59,23 @@ jobs:
         if: steps.base.outputs.ready == 'true'
         run: python3 scripts/apply_app.py --site site
 
+      # Yayındaki pakette nokta serileri (series/) yoksa (15 günlük sayfa buna bağlı) yayındaki adım dosyalarından yeniden üretilir.
+      - uses: actions/setup-python@v5
+        if: steps.base.outputs.ready == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Eksik nokta serilerini yeniden üret
+        if: steps.base.outputs.ready == 'true'
+        continue-on-error: true
+        run: |
+          if [ ! -f site/series/ecmwf/index.json ]; then
+            python -m pip install --quiet numpy
+            python scripts/build_series.py --site-root site --max-site-mb 1500
+          else
+            echo "series/ zaten var"
+          fi
+
       - uses: actions/configure-pages@v5
         if: steps.base.outputs.ready == 'true'
 
