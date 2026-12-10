@@ -310,6 +310,18 @@ OTHER_FAQ = [
     ("Akıllı saatte harita açılır mı?", "Saat tarayıcıları tam WebGL haritasını taşımaz. Saat için GakMaps önerilmez; haritayı telefonda aç, saatte yalnızca bildirimleri kullan."),
     ("Süper bilgisayarda GakMaps nasıl kullanılır?", "Harita tarayıcıda çalışır; süper bilgisayarın kendisinde değil, ona bağlandığın istemci bilgisayarda çalışır. Veri işleme hattını (GRIB dosyalarını işleyen betikler) küme üzerinde koşturmak istiyorsan çekirdek sayısı işi hızlandırır."),
     ("Cihazım listede yok, nasıl öğrenirim?", "Sayfadaki Diğerleri (Belirt) alanına cihaz adını, RAM'ini ve işlemci yılını gir; ya da Bu cihazı denetle düğmesiyle tarayıcıdan okunabilen bilgileri gör."),
+    ('Akıcı Mod ile Lite Mod arasındaki fark nedir?', 'Akıcı Mod, tüm katmanları, parçacık animasyonlarını ve geçişleri tam kalitede çizer; bunun için WebGL 2 desteği ve yeterli ekran kartı gücü gerekir. Lite Mod ise aynı verileri daha hafif çizer: animasyonlar azalır, ağır katmanlar sadeleşir. Zayıf ya da eski cihazda Lite Mod haritayı akıcı tutar; veriler ve tahminler iki modda da aynıdır.'),
+    ('Cihazımın WebGL 2 desteği olup olmadığını nasıl anlarım?', 'Bu sayfadaki Bu cihazı denetle düğmesi tarayıcının bildirdiği WebGL 2 durumunu, ekran kartı adını ve çekirdek sayısını gösterir. Tarayıcı bu bilgileri vermiyorsa ya da WebGL 2 yoksa harita Lite Mod ile açılır. Tarayıcını güncellemek ve donanım hızlandırmayı açmak çoğu zaman sorunu çözer.'),
+    ('Yüzde nasıl hesaplanıyor?', "Ekran kartı gücü en büyük payı alır, ardından işlemci, bellek ve depolama gelir. Her parçanın değeri; yaklaşık, göreli bir performans puanından hesaplanır (ekran kartında GTX 1650, işlemcide Ryzen 5 5600 referans alınır). Sonuç üreticilerin resmî ölçümü değildir; GakMaps'in sistemde yaklaşık olarak ne kadar rahat çalışacağını gösteren bir tahmindir."),
+    ('Hazır oyun bilgisayarım ya da oyun dizüstüm listede yoksa ne yapmalıyım?', 'Hazır Oyun Bilgisayarı ve Dizüstü bölümünde markanı seç, modeline en yakın yapılandırmayı bul. Yoksa Laptop seçicisinde işlemci, ekran kartı, RAM ve depolama sınıfını seçerek yüzdeyi görebilirsin. Masaüstü bilgisayarlarda Bilgisayar sayfasında parçalarını tek tek seçmek en doğru sonucu verir.'),
+    ('Laptopum yalnızca entegre ekran kartı kullanıyorsa GakMaps çalışır mı?', 'Çalışır. Iris Xe, Radeon 680M ve 780M gibi yeni entegre grafikler Akıcı Mod için yeterlidir; çok eski entegre grafiklerde (UHD 620, HD 4000 gibi) Lite Mod daha rahat olur. Dizüstüde güç adaptörünün takılı olması ve yüksek performans planının seçili olması farkı belirgin biçimde artırır.'),
+    ('GakMaps oyun konsolunda (PlayStation, Xbox, Steam Deck) çalışır mı?', "Steam Deck'te masaüstü modunda tarayıcıyla rahatça açılır. PlayStation ve Xbox'ta tarayıcılar sınırlıdır; haritayı telefondan ya da bilgisayardan açıp ekran yansıtmak daha sağlıklıdır. Hazır sistem listesinde konsolların yaklaşık değerleri de vardır."),
+    ('Tablette ve e-kitap okuyucuda GakMaps nasıl çalışır?', "Güncel Android tabletler ve iPad'ler telefonla aynı ölçütü kullanır: en az 4 GB RAM ve 2020 sonrası çıkışlı işlemci Akıcı Mod için yeterlidir. E-kitap okuyucuların ekranı yavaş yenilendiği ve tarayıcıları kısıtlı olduğu için harita animasyonları için önerilmez; Tablet sayfasındaki listeye bak."),
+    ("Araç ekranında ya da Android Auto'da GakMaps açılır mı?", 'Araç içi ekranların çoğunda tarayıcı bulunmaz ve güvenlik nedeniyle sürüş sırasında kısıtlanır. Android tabanlı bazı araç ekranlarında Chromium tarayıcı varsa Lite Mod açılabilir. Sürüş sırasında haritayı telefondan yolcuya baktırmak daha güvenlidir.'),
+    ('Eski telefonumda harita kasıyorsa ne yapabilirim?', "Önce Lite Mod'u kullan, ardından arka planda açık uygulamaları kapat ve tarayıcıyı güncelle. Yoğun katmanları (rüzgâr parçacıkları, dalga) kapatmak ve haritayı daha az uzaklaştırmak yükü azaltır. Telefonun depolaması doluysa ve cihaz ısınıyorsa performans ayrıca düşer."),
+    ('Hangi tarayıcıyı kullanmalıyım?', "Güncel Chrome, Edge, Safari ve Firefox sürümleri WebGL 2'yi destekler. Android'de Chrome, iPhone ve iPad'de Safari en tutarlı sonucu verir. Çok eski sürümlerde ve gömülü tarayıcılarda (bazı uygulamaların içindeki web görünümü) harita Lite Moda düşebilir."),
+    ('Bu cihazı denetle düğmesi verilerimi bir yere gönderir mi?', "Hayır. Düğme yalnızca tarayıcının zaten bildirdiği WebGL ve çekirdek sayısı gibi bilgileri okuyup sonucu sayfada gösterir; bu bilgiler sunucuya gönderilmez. Tarayıcılar bellek miktarını en çok 8 GB olarak bildirir, bu yüzden daha fazla RAM'in varsa değeri elle yazabilirsin."),
+    ('Listedeki değerler kesin mi, yanlış gördüğümü nasıl bildiririm?', 'Değerler yaklaşıktır: RAM ve işlemci yılı modelin taban sürümüne göre verilmiştir ve aynı model farklı yapılandırmalarla satılabilir. Bir değeri farklı biliyorsan Cihazım listede yok bölümündeki elle giriş alanıyla kendi değerlerini yazıp sonucu alabilirsin.'),
 ]
 
 
@@ -319,7 +331,7 @@ def page_other():
     desc = "GakMaps'in televizyon, akıllı saat, süper bilgisayar, laptop ve diğer cihazlarda çalışma koşulları. Laptopunu seç, yüzdeyi gör; cihazını belirt ve denetle."
     body = f"""<h1 class="hw-h1">Diğerleri</h1>
 <p class="hw-lead">Televizyon, akıllı saat, süper bilgisayar, laptop ve listede olmayan cihazlar için gereksinimler.</p>
-<nav class="hw-nav" style="margin:0 0 6px" aria-label="Cihaz seç"><a href="#televizyon">Televizyon</a><a href="#akilli-saat">Akıllı Saat</a><a href="#super-bilgisayar">Süper Bilgisayar</a><a href="#laptop">Laptop</a><a href="#belirt">Diğerleri (Belirt)</a></nav>
+<nav class="hw-nav" style="margin:0 0 6px" aria-label="Cihaz seç"><a href="#televizyon">Televizyon</a><a href="#akilli-saat">Akıllı Saat</a><a href="#super-bilgisayar">Süper Bilgisayar</a><a href="#laptop">Laptop</a><a href="#hazir-sistem">Hazır Oyun Bilgisayarı</a><a href="#belirt">Diğerleri (Belirt)</a></nav>
 <article class="hw-text" style="margin-top:8px">
 <h2 id="televizyon">Televizyon</h2>
 <p>Akıllı televizyonlarda GakMaps tarayıcıdan açılır. Chromium tabanlı tarayıcısı olan Android TV ve Google TV cihazlarında en az 2 GB RAM ve WebGL 2 desteğiyle Lite Mod çalışır; 3 GB ve üstü RAM'li, 2020 sonrası modellerde Normal Mod açılabilir. Televizyonlar uzaktan kumanda ile gezinmeyi zorlaştırdığından haritayı kullanmak için fare ya da telefon yansıtma önerilir.</p>
@@ -339,6 +351,13 @@ def page_other():
 {scale_html()}
 <div class="hw-score" id="lpScore"></div>
 <p class="hw-note">{e(PC_NOTE)}</p></div></div>
+<h2 id="hazir-sistem">Hazır Oyun Bilgisayarı ve Dizüstü</h2>
+<p>Parça parça kurmadığın, hazır alınan oyun bilgisayarları, oyun dizüstüleri, mini bilgisayarlar, el konsolları ve konsollar için markayı ve modeli seç; GakMaps'in o cihazda ne kadar akıcı çalışacağını yüzdeyle gör. Değerler sınıf bazlı ve yaklaşıktır; aynı modelin farklı donanım sürümleri olabilir.</p>
+<div class="hw-tool" style="grid-template-columns:1fr" aria-label="Hazır sistem seçici"><div class="hw-right">
+<div class="hw-form"><label>Marka<select id="pbBrand"></select></label><label>Model<select id="pbModel"></select></label></div>
+<div class="hw-scale" aria-hidden="true"><span class="seg s1"></span><span class="seg s2"></span><span class="seg s3"></span><span class="seg s4"></span><span class="lb" style="left:0">%0-25 Yetersiz</span><span class="lb" style="left:25%">%25-50 Normal</span><span class="lb" style="left:50%">%50-75 Akıcı</span><span class="lb" style="left:75%">%75-100 Full</span><span class="ptr" id="pbPtr" style="left:0%"></span></div>
+<div class="hw-score" id="pbScore"></div>
+<p class="hw-note" id="pbNote">Modelin farklı işlemci ve ekran kartı sürümleri varsa, parantez içindeki yapılandırmayı seç. Modelin listede yoksa yukarıdaki Laptop seçicisini ya da aşağıdaki Diğerleri (Belirt) bölümünü kullan.</p></div></div>
 <h2 id="belirt">Diğerleri (Belirt)</h2>
 <p>Listede olmayan bir cihazın adını, RAM'ini ve işlemci çıkış yılını yaz. Ya da bu cihazın tarayıcısından okunabilen bilgilere göre denetim yap.</p>
 <div class="hw-tool" style="grid-template-columns:1fr" aria-label="Diğer cihaz"><div class="hw-right">

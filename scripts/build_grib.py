@@ -289,6 +289,7 @@ SNOW025_MAXCM = 3200.0
 
 
 HIQ_FIELDS = ("t2m", "rain", "snow", "cape", "snowacc")      # v19: uzak adımlarda da yakın adımlarla aynı çözünürlükte (0,5°) tutulan alanlar
+T025_MAX_MB = 60.0                                             # v21: 0,25° sıcaklık dilimleri (t025/) toplam bütçesi
 HIQ_MAX_MB = 26.0                                              # Pages sınırı için üst bütçe; aşılırsa son alanlar sırayla bırakılır
 
 
@@ -342,6 +343,22 @@ def write_hiq(out, hiq_grids, base, run):
     return None
 
 
+def write_t025_step(out, step, t_c, lat25, lon25):
+    """v21: 2 m sıcaklık 0,25° (°C) -> t025/sNNN.bin.gz (hiq ile aynı kodlama: int16 x0.1, satır farkı, bayt düzlemleri, gzip). Dosya yolunu ya da None döner."""
+    try:
+        a = np.asarray(t_c, np.float32)
+        if a.shape != (len(lat25), len(lon25)) or not np.isfinite(a).any():
+            return None
+        d = Path(out) / "t025"
+        d.mkdir(parents=True, exist_ok=True)
+        rel = f"t025/s{step:03d}.bin.gz"
+        (Path(out) / rel).write_bytes(gzip.compress(hiq_pack(a, "t2m"), 9, mtime=0))
+        return rel
+    except Exception as exc:                                            # noqa: BLE001
+        log(f"  uyarı: t025 s{step:03d} yazılamadı ({exc!r})")
+        return None
+
+
 def write_snow025(out, sf_cm, grid=0.25):
     """ECMWF 0,25° 'başlangıçtan beri toplam kar' (cm, 10:1) dilimleri: snow025/sNNN.bin.gz.
     Her dosya: uint16 (0,1 cm) değerlerin önce yüksek baytları, sonra düşük baytları (bayt düzlemleri) -> gzip çok iyi sıkıştırır.
@@ -383,6 +400,7 @@ def process(messages, out, base, near_until, far, source_label, now):
         raise SystemExit("--far-grid, --grid'in tam katı olmalı (örn. 0.5 ve 1.0)")
     lat_t, lon_t = target_axes(base)
     acc, run, sf025 = {}, None, {}
+    t025_files = {}                                                     # v21: 0,25° sıcaklık dilimleri
     lat25, lon25 = target_axes(0.25)
     lat2, lon2 = target_axes(2.0)                                       # v19: bulut örtüsü 2° düğümlerde (nokta serisi düğümleriyle aynı)
     cloud2 = {}
@@ -423,6 +441,10 @@ def process(messages, out, base, near_until, far, source_label, now):
             acc.setdefault("mwd", {})[m["step"]] = (np.rad2deg(np.arctan2(ss, cc)) % 360.0).astype(np.float32)
             continue
         acc.setdefault(m["short"], {})[m["step"]] = regrid(m["values"], m["lats"], m["lons"], lat_t, lon_t)
+        if m["short"] == "2t":                                        # v21: sıcaklık katmanı için 0,25° ince veri (modelin kendi çözünürlüğü)
+            rel25 = write_t025_step(out, m["step"], regrid(m["values"], m["lats"], m["lons"], lat25, lon25) - 273.15, lat25, lon25)
+            if rel25:
+                t025_files[str(m["step"])] = rel25
         if m["short"] == "sf":                                        # v11p: kar 0,25° çözünürlükte ayrıca tutulur (m su eşdeğeri -> cm kar, 10:1)
             sf025[m["step"]] = (np.nan_to_num(regrid(m["values"], m["lats"], m["lons"], lat25, lon25), nan=0.0) * 1000.0).astype(np.float32)
     if run is None or "2t" not in acc:
@@ -513,6 +535,15 @@ def process(messages, out, base, near_until, far, source_label, now):
     }
     if snow025:
         manifest["snow025"] = snow025
+    if t025_files:
+        tot = sum((Path(out) / r).stat().st_size for r in t025_files.values()) / 1e6
+        log(f"t025 (0,25° sıcaklık): {len(t025_files)} adım, {tot:.1f} MB")
+        if tot <= T025_MAX_MB:
+            manifest["t025"] = {"version": 1, "grid": 0.25, "rows": int(len(lat25)), "cols": int(len(lon25)), "minLat": -90.0, "minLon": -180.0,
+                                "encoding": "i16-rowdelta-planes-gzip", "run": iso(run), "scale": FIELDS["t2m"][0], "steps": t025_files}
+        else:
+            log(f"t025 bütçeyi aştı ({tot:.1f} > {T025_MAX_MB:.0f} MB); yayınlanmıyor")
+            shutil.rmtree(Path(out) / "t025", ignore_errors=True)
     hiq = write_hiq(out, hiq_grids, base, run)
     if hiq:
         manifest["hiq"] = hiq
