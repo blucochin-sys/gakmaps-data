@@ -275,6 +275,9 @@ const lmScale = k => (LMW[k] || .3) > .4 ? 1.45 : 1.12;
 const lmHalf = (S, k) => ((LM[k] || LM.skyline)[1] * lmScale(k) * (LMW[k] || .3) + 3) * S.u;
 function landmark(S, c, key, x, y) { const L = LM[key] || LM.skyline; const h = L[1] * S.u * lmScale(key); c.save(); c.fillStyle = rg(c, x, y - h * .5, h * .1, h * .95, [[0, S.night ? 'rgba(255,205,130,.30)' : 'rgba(255,255,255,.55)'], [1, 'rgba(255,255,255,0)']]); c.fillRect(x - h * 1.1, y - h * 1.5, h * 2.2, h * 1.6); c.restore(); if (S.night) c.save(), c.fillStyle = rg(c, x, y - h * .45, h * .1, h * .85, [[0, 'rgba(255,200,120,.30)'], [1, 'rgba(255,200,120,0)']]), c.fillRect(x - h, y - h * 1.4, h * 2, h * 1.5), c.restore(); L[0](c, S, x, y, h); }
 
+/* Kent kıyısı: s deniz/körfez, r nehir, l göl, n yok. Elle girilmiş coğrafi bilgi (canlı veri değil); tabloda olmayan kent nehir sayılır. */
+const WATER = Object.fromEntries('İstanbul:s,Ankara:n,İzmir:s,Bursa:n,Adana:r,Gaziantep:n,Konya:n,Antalya:s,Şanlıurfa:n,Mersin:s,Diyarbakır:r,Kayseri:n,Kocaeli:s,Paris:r,Londra:r,New York:s,Los Angeles:n,Chicago:l,Houston:n,Toronto:l,Mexico City:n,Philadelphia:r,Phoenix:n,Dallas:n,Washington:r,Miami:s,Atlanta:n,Boston:s,San Francisco:s,Montréal:r,Tokyo:s,Osaka:s,Nagoya:s,Seul:r,Busan:s,Pekin:n,Şanghay:r,Hong Kong:s,Shenzhen:s,Guangzhou:r,Chongqing:r,Chengdu:r,Wuhan:r,Tianjin:r,Xi\'an:n,Nanjing:r,Hangzhou:l,Taipei:r,Singapur:s,Kuala Lumpur:n,Bangkok:r,Cakarta:s,Manila:s,Ho Chi Minh:r,Hanoi:r,Yangon:r,Mumbai:s,Delhi:r,Agra:r,Kalküta:r,Bengaluru:n,Chennai:s,Haydarabad:n,Ahmedabad:r,Karaçi:s,Lahor:n,Dakka:r,Tahran:n,Bağdat:r,Riyad:n,Cidde:s,Dubai:s,Abu Dabi:s,Doha:s,Kuveyt:s,Tel Aviv:s,Amman:n,Şam:n,Beyrut:s,Kabil:n,Taşkent:n,Almatı:n,Astana:r,Bakü:s,Tiflis:r,Erivan:n,Kahire:r,İskenderiye:s,Lagos:s,Nairobi:n,Johannesburg:n,Cape Town:s,Kazablanka:s,Cezayir:s,Addis Ababa:n,Kinşasa:r,Akra:s,Dar es Salaam:s,Sidney:s,Melbourne:s,Brisbane:r,Perth:r,Auckland:s,São Paulo:n,Rio de Janeiro:s,Buenos Aires:r,Lima:s,Bogotá:n,Santiago:n,Karakas:n,Brasília:l,Belo Horizonte:n,Medellín:n,Madrid:n,Barselona:s,Roma:r,Milano:n,Berlin:r,Hamburg:r,Münih:r,Viyana:r,Budapeşte:r,Prag:r,Varşova:r,Bükreş:n,Sofya:n,Atina:n,Moskova:r,St. Petersburg:r,Kiev:r,Minsk:n,Brüksel:n,Stockholm:s'.split(',').map(p => { const i = p.lastIndexOf(':'); return [p.slice(0, i), p.slice(i + 1)]; }));
+
 /* ---------------- yerleşim çizicileri: S.A = arka katman (su öncesi), S.F = ön katman (su sonrası) ---------------- */
 export const BUILD = {
   buyuksehir(S) {
@@ -284,8 +287,12 @@ export const BUILD = {
     for (let x = -10; x < W + 10;) { const w = (3 + rnd() * 4) * u, h = (7 + rnd() * 13) * u * (Math.abs(x + w / 2 - cx) < clr ? .45 : 1); bldg(S, A, x, hz + 2.5 * u, w, h, pick(rnd, TOWER), .78, null); x += w * (.55 + rnd() * .5); }
     for (let x = -10; x < W + 10;) { const w = (3.4 + rnd() * 4.5) * u, h = (9 + rnd() * 18) * u, near = Math.abs(x + w / 2 - cx) < clr; bldg(S, A, x, yb, w, near ? Math.min(h * .4, 9 * u) : h, pick(rnd, TOWER), .42, rnd() < .4 ? 'ant' : rnd() < .5 ? 'box' : 'step'); x += w * (.7 + rnd() * .5); }
     landmark(S, A, lmk, cx, yb);
-    S.water = { rect: [-10, yb, W + 20, 13.5 * u], c1: '#3f82b0', c2: '#215c8a', amp: .22 * u, kind: 'river' };
-    const y0 = hz + 17.9 * u; ground(S, F, y0, .8 * u, W * .3, S.grass, .02);
+    const wt = (S.big && WATER[S.big.name]) || 'r', wh = wt === 'r' ? 6 * u : wt === 'n' ? 5.5 * u : 13.5 * u, y0 = yb + wh;
+    if (wt === 'n') {
+      rect(A, -10, yb, W + 20, wh, S.c('#b9b3a4', .08)); rect(A, -10, yb, W + 20, .5 * u, S.c('#8d887c', .08));
+      for (let x = 0; x < W; x += 5 * u) rect(A, x, yb + 2.6 * u, 2.4 * u, .35 * u, S.c('#e8e4d4', .08));
+    } else S.water = { rect: [-10, yb, W + 20, wh], c1: wt === 'r' ? '#4b86ae' : '#3f82b0', c2: wt === 'r' ? '#2b6290' : '#215c8a', amp: (wt === 'r' ? .15 : wt === 'l' ? .14 : .26) * u, kind: wt === 's' ? 'sea' : wt === 'l' ? 'lake' : 'river' };
+    ground(S, F, y0, .8 * u, W * .3, S.grass, .02);
     rect(F, 0, y0 - .6 * u, W, 1.2 * u, S.c('#cfc8b8', .02));
     for (let x = 6 * u; x < W; x += (9 + rnd() * 7) * u) { S.tree(F, 'round', x, y0 + 4 * u + rnd() * 2 * u, (8 + rnd() * 4) * u); }
     for (let x = 3 * u; x < W; x += 12 * u) { line(F, x, y0 + 3 * u, x, y0 - 3.2 * u, .35 * u, S.c('#3b4352', 0)); if (S.night) { circ(F, x, y0 - 3.3 * u, 2 * u, 'rgba(255,214,140,.25)'); circ(F, x, y0 - 3.3 * u, .5 * u, css(warm)); } else circ(F, x, y0 - 3.3 * u, .5 * u, '#f3efe0'); }
