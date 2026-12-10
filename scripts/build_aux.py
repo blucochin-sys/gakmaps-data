@@ -352,6 +352,27 @@ def ec_sea_mask(sources, run):
     return m, np.isfinite(m["values"])
 
 
+# v29: büyük göllerin yüzey sıcaklığı (ECMWF göl modeli, skt). (enlem0, enlem1, boylam0, boylam1)
+LAKES = [
+    (38.25, 39.05, 42.25, 43.70), (38.40, 39.20, 33.10, 33.70), (37.50, 37.95, 31.35, 31.75), (37.75, 38.30, 30.75, 30.98),
+    (40.38, 40.50, 29.30, 29.65), (40.68, 40.75, 30.15, 30.35), (40.15, 40.25, 27.90, 28.10), (40.10, 40.25, 28.30, 28.60),
+    (36.50, 47.20, 46.50, 55.00), (44.00, 46.50, 58.00, 61.50), (45.00, 47.00, 73.30, 79.30), (42.10, 42.95, 76.10, 78.30),
+    (37.10, 38.30, 45.00, 46.00), (40.10, 40.65, 44.90, 45.60), (41.30, 49.10, -92.30, -76.00), (-3.10, 0.60, 31.50, 34.90),
+    (-8.80, -3.30, 29.00, 31.20), (-14.50, -9.40, 33.80, 35.40), (51.40, 55.90, 103.60, 110.00), (59.90, 61.80, 29.80, 33.00),
+    (60.80, 62.90, 34.20, 36.60), (46.20, 46.55, 6.10, 6.95), (47.50, 47.80, 9.00, 9.80), (45.55, 45.90, 10.50, 10.90),
+    (46.70, 47.10, 17.20, 18.20), (40.90, 41.20, 20.60, 20.80), (-16.60, -15.20, -70.10, -68.60), (50.30, 53.90, -99.30, -96.20),
+]
+
+
+def lake_mask(lats, lons):
+    la = np.asarray(lats, dtype=np.float64)[:, None]
+    lo = ((np.asarray(lons, dtype=np.float64) + 180.0) % 360.0 - 180.0)[None, :]
+    m = np.zeros((la.shape[0], lo.shape[1]), dtype=bool)
+    for a, b, c, d in LAKES:
+        m |= (la >= a) & (la <= b) & (lo >= c) & (lo <= d)
+    return m
+
+
 def sst_from_skt(skt, swh_msg, sea):
     """skt (K) deniz dışında NaN; ızgaralar aynıysa doğrudan, değilse en yakın düğümle maskele -> 0,5° °C."""
     v = skt["values"].astype(np.float32) - 273.15
@@ -362,6 +383,13 @@ def sst_from_skt(skt, swh_msg, sea):
         iy = np.clip(np.rint((lat_t - swh_msg["lats"][0]) / ((swh_msg["lats"][-1] - swh_msg["lats"][0]) / (len(swh_msg["lats"]) - 1))).astype(int), 0, sea.shape[0] - 1)
         ix = np.clip(np.rint((lon_t - swh_msg["lons"][0]) / ((swh_msg["lons"][-1] - swh_msg["lons"][0]) / (len(swh_msg["lons"]) - 1))).astype(int), 0, sea.shape[1] - 1)
         v = np.where(sea[np.ix_(iy, ix)], v, np.nan)
+    try:                                                           # v29: göller (dalga modelinde yok) skt'den eklenir
+        raw = skt["values"].astype(np.float32) - 273.15
+        lk = lake_mask(skt["lats"], skt["lons"])
+        if lk.shape == raw.shape:
+            v = np.where(np.isfinite(v), v, np.where(lk & np.isfinite(raw) & (raw > -3) & (raw < 40), raw, np.nan)).astype(np.float32)
+    except Exception as e:
+        log(f"  göl sıcaklığı: {e}")
     m = dict(skt, values=v)
     return to_grid(m, FIELDS["sst"]["grid"])
 
