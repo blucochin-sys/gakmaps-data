@@ -490,7 +490,7 @@ function openKitos() {
   let p = $('#fcKitos');
   if (!p) {
     p = document.createElement('aside'); p.id = 'fcKitos'; p.setAttribute('aria-label', 'Kitos yapay zekâ');
-    p.innerHTML = '<div class="kh"><b>Kitos 1.5</b><button type="button" id="kRb"></button><button type="button" id="kX" aria-label="Kapat">&times;</button></div><div class="kb"></div>';
+    p.innerHTML = '<div class="kh"><b>Kitos 1.6</b><button type="button" id="kRb"></button><button type="button" id="kX" aria-label="Kapat">&times;</button></div><div class="kb"></div>';
     document.body.appendChild(p);
     $('#kX').addEventListener('click', () => p.classList.remove('on'));
     $('#kRb').addEventListener('click', () => setRobot(bgPref.robot === false));

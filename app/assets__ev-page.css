@@ -229,3 +229,5 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 }
 .ev-h3{font-size:15px;margin:18px 0 2px;letter-spacing:-.1px;color:#e6edf8}
 a.evc{text-decoration:none;color:inherit}a.evc:hover{border-color:rgba(255,255,255,.3)}
+
+.aplan .aoff{position:absolute;top:16px;right:16px;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:#16a34a;color:#fff}.aplan .pp s.old{font-size:17px;font-weight:600;color:var(--mu);margin-right:4px}

@@ -442,7 +442,7 @@ input[type=range]{width:100%;accent-color:#6366f1}
    ============================================================ */
 const CFG = {
   API: '',
-  OPENROUTER_CHAT_MODEL: 'meta-llama/llama-3.1-405b-instruct',
+  OPENROUTER_CHAT_MODEL: 'openai/gpt-oss-120b',   // v1.6: OpenAI gpt-oss-120b, Groq altyapısı (OpenRouter sağlayıcı sırası)
   OPENROUTER_VISION_MODEL: 'meta-llama/llama-3.2-11b-vision-instruct',
   GOOGLE_CLIENT_ID: '608539206806-pqquphm5fot2i8jhnk9sf37t5tti3ffb.apps.googleusercontent.com',
   PACKAGE_ID: 'com.ownius.ai',
@@ -464,7 +464,7 @@ const ic = (n, c = '') => `<svg class="ic ${c}"><use href="#i-${n}"/></svg>`;
 const I18N = {
   tr: {
     hint: 'Finans, hava durumu ve her konuda sorabilirsin.', greet: 'Merhaba, {n}', ph: 'Bir şey sor…',
-    m_auto: 'Ownius', m_auto_s: 'Otomatik', m_kitos: 'Kitos 1.1', m_kitos_s: 'Hava', m_frakle: 'Frakle 1.1', m_frakle_s: 'Finans',
+    m_auto: 'Ownius', m_auto_s: 'Otomatik', m_kitos: 'Kitos 1.6', m_kitos_s: 'Hava', m_frakle: 'Frakle 1.1', m_frakle_s: 'Finans',
     m_auto_d: 'Sorunu anlar, doğru modeli kendisi seçer', m_kitos_d: 'Hava durumu ve tahmin uzmanı', m_frakle_d: 'Finans ve ekonomi uzmanı',
     model_pick: 'Model Seçimi',
     up_img: 'Resim Yükle', up_file: 'Dosyalar', up_web: 'Web Araştırması Yap', joke_on: 'Geyik Modunu Aç', joke_off: 'Geyik Modunu Kapat', premium: 'Premium',
@@ -499,7 +499,7 @@ const I18N = {
   },
   en: {
     hint: 'Ask about finance, weather, or anything else.', greet: 'Hello, {n}', ph: 'Ask anything…',
-    m_auto: 'Ownius', m_auto_s: 'Auto', m_kitos: 'Kitos 1.1', m_kitos_s: 'Weather', m_frakle: 'Frakle 1.1', m_frakle_s: 'Finance',
+    m_auto: 'Ownius', m_auto_s: 'Auto', m_kitos: 'Kitos 1.6', m_kitos_s: 'Weather', m_frakle: 'Frakle 1.1', m_frakle_s: 'Finance',
     m_auto_d: 'Understands your question and picks the right model', m_kitos_d: 'Weather and forecast specialist', m_frakle_d: 'Finance and economy specialist',
     model_pick: 'Select Model',
     up_img: 'Upload Image', up_file: 'Files', up_web: 'Research the Web', joke_on: 'Turn On Joke Mode', joke_off: 'Turn Off Joke Mode', premium: 'Premium',
@@ -682,6 +682,7 @@ const stripThink = s => String(s || '').replace(/<think>[\s\S]*?(<\/think>|$)/g,
 
 async function openRouterChat({ model = CFG.OPENROUTER_CHAT_MODEL, messages, stream = true, onDelta, signal, extra = {}, webSearch = false } = {}) {
   const body = { model, messages, temperature: 0.55, max_tokens: (extra.max_tokens || extra.max_completion_tokens || 2048), stream, ...extra };
+  if (/gpt-oss/.test(model)) { body.provider = { order: ['groq'], allow_fallbacks: true }; body.reasoning = { effort: 'low', exclude: true }; }
   delete body.max_completion_tokens;
   if (webSearch) {
     body.tools = [...(body.tools || []), { type: 'openrouter:web_search' }];
@@ -703,12 +704,13 @@ async function openRouterChat({ model = CFG.OPENROUTER_CHAT_MODEL, messages, str
     // Model/sağlayıcı erişilemiyorsa sırayla 235B ve ardından DeepSeek R1 671B'yi dene.
     // Öncelik: Llama 3.1 405B -> Qwen3 235B -> DeepSeek R1 671B.
     const fallbackByModel = {
+      'openai/gpt-oss-120b': 'meta-llama/llama-3.1-405b-instruct',
       'meta-llama/llama-3.1-405b-instruct': 'qwen/qwen3-235b-a22b-2507',
       'qwen/qwen3-235b-a22b-2507': 'deepseek/deepseek-r1'
     };
     const fallbackModel = fallbackByModel[model];
     const endpointUnavailable = /no endpoints found|no endpoints available|no available endpoints|no providers found/i.test(msg);
-    const temporaryProviderFailure = [502, 503, 504].includes(r.status);
+    const temporaryProviderFailure = [400, 404, 422, 429, 502, 503, 504].includes(r.status) && /gpt-oss/.test(model) || [502, 503, 504].includes(r.status);
     if (fallbackModel && (endpointUnavailable || temporaryProviderFailure)) {
       console.warn('[Ownius] Model erişilemiyor; yedek modele geçiliyor:', model, '->', fallbackModel);
       return openRouterChat({ model: fallbackModel, messages, stream, onDelta, signal, extra, webSearch });
@@ -1097,7 +1099,7 @@ function sysPrompt(persona) {
   s += ' Modelin yerleşik eğitim bilgisinin kesim tarihi Aralık 2023 civarıdır; eğitim kesim tarihini Şubat 2026 olarak yanlış tanıtma. Güncel bilgi, haberler, gelişmeler, Ekim 2026 ve sonrasındaki olaylar sorulursa canlı web arama aracını kullan; en yeni tarihli güvenilir kaynakları esas al ve yanıt sonunda gerçek kaynaklara Markdown bağlantıları ekle. Kullanıcı web araştırmasını özellikle açtıysa mutlaka arama yap. Arama sonucuna ulaşamazsan bunu açıkça söyle.';
   s += ' Cevabı parça parça akan doğal bir dille üret; baştan sona tamamlanmış tek parça metin bekletme. Konu uygunsa kısa başlıklar kullan; gereksiz uzun giriş yapma.';
   if (S.memories && S.memories.length) s += '\n\nKullanıcının açıkça kaydedilmiş kalıcı belleği (yalnızca ilgili olduğunda kullan):\n' + S.memories.slice(0, 20).map(x => '- ' + x).join('\n');
-  if (persona === 'kitos') s += ' Şu an Kitos 1.1 modundasın: hava durumu ve meteoroloji konusunda uzmansın.';
+  if (persona === 'kitos') s += ' Şu an Kitos 1.6 modundasın: hava durumu ve meteoroloji konusunda uzmansın.';
   if (persona === 'frakle') s += ' Şu an Frakle 1.1 modundasın: finans ve ekonomi uzmanısın. Yatırım tavsiyesi vermez; analiz yapar ve riskleri belirtirsin.';
   if (S.joke) s += ' Geyik modu açık: esprili, rahat, hafif alaycı ama kırıcı olmayan bir üslupla konuş; yine de doğru bilgi ver.';
   return s;
