@@ -276,5 +276,132 @@
     return { ok: 0, mode: 'Lite', t: 'Akıcı Mod için yetersiz: ' + why.join(', ') + '. Bu cihazda Lite Mod çalışır.' };
   };
 
+  /* ============ v21: marka genişletmesi (mevcut kayıtlar korunur; yalnızca eklenir) ============ */
+  const baseGpus = HW.gpus.slice();
+  const PART_NV = ['ASUS', 'MSI', 'Gigabyte', 'Zotac', 'Palit', 'Gainward', 'Inno3D', 'PNY', 'Colorful', 'Galax', 'Manli', 'EVGA'];
+  const PART_AMD = ['Sapphire', 'PowerColor', 'XFX', 'ASUS', 'MSI', 'Gigabyte', 'ASRock', 'Yeston', 'Acer'];
+  const PART_AMD_OLD = ['Sapphire', 'XFX', 'MSI', 'Gigabyte', 'ASUS', 'PowerColor'];
+  const PART_ARC = ['ASRock', 'Sparkle', 'Acer', 'Gunnir', 'ASUS'];
+  for (const g of baseGpus) {
+    if (!(g.tdp > 0) || g.brand === 'Entegre') continue;
+    let list = [];
+    if (g.brand === 'NVIDIA') list = PART_NV.filter(p => p !== 'EVGA' || g.year <= 2022);
+    else if (g.brand === 'AMD') list = g.year >= 2016 ? PART_AMD : PART_AMD_OLD;
+    else if (g.brand === 'Intel') list = PART_ARC;
+    for (const p of list) HW.gpus.push(Object.assign({}, g, { id: 'g' + (HW._gid = HW._gid + 1), brand: p, chip: g.brand }));
+  }
+  const extraBoards = [['EVGA', /^(Z|X)/, 2021], ['Colorful', /^(H|B|Z|A|X)/, 9999], ['ECS', /^(H|B|A|970|990)/, 2020], ['NZXT', /^(Z4|Z5|Z6|Z7|B550|X570|X670)/, 9999]];
+  for (const [br, re, maxYr] of extraBoards) for (const [chip, sock, mem, ffs, yr] of CHIPSETS) {
+    if (!re.test(chip) || yr > maxYr) continue;
+    if (br === 'ECS' && ffs.indexOf('ATX') < 0 && ffs.indexOf('mATX') < 0) continue;
+    for (const ff of ffs) {
+      if (br === 'NZXT' && ff === 'mATX') continue;
+      HW.boards.push({ id: 'b' + HW.boards.length, kind: 'board', brand: br, name: chip + ' · ' + ff, chipset: chip, socket: sock, ram: mem, ff, year: yr, slots: ff === 'ITX' ? 2 : 4, m2: ff === 'ITX' ? 1 : (yr >= 2018 ? 2 : 1) });
+    }
+  }
+  const RAM_EXTRA = ['Lexar', 'PNY', 'Mushkin', 'Silicon Power', 'Apacer', 'XPG', 'Klevv', 'Transcend', 'Micron', 'Geil', 'Gigabyte', 'Colorful', 'Netac', 'Acer', 'HP', 'Team Group Delta', 'Asgard', 'Zadak', 'Thermaltake', 'Viper'];
+  for (const br of RAM_EXTRA) for (const [type, sp] of Object.entries(RAM_SPECS)) sp.gbs.forEach((gb, i) => {
+    for (const mhz of sp.mhz) {
+      if (type === 'DDR4' && gb <= 4 && mhz > 2666) continue;
+      if (type === 'DDR5' && gb <= 16 && mhz > 6000) continue;
+      for (const mods of sp.mods[i]) {
+        if (gb / mods < 2) continue;
+        if (type === 'DDR3' && !['Transcend', 'Apacer', 'Micron', 'Geil', 'Mushkin', 'Silicon Power', 'PNY', 'Lexar', 'Acer', 'HP'].includes(br)) continue;
+        HW.rams.push({ id: 'r' + HW.rams.length, kind: 'ram', brand: br, name: `${type} ${gb} GB (${mods}x${gb / mods} GB) ${mhz} MHz`, type, gb, mhz, mods, year: type === 'DDR3' ? 2013 : type === 'DDR4' ? 2016 : 2022 });
+      }
+    }
+  });
+  const CASE_EXTRA = ['SilverStone', 'InWin', 'Cougar', 'Jonsbo', 'Hyte', 'Sama', 'Xigmatek', 'Raijintek', 'Sharkoon', 'Mars Gaming', 'Redragon', 'Rampage', 'Everest', 'Inca', 'Frisby', 'Kolink', 'BitFenix', 'Streacom', 'NCASE', 'Darkflash', 'Azza', 'Chieftec', 'Enermax', 'Rosewill', 'Tecware', 'GameMax', 'Gigabyte', 'ASUS', 'Razer', 'Lian Li Dynamic', 'Sades', 'Hiper', 'Tacens', 'Gamdias Aura', 'Ocypus', 'Vinga', 'Tronsmart', 'Thermalright'];
+  for (const br of CASE_EXTRA) CASE_TYPES.forEach((t, i) => {
+    if (['Streacom', 'NCASE', 'Jonsbo', 'SilverStone'].includes(br) ? false : (i === 4 || i === 5) && ['Inca', 'Frisby', 'Everest', 'Rampage', 'Mars Gaming', 'Redragon', 'Sades', 'Tecware', 'Vinga', 'Tronsmart'].includes(br)) return;
+    if (['Streacom', 'NCASE'].includes(br) && i < 4) return;
+    HW.cases.push({ id: 'z' + HW.cases.length, kind: 'case', brand: br, name: t.n, ff: t.ff, w: t.w, h: t.h, d: t.d, maxCooler: t.cool, maxGpu: t.gpu, rads: t.rad });
+  });
+  for (const br of ['Super Flower', 'EVGA', 'SilverStone', 'Chieftec', 'Sharkoon', 'Cougar', 'Lian Li', 'NZXT', 'ASUS', 'Fractal Design', 'Xilence', 'Rampage', 'Everest', 'Inca', 'Frisby', 'GameMax', 'Aerocool', 'Zalman', 'Hiper', 'Raidmax', 'Thermalright', 'Phanteks', 'Montech', 'Gigabyte Aorus', 'Corsair HX', 'Seasonic Prime', 'Bitfenix', 'Fortron'])
+    for (const w of [300, 400, 450, 500, 550, 600, 650, 750, 850, 1000, 1200, 1600]) {
+      if (['Super Flower', 'Seasonic Prime', 'Corsair HX', 'Lian Li', 'NZXT', 'ASUS', 'Gigabyte Aorus', 'Phanteks'].includes(br) && w < 550) continue;
+      HW.psus.push({ id: 'p' + HW.psus.length, kind: 'psu', brand: br, name: w + ' W güç kaynağı', watt: w });
+    }
+  for (const br of ['PNY', 'Silicon Power', 'Transcend', 'Intel', 'Micron', 'Solidigm', 'Gigabyte', 'MSI', 'Patriot', 'Netac', 'Apacer', 'Hikvision', 'HP', 'Kioxia', 'Biwin', 'Addlink', 'Acer Predator', 'XPG', 'Fanxiang', 'Orico', 'Verbatim', 'Team Group', 'Maxtor', 'Hitachi', 'Mushkin', 'Gigastone', 'Colorful', 'Lenovo', 'ASUS', 'Zotac', 'Inland'])
+    for (const [t, gb, sc] of ST) {
+      if (t === 'HDD') continue;
+      if (['Intel', 'Micron', 'Solidigm', 'Kioxia'].includes(br) && gb < 250) continue;
+      HW.storages.push({ id: 's' + HW.storages.length, kind: 'storage', brand: br, name: `${t} ${gb >= 1000 ? gb / 1000 + ' TB' : gb + ' GB'}`, type: t, gb, score: sc });
+    }
+  for (const br of ['Maxtor', 'Hitachi', 'HGST', 'Samsung', 'Hikvision', 'Verbatim', 'Hewlett Packard'])
+    for (const [t, gb, sc] of ST) { if (t !== 'HDD' || ['Samsung', 'Verbatim', 'Hewlett Packard'].includes(br) && gb > 2000) continue; HW.storages.push({ id: 's' + HW.storages.length, kind: 'storage', brand: br, name: `${t} ${gb >= 1000 ? gb / 1000 + ' TB' : gb + ' GB'}`, type: t, gb, score: sc }); }
+  const CLX = [
+    ['Phanteks', 'Hava soğutucu · tek kule 160 mm', 'air', 160, 0, 220], ['Phanteks', 'Sıvı soğutma 360 mm', 'aio', 55, 360, 320], ['Fractal Design', 'Sıvı soğutma 280 mm', 'aio', 55, 280, 280], ['Fractal Design', 'Sıvı soğutma 360 mm', 'aio', 55, 360, 330],
+    ['ASUS', 'Sıvı soğutma 240 mm', 'aio', 55, 240, 250], ['ASUS', 'Sıvı soğutma 360 mm', 'aio', 55, 360, 330], ['Antec', 'Sıvı soğutma 240 mm', 'aio', 55, 240, 250], ['Antec', 'Hava soğutucu · tek kule 150 mm', 'air', 150, 0, 160],
+    ['Aerocool', 'Hava soğutucu · tek kule 150 mm', 'air', 150, 0, 150], ['Cryorig', 'Hava soğutucu · tek kule 160 mm', 'air', 160, 0, 200], ['Enermax', 'Sıvı soğutma 360 mm', 'aio', 55, 360, 320], ['Xigmatek', 'Hava soğutucu · tek kule 155 mm', 'air', 155, 0, 170],
+    ['Jonsbo', 'Hava soğutucu · tek kule 160 mm', 'air', 160, 0, 200], ['Jonsbo', 'Hava soğutucu · alçak profil 47 mm', 'air', 47, 0, 65], ['PCCooler', 'Hava soğutucu · çift kule 155 mm', 'air', 155, 0, 250], ['Cougar', 'Hava soğutucu · tek kule 155 mm', 'air', 155, 0, 170],
+    ['Montech', 'Sıvı soğutma 360 mm', 'aio', 55, 360, 320], ['Silverstone', 'Sıvı soğutma 240 mm', 'aio', 55, 240, 250], ['Silverstone', 'Hava soğutucu · alçak profil 47 mm', 'air', 47, 0, 65], ['EK', 'Sıvı soğutma 360 mm', 'aio', 55, 360, 340], ['Alphacool', 'Sıvı soğutma 360 mm', 'aio', 55, 360, 340],
+    ['Raijintek', 'Hava soğutucu · tek kule 150 mm', 'air', 150, 0, 160], ['Gamdias', 'Hava soğutucu · tek kule 150 mm', 'air', 150, 0, 150], ['Rampage', 'Hava soğutucu · tek kule 150 mm', 'air', 150, 0, 130], ['Inca', 'Hava soğutucu · tek kule 140 mm', 'air', 140, 0, 120],
+    ['Frisby', 'Hava soğutucu · tek kule 140 mm', 'air', 140, 0, 120], ['Everest', 'Hava soğutucu · tek kule 140 mm', 'air', 140, 0, 110], ['Intel', 'Kutu içi soğutucu (bakır çekirdek)', 'stock', 55, 0, 95], ['AMD', 'Wraith Prism', 'stock', 71, 0, 105], ['AMD', 'Wraith Stealth', 'stock', 54, 0, 65]
+  ];
+  for (const [b, n, t, h, r, tdp] of CLX) HW.coolers.push(Cl(b, n, t, h, r, tdp));
+
+  /* ---------------- Telefonlar: büyük genişletme ('Model|RAM|işlemci yılı'; değerler tabandaki sürüme göre yaklaşıktır) ---------------- */
+  const PB = (brand, arr) => { const have = new Set(HW.phones.map(p => (p.brand + ' ' + p.model).toLowerCase())); for (const s of arr) { const [m, r, y] = s.split('|'); const k = (brand + ' ' + m).toLowerCase(); if (have.has(k)) continue; have.add(k); HW.phones.push(P(brand, m, +r, +y)); } };
+  PB('Apple', ['iPhone 6s|2|2015', 'iPhone 6s Plus|2|2015', 'iPhone SE (1. nesil)|2|2015', 'iPhone 7|2|2016', 'iPhone 7 Plus|3|2016', 'iPhone 8 Plus|3|2017', 'iPhone XS Max|4|2018', 'iPhone 11 Pro Max|4|2019', 'iPhone 12 Pro Max|6|2020', 'iPhone 13 mini|4|2021', 'iPhone 13 Pro Max|6|2021', 'iPhone 14 Plus|6|2021', 'iPhone 14 Pro Max|6|2022', 'iPhone 15 Plus|6|2023', 'iPhone 15 Pro Max|8|2023', 'iPhone 16 Plus|8|2024', 'iPhone 16 Pro Max|8|2024', 'iPhone 16e|8|2024', 'iPhone Air|12|2025', 'iPhone 17 Pro|12|2025', 'iPhone 17 Pro Max|12|2025']);
+  PB('Samsung', ['Galaxy S6|3|2015', 'Galaxy S6 edge|3|2015', 'Galaxy S7|4|2016', 'Galaxy S7 edge|4|2016', 'Galaxy S8+|4|2017', 'Galaxy S9+|6|2018', 'Galaxy S10e|6|2019', 'Galaxy S10+|8|2019', 'Galaxy Note 8|6|2017', 'Galaxy Note 9|6|2018', 'Galaxy Note 10|8|2019', 'Galaxy Note 10+|12|2019', 'Galaxy Note 20|8|2020', 'Galaxy Note 20 Ultra|12|2020', 'Galaxy S20 FE|6|2020', 'Galaxy S20+|8|2020', 'Galaxy S20 Ultra|12|2020', 'Galaxy S21+|8|2020', 'Galaxy S21 Ultra|12|2020', 'Galaxy S21 FE|6|2021', 'Galaxy S22+|8|2022', 'Galaxy S22 Ultra|8|2022', 'Galaxy S23 FE|8|2023', 'Galaxy S23+|8|2023', 'Galaxy S23 Ultra|8|2023', 'Galaxy S24 FE|8|2024', 'Galaxy S24+|12|2024', 'Galaxy S24 Ultra|12|2024', 'Galaxy S25+|12|2025', 'Galaxy S25 Ultra|12|2025', 'Galaxy S25 Edge|12|2025', 'Galaxy S25 FE|8|2025', 'Galaxy Z Flip3|8|2021', 'Galaxy Z Fold3|12|2021', 'Galaxy Z Flip4|8|2022', 'Galaxy Z Fold4|12|2022', 'Galaxy Z Flip5|8|2023', 'Galaxy Z Fold5|12|2023', 'Galaxy Z Flip6|12|2024', 'Galaxy Z Fold6|12|2024', 'Galaxy Z Flip7|12|2025', 'Galaxy Z Fold7|12|2025',
+    'Galaxy A01|2|2019', 'Galaxy A02|2|2020', 'Galaxy A02s|3|2020', 'Galaxy A03|4|2021', 'Galaxy A03s|3|2021', 'Galaxy A04|3|2022', 'Galaxy A04s|4|2022', 'Galaxy A05|4|2023', 'Galaxy A05s|4|2023', 'Galaxy A06|4|2024', 'Galaxy A11|2|2019', 'Galaxy A14|4|2021', 'Galaxy A16|4|2024', 'Galaxy A21s|3|2019', 'Galaxy A22|4|2020', 'Galaxy A23|4|2021', 'Galaxy A25|6|2023', 'Galaxy A26|6|2025', 'Galaxy A30|3|2018', 'Galaxy A31|4|2020', 'Galaxy A33|6|2022', 'Galaxy A34|6|2022', 'Galaxy A51|4|2019', 'Galaxy A53|6|2021', 'Galaxy A55|8|2024', 'Galaxy A56|8|2025', 'Galaxy A71|6|2019', 'Galaxy A72|6|2020', 'Galaxy A73|6|2021', 'Galaxy M12|4|2020', 'Galaxy M21|4|2019', 'Galaxy M33|6|2022', 'Galaxy M34|6|2023', 'Galaxy M51|6|2020', 'Galaxy M52|6|2021', 'Galaxy M54|8|2022', 'Galaxy F23|4|2021', 'Galaxy F54|8|2022', 'Galaxy J7 (2017)|3|2016', 'Galaxy J5 (2016)|2|2015']);
+  PB('Xiaomi', ['Mi 8|6|2018', 'Mi 9|6|2019', 'Mi 10T|6|2020', 'Mi 11|8|2020', 'Mi 11 Lite|6|2021', 'Xiaomi 11T|8|2021', 'Xiaomi 12T|8|2022', 'Xiaomi 12 Lite|6|2021', 'Xiaomi 13T|8|2023', 'Xiaomi 13 Lite|8|2022', 'Xiaomi 14T|12|2024', 'Xiaomi 14T Pro|12|2024', 'Xiaomi 15|12|2024', 'Xiaomi 15T|12|2025', 'Redmi 6A|2|2018', 'Redmi 7|3|2018', 'Redmi 7A|2|2018', 'Redmi 8|3|2019', 'Redmi 8A|2|2019', 'Redmi 9C|3|2020', 'Redmi 9T|4|2020', 'Redmi 10|4|2021', 'Redmi 10C|4|2021', 'Redmi 10A|3|2021', 'Redmi 12C|4|2022', 'Redmi 13C|4|2023', 'Redmi 14C|4|2023', 'Redmi A1|2|2022', 'Redmi A2|2|2023', 'Redmi A3|3|2023', 'Redmi Note 7|3|2018', 'Redmi Note 8 Pro|6|2019', 'Redmi Note 9 Pro|6|2019', 'Redmi Note 10 Pro|6|2021', 'Redmi Note 10S|6|2021', 'Redmi Note 11 Pro|6|2021', 'Redmi Note 11S|6|2021', 'Redmi Note 12 Pro|6|2022', 'Redmi Note 12 Pro+|8|2022', 'Redmi Note 13 Pro|8|2023', 'Redmi Note 13 Pro+|8|2023', 'Redmi Note 14|6|2024', 'Redmi Note 14 Pro|8|2024', 'Redmi Note 14 Pro+|8|2024', 'POCO X3 NFC|6|2020', 'POCO X4 Pro|6|2021', 'POCO X5|6|2022', 'POCO X5 Pro|6|2022', 'POCO X6|8|2023', 'POCO X6 Pro|8|2023', 'POCO X7 Pro|8|2024', 'POCO F3|6|2020', 'POCO F4|6|2021', 'POCO F4 GT|8|2021', 'POCO F5 Pro|8|2022', 'POCO F6|8|2024', 'POCO F6 Pro|12|2023', 'POCO F7|12|2025', 'POCO M3|4|2020', 'POCO M4 Pro|6|2021', 'POCO M5|4|2022', 'POCO M6 Pro|6|2023', 'POCO C40|3|2021', 'POCO C55|4|2022', 'POCO C65|4|2023', 'Black Shark 4|8|2021']);
+  PB('Huawei', ['P10|4|2017', 'P20|4|2018', 'P20 Pro|6|2018', 'P30 Lite|4|2019', 'P30 Pro|8|2019', 'P40 Lite|6|2019', 'P40|8|2019', 'P40 Pro|8|2019', 'P50 Pro|8|2021', 'P60 Pro|8|2022', 'Mate 10 Pro|6|2017', 'Mate 20 Pro|6|2018', 'Mate 30 Pro|8|2019', 'Mate 40 Pro|8|2020', 'Mate 50|8|2022', 'Mate 60 Pro|12|2023', 'Pura 70|12|2024', 'nova 3i|4|2018', 'nova 5T|6|2019', 'nova 8i|6|2021', 'nova 10|8|2022', 'nova 11|8|2023', 'Y5 (2019)|2|2019', 'Y7 (2019)|3|2018', 'Y9 Prime (2019)|4|2018', 'Y6p|3|2019', 'Y8p|4|2019', 'Y9a|8|2020']);
+  PB('Honor', ['7A|2|2018', '9 Lite|3|2017', '10 Lite|4|2018', '20|6|2019', '50|6|2021', '70|8|2022', '90|8|2023', 'X6|4|2022', 'X7|4|2022', 'X7a|4|2022', 'X9a|6|2022', 'Magic4 Pro|8|2021', 'Magic6 Lite|8|2023', 'Magic6 Pro|12|2023', 'Magic7 Pro|12|2024', '200|8|2024', '400|8|2025']);
+  PB('Oppo', ['A5s|2|2018', 'A31|4|2019', 'A53|4|2019', 'A57|4|2022', 'A58|6|2022', 'A74|6|2020', 'A94|8|2020', 'A98|8|2022', 'A17|4|2022', 'A38|4|2023', 'A60|6|2024', 'Reno 2|8|2019', 'Reno 4|8|2020', 'Reno 4 Lite|8|2020', 'Reno 6|8|2021', 'Reno 7|8|2021', 'Reno 10|8|2023', 'Reno 11|8|2023', 'Reno 12|12|2024', 'Reno 13|12|2024', 'Find X2 Pro|12|2020', 'Find X3 Pro|12|2020', 'Find X5 Pro|12|2021', 'Find X6 Pro|12|2022', 'Find X7 Ultra|16|2023', 'Find X8|12|2024', 'Find N3|16|2023']);
+  PB('Vivo', ['Y11|3|2018', 'Y12|3|2019', 'Y15|4|2019', 'Y17|4|2019', 'Y21|4|2021', 'Y22|4|2021', 'Y33s|8|2021', 'Y35|8|2022', 'Y51|8|2020', 'Y53s|8|2021', 'Y27|6|2022', 'Y28|6|2023', 'Y100|8|2023', 'V20|8|2020', 'V23|8|2021', 'V25|8|2022', 'V27|8|2023', 'V29|8|2023', 'V30|8|2023', 'V40|8|2024', 'V50|12|2025', 'X60|8|2020', 'X70 Pro|8|2021', 'X80|8|2022', 'X90 Pro|12|2022', 'X100|12|2023', 'X200|12|2024', 'iQOO 7|8|2020', 'iQOO 9|8|2021', 'iQOO Neo 7|8|2022', 'iQOO 12|12|2023', 'iQOO Z7|6|2022']);
+  PB('Realme', ['C3|3|2019', 'C12|3|2019', 'C15|4|2019', 'C25|4|2021', 'C30|3|2022', 'C33|4|2022', 'C35|4|2021', 'C51|4|2023', 'C53|6|2022', 'C61|4|2023', 'C63|6|2024', 'C65|6|2024', '5|3|2019', '6|4|2020', '7|6|2020', '7 Pro|6|2020', '8 Pro|6|2020', '9|6|2021', '9 Pro+|6|2021', '10|8|2022', '10 Pro|8|2021', '11|8|2023', '11 Pro+|8|2023', '12 Pro+|8|2023', '13 Pro|8|2024', '14 Pro|8|2025', 'GT 5|12|2023', 'GT 6|12|2024', 'GT 7 Pro|12|2024', 'Narzo 50|4|2021', 'Narzo 60|8|2023', 'X7 Pro|8|2020']);
+  PB('OnePlus', ['3T|6|2016', '5T|6|2017', '6|6|2018', '7|6|2019', '7T|8|2019', '7 Pro|6|2019', '8T|8|2020', '8 Pro|8|2020', '9 Pro|8|2020', '10T|8|2022', '10 Pro|8|2021', '12|12|2023', '12R|8|2023', '13|12|2024', '13R|12|2024', 'Nord|8|2020', 'Nord CE|8|2020', 'Nord 2|8|2021', 'Nord 3|8|2023', 'Nord 4|8|2024', 'Nord N10|6|2020', 'Nord N20|6|2021', 'Nord N30|8|2022', 'Nord CE 4|8|2024', 'Open|16|2023']);
+  PB('Google', ['Pixel 2|4|2017', 'Pixel 3 XL|4|2018', 'Pixel 3a|4|2019', 'Pixel 4|6|2019', 'Pixel 4 XL|6|2019', 'Pixel 4a 5G|6|2020', 'Pixel 5|8|2020', 'Pixel 5a|6|2020', 'Pixel 6a|6|2021', 'Pixel 6 Pro|12|2021', 'Pixel 7a|8|2022', 'Pixel 7 Pro|12|2022', 'Pixel 8a|8|2023', 'Pixel 8 Pro|12|2023', 'Pixel 9 Pro|16|2024', 'Pixel 9 Pro XL|16|2024', 'Pixel 9a|8|2024', 'Pixel Fold|12|2022', 'Pixel 10|12|2025', 'Pixel 10 Pro|16|2025']);
+  PB('Motorola', ['Moto G6|3|2017', 'Moto G7|4|2018', 'Moto G7 Power|3|2018', 'Moto G8 Plus|4|2019', 'Moto G8 Power|4|2019', 'Moto G9 Play|4|2020', 'Moto G9 Plus|4|2020', 'Moto G10|4|2020', 'Moto G20|4|2021', 'Moto G30|4|2020', 'Moto G41|4|2021', 'Moto G42|4|2022', 'Moto G52|4|2022', 'Moto G53|4|2022', 'Moto G54|8|2023', 'Moto G84|8|2023', 'Moto G14|4|2023', 'Moto G24|4|2023', 'Moto G34|4|2023', 'Moto G04|4|2024', 'Moto G05|4|2024', 'Moto G24 Power|8|2024', 'Moto G85|8|2024', 'Moto G100|8|2020', 'Moto G200|8|2021', 'Edge 20|8|2021', 'Edge 30|8|2022', 'Edge 40|8|2023', 'Edge 40 Neo|8|2023', 'Edge 50 Pro|12|2024', 'Edge 50 Fusion|8|2024', 'Edge 60 Pro|12|2025', 'Razr 40|8|2023', 'Razr 50|8|2024', 'Razr 60|12|2025', 'Moto E7 Power|2|2020', 'Moto E13|2|2023', 'Moto E22|4|2022', 'Moto E32|4|2021']);
+  PB('Nokia', ['1|1|2018', '2.3|2|2019', '3.4|3|2020', '5.4|4|2020', '6.1|3|2017', '7.2|4|2019', '8.3|6|2020', 'G10|3|2021', 'G11|3|2021', 'G21|4|2021', 'G22|4|2022', 'G42|6|2022', 'C21|2|2021', 'C32|3|2023', 'X20|6|2020', 'XR20|6|2021']);
+  PB('HMD', ['Pulse|3|2024', 'Fusion|6|2023', 'Vibe|4|2023', 'Skyline|8|2023', 'Fusion 2|8|2025']);
+  PB('Sony', ['Xperia XZ1|4|2017', 'Xperia XZ2|4|2018', 'Xperia XZ3|4|2018', 'Xperia 1|6|2019', 'Xperia 5|6|2019', 'Xperia 10|3|2019', 'Xperia 1 II|8|2020', 'Xperia 5 II|8|2020', 'Xperia 10 II|4|2020', 'Xperia 1 III|12|2021', 'Xperia 5 III|8|2021', 'Xperia 10 III|6|2021', 'Xperia 1 IV|12|2022', 'Xperia 5 IV|8|2022', 'Xperia 10 IV|6|2022', 'Xperia 1 V|12|2023', 'Xperia 5 V|8|2023', 'Xperia 10 V|6|2023', 'Xperia 1 VI|12|2024', 'Xperia 10 VI|8|2024', 'Xperia 1 VII|12|2025']);
+  PB('ASUS', ['Zenfone 5|4|2018', 'Zenfone 6|6|2019', 'Zenfone 7|6|2020', 'Zenfone 8|8|2021', 'Zenfone 9|8|2022', 'Zenfone 10|8|2023', 'Zenfone 11 Ultra|12|2024', 'ROG Phone 2|8|2019', 'ROG Phone 3|12|2020', 'ROG Phone 5|8|2021', 'ROG Phone 6|12|2022', 'ROG Phone 7|12|2023', 'ROG Phone 8|16|2024', 'ROG Phone 9|16|2024', 'Zenfone Max Pro M1|3|2018', 'Zenfone Max Pro M2|4|2018']);
+  PB('Nothing', ['Phone (1)|8|2021', 'Phone (2)|8|2022', 'Phone (2a)|8|2024', 'Phone (3a)|8|2025', 'Phone (3)|12|2025', 'CMF Phone 1|6|2024', 'CMF Phone 2 Pro|8|2025']);
+  PB('Tecno', ['Spark 6 Go|3|2020', 'Spark 7|4|2021', 'Spark 8|4|2021', 'Spark 9|4|2022', 'Spark 10 Pro|8|2021', 'Spark 20|8|2023', 'Spark 20 Pro|8|2023', 'Spark 30|8|2024', 'Camon 17|6|2021', 'Camon 19|6|2021', 'Camon 20|8|2023', 'Camon 30|8|2024', 'Pova 3|6|2021', 'Pova 4|8|2022', 'Pova 5|8|2023', 'Pova 6 Pro|8|2024', 'Phantom X2|8|2022', 'Phantom V Fold|12|2023', 'Pop 5|2|2020', 'Pop 7|2|2022']);
+  PB('Infinix', ['Hot 9|4|2020', 'Hot 10|4|2020', 'Hot 11|4|2021', 'Hot 12|4|2021', 'Hot 30|4|2023', 'Hot 40|8|2023', 'Hot 50|8|2024', 'Note 8|6|2020', 'Note 10|6|2021', 'Note 11|4|2021', 'Note 12|8|2022', 'Note 30|8|2023', 'Note 40|8|2024', 'Zero 5G|8|2020', 'Zero 20|8|2021', 'Zero 30|8|2022', 'Zero 40|12|2024', 'Smart 5|2|2020', 'Smart 6|2|2021', 'Smart 7|2|2022', 'Smart 8|4|2023', 'Smart 9|4|2024', 'GT 20 Pro|8|2024']);
+  PB('Itel', ['P40|4|2022', 'S23|4|2022', 'A60|3|2023', 'A70|3|2023', 'P55|6|2022']);
+  PB('ZTE', ['Blade A51|2|2020', 'Blade V40|6|2020', 'Axon 40 Ultra|12|2022']);
+  PB('Nubia', ['Red Magic 6|8|2020', 'Red Magic 7|12|2021', 'Red Magic 8 Pro|12|2022', 'Red Magic 9 Pro|12|2023', 'Red Magic 10 Pro|12|2024', 'Z60 Ultra|12|2023']);
+  PB('Lenovo', ['Legion Phone Duel|12|2020', 'Z6 Pro|6|2019', 'K10 Note|4|2019']);
+  PB('LG', ['G6|4|2016', 'G7 ThinQ|4|2018', 'G8 ThinQ|6|2019', 'V30|4|2017', 'V40|6|2018', 'V60|8|2020', 'Velvet|6|2020', 'Wing|8|2020', 'K50|3|2018', 'K61|4|2019']);
+  PB('HTC', ['U11|4|2017', 'U12+|6|2018', 'U20|8|2020', 'Desire 20 Pro|6|2020']);
+  PB('BlackBerry', ['KEYone|4|2016', 'KEY2|6|2018']);
+  PB('Fairphone', ['3|4|2019', '4|6|2020', '5|8|2022']);
+  PB('Meizu', ['16th|6|2018', '17|8|2020', '18|8|2020', '20 Pro|12|2022', '21|8|2023']);
+  PB('TCL', ['20 SE|4|2021', '30 SE|4|2021', '40 SE|6|2022', '50 SE|6|2023']);
+  PB('Alcatel', ['1B|2|2020', '1S|3|2019', '3L|4|2019']);
+  PB('Sharp', ['Aquos R8|12|2023']);
+  PB('Ulefone', ['Armor 11|8|2020']); PB('Doogee', ['S96 Pro|8|2020']); PB('Blackview', ['BV9900|8|2019']); PB('Oukitel', ['WP15|4|2020']); PB('Cubot', ['X30|8|2020']); PB('UMIDIGI', ['A9 Pro|6|2019']);
+  PB('Vestel', ['Venus V5|2|2017', 'Venus V7|3|2019', 'Venus V8|2|2018', 'Venus Z20|4|2021']);
+  PB('General Mobile', ['GM 9 Pro|4|2019', 'GM 21 Plus|4|2020', 'GM 22 Plus|4|2021', 'GM 24 Pro|8|2022']);
+  PB('Reeder', ['S19 Max Pro S|4|2019']);
+
+  /* ---------------- Hazır oyun bilgisayarları ve dizüstüler (yaklaşık sınıf değerleri; resmî ölçüm değildir) ---------------- */
+  const Q = (brand, model, type, cpu, gpu, ram, st) => ({ brand, model, type, cpu, gpu, ram, st: st || 96 });
+  HW.prebuilts = [
+    Q('ASUS ROG', 'Strix G16 (RTX 4070)', 'Dizüstü', 150, 440, 16), Q('ASUS ROG', 'Strix SCAR 18 (RTX 4090)', 'Dizüstü', 160, 800, 32), Q('ASUS ROG', 'Zephyrus G14 (RTX 4060)', 'Dizüstü', 140, 270, 16), Q('ASUS ROG', 'Zephyrus G16 (RTX 4070)', 'Dizüstü', 150, 440, 32), Q('ASUS ROG', 'Flow Z13 (Radeon 8060S)', 'Dizüstü', 150, 330, 32), Q('ASUS ROG', 'Ally (Radeon Z1 Extreme)', 'El konsolu', 110, 96, 16),
+    Q('ASUS TUF', 'Gaming F15 (RTX 4050)', 'Dizüstü', 115, 230, 16), Q('ASUS TUF', 'Gaming A15 (RTX 4060)', 'Dizüstü', 120, 270, 16), Q('ASUS TUF', 'Gaming F17 (GTX 1650)', 'Dizüstü', 85, 100, 8),
+    Q('ASUS ROG', 'Strix GT15 (RTX 3060)', 'Masaüstü', 130, 225, 16), Q('ASUS ROG', 'Strix GT35 (RTX 4080)', 'Masaüstü', 235, 680, 32), Q('ASUS TUF', 'Gaming GT15 (RTX 3050)', 'Masaüstü', 105, 160, 16),
+    Q('MSI', 'Katana 15 (RTX 4050)', 'Dizüstü', 115, 230, 16), Q('MSI', 'Thin GF63 (GTX 1650)', 'Dizüstü', 85, 100, 8), Q('MSI', 'Cyborg 15 (RTX 4060)', 'Dizüstü', 115, 270, 16), Q('MSI', 'Stealth 16 (RTX 4070)', 'Dizüstü', 150, 440, 32), Q('MSI', 'Raider GE78 HX (RTX 4080)', 'Dizüstü', 160, 680, 32), Q('MSI', 'Titan 18 HX (RTX 4090)', 'Dizüstü', 160, 800, 64), Q('MSI', 'Claw A1M (Arc grafik)', 'El konsolu', 110, 90, 16),
+    Q('MSI', 'Infinite S3 (RTX 3060)', 'Masaüstü', 130, 225, 16), Q('MSI', 'MPG Trident 3 (RTX 4060)', 'Masaüstü', 135, 270, 16), Q('MSI', 'Aegis RS (RTX 4070 Ti)', 'Masaüstü', 220, 520, 32),
+    Q('Lenovo Legion', 'Legion 5 (RTX 4060)', 'Dizüstü', 120, 270, 16), Q('Lenovo Legion', 'Legion 7i (RTX 4070)', 'Dizüstü', 150, 440, 32), Q('Lenovo Legion', 'Legion Pro 7i (RTX 4080)', 'Dizüstü', 160, 680, 32), Q('Lenovo Legion', 'Legion Go (Radeon Z1 Extreme)', 'El konsolu', 110, 96, 16), Q('Lenovo Legion', 'Tower 5i (RTX 4060 Ti)', 'Masaüstü', 135, 330, 16),
+    Q('Lenovo LOQ', 'LOQ 15 (RTX 4050)', 'Dizüstü', 115, 230, 16), Q('Lenovo IdeaPad', 'Gaming 3 (GTX 1650)', 'Dizüstü', 85, 100, 8), Q('Lenovo LOQ', 'Tower (RTX 4060)', 'Masaüstü', 130, 270, 16),
+    Q('Acer Predator', 'Helios Neo 16 (RTX 4060)', 'Dizüstü', 130, 270, 16), Q('Acer Predator', 'Helios 18 (RTX 4080)', 'Dizüstü', 160, 680, 32), Q('Acer Predator', 'Orion 3000 (RTX 3060)', 'Masaüstü', 130, 225, 16), Q('Acer Predator', 'Orion 7000 (RTX 4080)', 'Masaüstü', 235, 680, 32),
+    Q('Acer Nitro', 'V 15 (RTX 4050)', 'Dizüstü', 115, 230, 16), Q('Acer Nitro', '5 (RTX 3050)', 'Dizüstü', 105, 160, 16), Q('Acer Nitro', '50 (GTX 1660)', 'Masaüstü', 105, 150, 8),
+    Q('Alienware', 'm16 R2 (RTX 4070)', 'Dizüstü', 150, 440, 32), Q('Alienware', 'x16 R2 (RTX 4080)', 'Dizüstü', 160, 680, 32), Q('Alienware', 'Aurora R16 (RTX 4070 Ti)', 'Masaüstü', 220, 520, 32), Q('Alienware', 'Aurora R16 (RTX 4090)', 'Masaüstü', 240, 950, 64),
+    Q('Dell G Serisi', 'G15 (RTX 3050)', 'Dizüstü', 105, 160, 16), Q('Dell G Serisi', 'G16 (RTX 4060)', 'Dizüstü', 130, 270, 16), Q('Dell', 'XPS 15 (RTX 4060)', 'Dizüstü', 140, 270, 32),
+    Q('HP Omen', 'Omen 16 (RTX 4060)', 'Dizüstü', 130, 270, 16), Q('HP Omen', 'Omen 17 (RTX 4080)', 'Dizüstü', 160, 680, 32), Q('HP Omen', '45L (RTX 4090)', 'Masaüstü', 240, 950, 64), Q('HP Victus', '15 (RTX 4050)', 'Dizüstü', 115, 230, 16), Q('HP Victus', '15L (RTX 3060)', 'Masaüstü', 130, 225, 16),
+    Q('Razer', 'Blade 14 (RTX 4070)', 'Dizüstü', 150, 440, 16), Q('Razer', 'Blade 16 (RTX 4090)', 'Dizüstü', 160, 800, 32), Q('Razer', 'Blade 18 (RTX 4080)', 'Dizüstü', 160, 680, 32),
+    Q('Gigabyte Aorus', 'Aorus 15 (RTX 4060)', 'Dizüstü', 130, 270, 16), Q('Gigabyte', 'G5 (RTX 4050)', 'Dizüstü', 115, 230, 16), Q('Gigabyte Aorus', 'Model X (RTX 4070)', 'Masaüstü', 200, 420, 32),
+    Q('Monster', 'Abra A5 (GTX 1650)', 'Dizüstü', 85, 100, 8), Q('Monster', 'Abra A7 (RTX 4060)', 'Dizüstü', 130, 270, 16), Q('Monster', 'Tulpar T5 (RTX 4050)', 'Dizüstü', 115, 230, 16), Q('Monster', 'Tulpar T7 (RTX 4070)', 'Dizüstü', 150, 440, 32), Q('Monster', 'Huma H5 (RTX 3050)', 'Dizüstü', 105, 160, 16),
+    Q('Casper Excalibur', 'G770 (RTX 4060)', 'Dizüstü', 130, 270, 16), Q('Casper Excalibur', 'G870 (RTX 4070)', 'Dizüstü', 150, 440, 32), Q('Casper Excalibur', 'G650 (RTX 3050)', 'Dizüstü', 105, 160, 16), Q('Casper Excalibur', 'Masaüstü (RTX 4060)', 'Masaüstü', 135, 270, 16),
+    Q('Huawei', 'MateBook D 16', 'Dizüstü', 115, 62, 16), Q('Samsung', 'Galaxy Book4 Ultra (RTX 4070)', 'Dizüstü', 150, 440, 32), Q('Apple', 'MacBook Pro 14 (M3 Pro)', 'Dizüstü', 150, 280, 18), Q('Apple', 'MacBook Air 13 (M2)', 'Dizüstü', 125, 120, 8), Q('Apple', 'Mac mini (M4)', 'Masaüstü', 150, 210, 16), Q('Apple', 'Mac Studio (M2 Ultra)', 'Masaüstü', 240, 700, 64),
+    Q('Steam Deck', 'LCD / OLED', 'El konsolu', 85, 80, 16), Q('Xbox', 'Series X', 'Konsol', 150, 380, 16), Q('PlayStation', '5', 'Konsol', 150, 360, 16),
+    Q('Corsair', 'Vengeance i7500 (RTX 4070 Ti)', 'Masaüstü', 220, 520, 32), Q('NZXT', 'Player: Three (RTX 4070)', 'Masaüstü', 200, 420, 32), Q('Skytech', 'Gaming PC (RTX 4060)', 'Masaüstü', 130, 270, 16), Q('CyberPowerPC', 'Gamer Xtreme (RTX 4070)', 'Masaüstü', 200, 420, 32), Q('iBUYPOWER', 'Gaming PC (RTX 4060 Ti)', 'Masaüstü', 135, 330, 16), Q('Origin PC', 'Neuron (RTX 4090)', 'Masaüstü', 240, 950, 64), Q('Maingear', 'Vybe (RTX 4080)', 'Masaüstü', 235, 680, 32), Q('Falcon Northwest', 'Tiki (RTX 4090)', 'Masaüstü', 240, 950, 64), Q('Lenovo', 'ThinkStation', 'Masaüstü', 200, 330, 32), Q('Zotac', 'Zbox Magnus (RTX 4070)', 'Masaüstü', 150, 420, 32), Q('Intel', 'NUC 13 Extreme (RTX 4070)', 'Masaüstü', 220, 420, 32), Q('Minisforum', 'Mini PC (Radeon 780M)', 'Masaüstü', 150, 96, 32), Q('GEEKOM', 'Mini PC (Radeon 780M)', 'Masaüstü', 150, 96, 32), Q('Beelink', 'Mini PC (Radeon 780M)', 'Masaüstü', 145, 96, 32), Q('Framework', 'Laptop 16 (RX 7700S)', 'Dizüstü', 150, 330, 32), Q('Tulpar', 'T5 V (RTX 4060)', 'Dizüstü', 130, 270, 16), Q('Gamemax', 'Hazır Masaüstü (RTX 3060)', 'Masaüstü', 130, 225, 16)
+  ];
+
   window.HW = HW;
 })();

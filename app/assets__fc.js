@@ -123,12 +123,13 @@ function dailyFromSeries(idx, vals, tz) {
     if (Number.isFinite(w)) d.wmax = Math.max(d.wmax, w);
     d.gmax = Math.max(d.gmax, Number.isFinite(g) ? g : w);
     if (vals.cloud && Number.isFinite(vals.cloud[i])) { d.csum += vals.cloud[i] / 100; d.cn++; }
-    d.hours.push({ ms: times[i], t, w, g: Number.isFinite(g) ? g : w, rate: vals.rain ? vals.rain[i] : NaN, snow: vals.snow ? vals.snow[i] : NaN, cl: vals.cloud ? vals.cloud[i] / 100 : NaN });
+    d.hours.push({ ms: times[i], t, w, g: Number.isFinite(g) ? g : w, rate: vals.rain ? vals.rain[i] : NaN, snow: vals.snow && !(Number.isFinite(t) && t > 3) ? vals.snow[i] : NaN, cl: vals.cloud ? vals.cloud[i] / 100 : NaN });
   }
   for (let i = 1; i < T; i++) {
     const h = idx.steps[i] - idx.steps[i - 1], d = get(key(times[i] - 1));
     if (Number.isFinite(vals.rain?.[i])) d.rain += vals.rain[i] * h;
-    if (Number.isFinite(vals.snow?.[i])) d.snow += vals.snow[i] * h;
+    /* fiziksel kapı: 2 m sıcaklık 3 °C'nin üstündeyken kar sayılmaz (modelin yüksek rakımlı hücre kestirimi düz noktaya taşınmasın) */
+    if (Number.isFinite(vals.snow?.[i]) && !(Number.isFinite(vals.t2m?.[i]) && vals.t2m[i] > 3)) d.snow += vals.snow[i] * h;
   }
   const out = new Map();
   for (const d of days.values()) if (d.n >= 2) out.set(d.key, { ...d, cloud: d.cn ? d.csum / d.cn : null });

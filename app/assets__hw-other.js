@@ -20,6 +20,23 @@
   ['#lpCpu', '#lpGpu', '#lpRam', '#lpSt'].forEach(id => { const el = $(id); if (el) el.addEventListener('change', laptop); });
   laptop();
 
+  /* v21: hazır oyun bilgisayarı / dizüstü / konsol seçici (HW.prebuilts) */
+  (function () {
+    const B = $('#pbBrand'), Mo = $('#pbModel'), box = $('#pbScore'); if (!B || !Mo || !HW.prebuilts) return;
+    const brands = [...new Set(HW.prebuilts.map(x => x.brand))].sort((a, b) => a.localeCompare(b, 'tr'));
+    B.innerHTML = brands.map(b => `<option>${esc(b)}</option>`).join('');
+    function models() { const arr = HW.prebuilts.filter(x => x.brand === B.value); Mo.innerHTML = arr.map((x, i) => `<option value="${HW.prebuilts.indexOf(x)}">${esc(x.model)} · ${esc(x.type)}</option>`).join(''); calc(); }
+    function calc() {
+      const x = HW.prebuilts[+Mo.value]; if (!x) return;
+      const s = HW.score({ cpu: { perf: x.cpu }, gpu: { perf: x.gpu }, ram: { gb: x.ram, type: 'DDR4', mods: 2 }, storage: { score: x.st } });
+      const p = Math.round(s.total), b = HW.band(p);
+      box.className = 'hw-score ' + b.k;
+      box.innerHTML = `<h3>${esc(x.brand + ' ' + x.model)}: <span style="color:${b.c}">%${p}</span> · ${esc(b.n)}</h3><p>${esc(b.t)}</p><div class="hw-bars"><span>Ekran kartı %${Math.round(s.gp)}</span><span>İşlemci %${Math.round(s.cp)}</span><span>Bellek %${Math.round(s.rp)}</span><span>Depolama %${Math.round(s.sp)}</span></div>`;
+      $('#pbPtr').style.left = p + '%';
+    }
+    B.addEventListener('change', models); Mo.addEventListener('change', calc); models();
+  })();
+
   function show(name, ram, year, gl, extra) {
     const v = $('#otVerdict'), r = HW.phoneVerdict(ram, year);
     if (!gl) { v.className = 'hw-verdict no'; v.innerHTML = `<h3>${esc(name)}: Harita açılmaz</h3><p>Tarayıcı WebGL 2 desteklemiyor. GakMaps haritası WebGL 2 ister; tarayıcıyı güncelle, donanım hızlandırmasını aç ya da başka bir tarayıcı dene.</p>${extra || ''}`; return; }
