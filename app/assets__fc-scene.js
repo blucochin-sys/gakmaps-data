@@ -73,13 +73,16 @@ export function weatherKind(code) {
 /* Gerçek bina verisi: OpenStreetMap (Overpass API; ücretsiz, anahtarsız). Sunucular sırayla denenir.
    Veri gelmezse sahne eski kutu şehirle kalır (hiçbir şey kaybolmaz). Sonuç tarayıcıda 30 gün saklanır. */
 const OVERPASS = ['https://overpass.openstreetmap.fr/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+/* Kapsam: nüfusu 1 milyonu aşan şehirlerin ~35 km çevresi (OSM'deki nüfus etiketine göre, çalışma anında sorulur) + pilot yerler */
+const PILOT = [['Alanya', 36.5438, 32.0], ['Bodrum', 37.0344, 27.4305], ['Göreme', 38.6431, 34.8286], ['Positano', 40.628, 14.485], ['Oia', 36.4618, 25.3753], ['Interlaken', 46.6863, 7.8632], ['Hallstatt', 47.5622, 13.6493], ['Ibiza', 38.9067, 1.4206]];
+const near = (la1, lo1, la2, lo2, km) => { const dx = (lo1 - lo2) * 111.32 * Math.cos(la1 * Math.PI / 180), dy = (la1 - la2) * 110.54; return dx * dx + dy * dy <= km * km; };
 const bCache = new Map();
 function osmBuildings(lat, lon) {
   const key = lat.toFixed(3) + ',' + lon.toFixed(3);
   if (bCache.has(key)) return bCache.get(key);
   const job = (async () => {
-    try { const s = localStorage.getItem('gm_bld_' + key); if (s) { const j = JSON.parse(s); if (j && j.b && Date.now() - j.t < 30 * 864e5) return j.b; } } catch (_) { /* önemsiz */ }
-    const q = `[out:json][timeout:20];way["building"](around:300,${lat.toFixed(5)},${lon.toFixed(5)});out geom qt 900;`;
+    try { const s = localStorage.getItem('gm_bld2_' + key); if (s) { const j = JSON.parse(s); if (j && j.b && Date.now() - j.t < 30 * 864e5) return j.b; } } catch (_) { /* önemsiz */ }
+    const la = lat.toFixed(5), lo = lon.toFixed(5), q = `[out:json][timeout:25];way["building"](around:300,${la},${lo})->.b;node["place"~"^(city|town|municipality)$"]["population"~"^[1-9][0-9]{6,}$"](around:35000,${la},${lo})->.c;.b out geom qt 900;.c out body;`;
     const kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110540;
     for (const url of OVERPASS) {
       const ac = new AbortController(), to = setTimeout(() => ac.abort(), 15000);
@@ -88,14 +91,16 @@ function osmBuildings(lat, lon) {
         if (!r.ok) continue;
         const j = JSON.parse(await r.text());
         if (!j || !Array.isArray(j.elements)) continue;
-        const out = [];
+        const out = []; let big = PILOT.some(p => near(lat, lon, p[1], p[2], 6));
         for (const e of j.elements) {
+          if (e.type === 'node') { big = true; continue; }
           if (e.type !== 'way' || !e.geometry || e.geometry.length < 4) continue;
           const t = e.tags || {}; let h = parseFloat(t.height || t['building:height']); if (!(h > 0)) { const lv = parseFloat(t['building:levels'] || t.levels); h = lv > 0 ? lv * 3.2 + 1.5 : 0; }
           out.push({ h: Math.round(h * 10) / 10, p: e.geometry.map(g => [Math.round((g.lon - lon) * kx * 10) / 10, Math.round((g.lat - lat) * ky * 10) / 10]) });
         }
-        if (out.length) { try { localStorage.setItem('gm_bld_' + key, JSON.stringify({ t: Date.now(), b: out })); } catch (_) { /* önemsiz */ } }
-        return out;
+        const res = big ? out : [];                                   // yalnız 1M+ şehirler ve pilot yerler gerçek bina alır
+        try { localStorage.setItem('gm_bld2_' + key, JSON.stringify({ t: Date.now(), b: res })); } catch (_) { /* önemsiz */ }
+        return res;
       } catch (_) { /* sıradaki sunucu */ } finally { clearTimeout(to); }
     }
     return null;
