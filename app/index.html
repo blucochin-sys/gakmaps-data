@@ -1333,9 +1333,8 @@ function initMap() {
     attributionControl: false,
     minZoom: 0,
     maxZoom: 19,
-    zoomSnap: .25,                 // v30: tekerlek/izleme dörtte bir düzey adımlarla pürüzsüz yakınlaşır (düğmeler 1 düzey)
+    zoomSnap: 1,
     zoomDelta: 1,
-    wheelPxPerZoomLevel: 90,
     maxBounds: [[-85, -540], [85, 540]],
     maxBoundsViscosity: 0.8,
     worldCopyJump: true,
@@ -3899,7 +3898,7 @@ const GLForecastLayer = L.Layer.extend({
     const cell2 = 15;
     gl.uniform2f(U.uPatOff2, ((org.x % cell2) + cell2) % cell2, ((org.y % cell2) + cell2) % cell2); gl.uniform1f(U.uCell2, cell2);
     gl.uniform1f(U.uSqrtT, lut.sqrt ? 1 : 0); gl.uniform1f(U.uNeon, (mode === 1 || mode === 2) ? 0 : 1);
-    { const sharp = (mode === 4 || mode === 6 || mode === 7 || mode >= 8); gl.uniform1f(U.uKB, sharp ? 0 : 1 / 3); gl.uniform1f(U.uKC, sharp ? .5 : 1 / 3); }   // v30: sürekli alanlarda keskin çekirdek, yağış/şimşek/kar/dalga eskisi gibi
+    { gl.uniform1f(U.uKB, 1 / 3); gl.uniform1f(U.uKC, 1 / 3); }   // v30: keskin çekirdek geri alındı (9 km rüzgâr dokusundaki benek gürültüsünü ortaya çıkarıyordu); Mitchell   // v30: sürekli alanlarda keskin çekirdek, yağış/şimşek/kar/dalga eskisi gibi
     if (mode === 7) hrGustEnsure();
     const hrDirect = mode === 7 && HR_OK ? hrGustCurrent(false) : null;
     const hr9 = hrDirect || (((mode === 6 || (mode === 7 && T.gustRatio)) && HR_OK) ? hrCurrent(false) : null);     // v11v: 9 km rüzgâr hız dokusu GPU'da (v14: ani rüzgâr da)
