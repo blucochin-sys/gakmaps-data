@@ -243,11 +243,24 @@ function fmtPlace(f) {
   const seen = new Set(), parts = sub.filter(x => !seen.has(x) && seen.add(x));
   return { name, sub: parts.slice(0, 3).join(', '), lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], type: p.osm_value || p.type || '', key: p.osm_key || '', cc: (p.countrycode || '').toUpperCase() };
 }
+/* Türkçe yer adları: Photon (OpenStreetMap) "Kahire" yazınca İstanbul'daki aynı adlı mahalleyi getiriyordu; bilinen yabancı kentler İngilizce adıyla aranır, başlıkta Türkçe adı kalır. */
+const FOLD = t => String(t || '').toLocaleLowerCase('tr').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/\s+/g, ' ').trim();
+const EXO = (() => {
+  const m = new Map();
+  'Kahire:Cairo,Londra:London,Roma:Rome,Moskova:Moscow,Viyana:Vienna,Münih:Munich,Atina:Athens,Prag:Prague,Varşova:Warsaw,Pekin:Beijing,Kudüs:Jerusalem,Şam:Damascus,Bağdat:Baghdad,Tahran:Tehran,Mekke:Mecca,Medine:Medina,Cidde:Jeddah,Brüksel:Brussels,Lizbon:Lisbon,Köln:Cologne,Cenevre:Geneva,Venedik:Venice,Floransa:Florence,Napoli:Naples,Milano:Milan,Torino:Turin,Kopenhag:Copenhagen,Stokholm:Stockholm,Bükreş:Bucharest,Sofya:Sofia,Belgrad:Belgrade,Saraybosna:Sarajevo,Üsküp:Skopje,Selanik:Thessaloniki,Kiev:Kyiv,Tiflis:Tbilisi,Bakü:Baku,Erivan:Yerevan,Taşkent:Tashkent,Kabil:Kabul,Bombay:Mumbai,Seul:Seoul,Singapur:Singapore,Cakarta:Jakarta,Sidney:Sydney,Yeni Delhi:New Delhi,Tunus:Tunis,Cezayir:Algiers,Trablus:Tripoli,Kazablanka:Casablanca,Marakeş:Marrakesh,İskenderiye:Alexandria,Beyrut:Beirut,Riyad:Riyadh,Abu Dabi:Abu Dhabi,Muskat:Muscat,Nikosya:Nicosia,Lefkoşa:Nicosia,Girne:Kyrenia,Magosa:Famagusta,Budapeşte:Budapest,Lüksemburg:Luxembourg,Edinburg:Edinburgh,Lahey:The Hague,Zürih:Zurich,Şangay:Shanghai,Pekin:Beijing,Tokyo:Tokyo,Dubai:Dubai,Berlin:Berlin,Paris:Paris,Madrid:Madrid,New York:New York,Amsterdam:Amsterdam,Osaka:Osaka,Kyoto:Kyoto,Barselona:Barcelona,Sevilla:Seville,Cenova:Genoa,Prag:Prague,Hamburg:Hamburg,Frankfurt:Frankfurt,Dublin:Dublin,Oslo:Oslo,Helsinki:Helsinki,Bangkok:Bangkok,Hanoi:Hanoi,Manila:Manila,Delhi:Delhi,Nairobi:Nairobi,Doha:Doha,Amman:Amman,Rabat:Rabat,Minsk:Minsk,Zagreb:Zagreb,Bratislava:Bratislava,Bern:Bern,Pretoria:Pretoria,Washington:Washington,Ottawa:Ottawa,Havana:Havana,Küba:Havana'.split(',').forEach(p => { const [tr, en] = p.split(':'); if (!m.has(FOLD(tr))) m.set(FOLD(tr), { tr, en }); });
+  return m;
+})();
 async function photon(q) {
-  const u = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lat=39&lon=35&zoom=6`;
+  const al = EXO.get(FOLD(q)), qq = al ? al.en : q;
+  const u = `https://photon.komoot.io/api/?q=${encodeURIComponent(qq)}&limit=8${al ? '&lang=en' : ''}&lat=39&lon=35&zoom=4`;
   const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status);
   const j = await r.json(), seen = new Set(), out = [];
-  for (const f of j.features || []) { if (!f.geometry || f.geometry.type !== 'Point') continue; const x = fmtPlace(f), k = x.name + '|' + x.sub; if (seen.has(k)) continue; seen.add(k); out.push(x); }
+  for (const f of j.features || []) {
+    if (!f.geometry || f.geometry.type !== 'Point') continue;
+    const x = fmtPlace(f); if (al && FOLD(x.name) === FOLD(al.en)) x.name = al.tr;
+    const k = x.name + '|' + x.sub; if (seen.has(k)) continue; seen.add(k); out.push(x);
+  }
+  if (al) out.sort((a, b) => (FOLD(b.name) === FOLD(al.tr)) - (FOLD(a.name) === FOLD(al.tr)));
   return out;
 }
 function setupSearch() {

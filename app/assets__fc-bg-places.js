@@ -2,7 +2,7 @@
 import { clamp, lerp, hex, mix, css, shade, rng, path, poly, rect, circ, ell, lg, rg, line, ridge, peaks, hn } from './fc-bg-lib.js';
 
 export const SETTLEMENTS = {
-  buyuksehir: 'Büyük Şehir', sehir: 'Şehir', kent: 'Kent', kasaba: 'Kasaba', koy: 'Köy', dag: 'Dağ', col: 'Çöl', bataklik: 'Bataklık', orman: 'Orman',
+  buyuksehir: 'Metropol', sehir: 'Şehir', kent: 'Kent', kasaba: 'Kasaba', koy: 'Köy', dag: 'Dağ', col: 'Çöl', bataklik: 'Bataklık', orman: 'Orman',
   yagmurormani: 'Yağmur Ormanı', coltepeleri: 'Çöl Tepeleri', tepe: 'Tepe', ormanlitepe: 'Ormanlık Tepe', yamac: 'Yamaç', ova: 'Ova', vadi: 'Vadi',
   nehir: 'Nehir', ada: 'Ada', yarimada: 'Yarımada', sahil: 'Sahil', tropikalada: 'Tropikal Ada'
 };
