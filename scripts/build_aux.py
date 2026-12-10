@@ -75,6 +75,9 @@ FIELDS = {
     "rh":     dict(unit="%",    scale=10,  off=0,    grid=0.5, src="ecmwf", mean=(40, 95),     prio=55),
     "tcc":    dict(unit="%",    scale=1,   off=0,    grid=0.5, src="ecmwf", mean=(30, 90),     prio=54),
     "cape":   dict(unit="J/kg", scale=1,   off=0,    grid=0.5, src="ecmwf", mean=(5, 1500),    prio=57),
+    # v31: model başlangıcından itibaren toplam yağış (mm) ve toplam kar (cm, 10:1); en düşük öncelik
+    "tpacc":  dict(unit="mm",   scale=10,  off=0,    grid=0.5, src="ecmwf", mean=(0, 300),     prio=53),
+    "sfacc":  dict(unit="cm",   scale=10,  off=0,    grid=0.5, src="ecmwf", mean=(0, 100),     prio=52),
 }
 ATTRIB = {
     "ecmwf": "ECMWF IFS 0.25° açık veri (CC BY 4.0)",
@@ -218,13 +221,13 @@ def feels_like(t, td, ws):
 EC_WANT = {
     ("2t", "sfc", ""): "t2m", ("2d", "sfc", ""): "d2m", ("10u", "sfc", ""): "u10", ("10v", "sfc", ""): "v10",
     ("msl", "sfc", ""): "msl", ("skt", "sfc", ""): "skt", ("ptype", "sfc", ""): "ptype",
-    ("tcc", "sfc", ""): "tcc", ("mucape", "sfc", ""): "cape",
+    ("tcc", "sfc", ""): "tcc", ("mucape", "sfc", ""): "cape", ("tp", "sfc", ""): "tp", ("sf", "sfc", ""): "sf",
     ("t", "pl", "850"): "t850", ("gh", "pl", "850"): "z850", ("u", "pl", "500"): "u500", ("v", "pl", "500"): "v500",
 }
 
 
 def ec_keys_for(step):
-    k = {"t2m", "d2m", "u10", "v10", "msl", "t850", "z850", "u500", "v500", "tcc", "cape"}
+    k = {"t2m", "d2m", "u10", "v10", "msl", "t850", "z850", "u500", "v500", "tcc", "cape", "tp", "sf"}
     if step <= EC_PTYPE_MAX:
         k.add("ptype")
     if step in EC_SST_STEPS:
@@ -325,6 +328,13 @@ def ec_step_fields(msgs, step):
             out["cape"] = to_grid(m, FIELDS["cape"]["grid"])
         except Exception as e:
             log(f"  T+{step} cape: {e}")
+    for _k, _o in (("tp", "tpacc"), ("sf", "sfacc")):              # v31: ECMWF tp/sf, T+0'dan beri birikimli (m su eşdeğeri): mm yağış; kar için 1 mm su eşdeğeri = 1 cm kar (10:1)
+        if _k in dec:
+            try:
+                m = dec[_k]; m["values"] = np.clip(np.asarray(m["values"], dtype=np.float64) * 1000.0, 0, 6000)
+                out[_o] = to_grid(m, FIELDS[_o]["grid"])
+            except Exception as e:
+                log(f"  T+{step} {_k}: {e}")
     if "tcc" in dec:                                               # v29: toplam bulut örtüsü (%)
         try:
             m = dec["tcc"]; v = np.asarray(m["values"], dtype=np.float64)
@@ -410,14 +420,18 @@ def build_ecmwf(run, sources, workers, now):
         except Exception as e:
             return None, e
 
-    res = {k: {} for k in ("msl", "t850", "z850", "shear", "fdelta", "ptype", "sst", "dew", "rh", "tcc", "cape")}
+    res = {k: {} for k in ("msl", "t850", "z850", "shear", "fdelta", "ptype", "sst", "dew", "rh", "tcc", "cape", "tpacc", "sfacc")}
     failed, t0 = [], time.time()
     for i, (s, (f, err)) in enumerate(be.prefetch(work, steps, workers, workers * 2), 1):
         if err is not None:
             failed.append(s)
             log(f"  T+{s} alınamadı: {err}")
             continue
-        for k in ("msl", "t850", "z850", "shear", "fdelta", "ptype", "dew", "rh", "tcc", "cape"):
+        if s == 0:                                                     # v31: birikim T+0'da sıfırdır (ECMWF tp/sf 0. adımda yok)
+            for _k in ("tpacc", "sfacc"):
+                if _k not in f and "cape" in f:
+                    f[_k] = np.zeros_like(f["cape"])
+        for k in ("msl", "t850", "z850", "shear", "fdelta", "ptype", "dew", "rh", "tcc", "cape", "tpacc", "sfacc"):
             if k in f:
                 res[k][s] = f[k]
         if "_skt" in f and swh is not None:
@@ -686,6 +700,8 @@ TH_RAMPS.update({                                                   # v29: yeni 
     "tcc": [(0, 30, 40, 60), (20, 90, 100, 118), (50, 160, 166, 178), (80, 214, 218, 226), (100, 246, 247, 250)],
     "cape": [(0, 40, 60, 150), (100, 40, 150, 200), (300, 60, 200, 120), (800, 240, 220, 60), (1500, 245, 140, 40), (2500, 225, 50, 60), (4000, 170, 40, 160)],
     "sw1p": [(0, 40, 60, 150), (6, 40, 150, 200), (10, 90, 200, 120), (14, 240, 210, 60), (18, 230, 100, 60), (25, 160, 40, 150)],
+    "tpacc": [(0, 20, 30, 50), (1, 90, 170, 255), (5, 40, 120, 240), (10, 30, 180, 170), (25, 90, 215, 100), (50, 230, 225, 60), (100, 250, 150, 40), (200, 235, 70, 50), (400, 200, 40, 130)],
+    "sfacc": [(0, 20, 30, 50), (1, 120, 160, 255), (5, 48, 168, 238), (10, 46, 204, 172), (20, 128, 216, 76), (35, 242, 226, 60), (50, 250, 160, 42), (100, 208, 52, 190)],
 })
 TH_PT_COL = {1: (56, 152, 255), 3: (255, 90, 200), 5: (235, 246, 255), 6: (176, 152, 255), 7: (110, 226, 206), 8: (255, 170, 64), 11: (140, 200, 255), 12: (255, 150, 222)}
 # (anahtar -> (kaynak alan, lon0, lon1, lat0, lat1)) ; her kart 264x168 piksel
@@ -708,6 +724,8 @@ TH_JOBS = {
     "dew": ("dew", 0, 48, 28, 58),
     "swellp": ("sw1p", -40, 8, 34, 64),
     "cape": ("cape", -20, 60, -10, 40),
+    "tprec": ("tpacc", -12, 36, 38, 68),
+    "tsnow": ("sfacc", -12, 36, 38, 68),
 }
 
 
