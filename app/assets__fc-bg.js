@@ -347,6 +347,10 @@ export class FcBg {
     for (let arm = 0; arm < 6; arm++) { c.beginPath(); for (let i = 0; i <= 34; i++) { const f = i / 34, rr = lerp(this.u * 7, R, f), a = arm * Math.PI / 3 + Math.log(1 + f * 5) * 1.9 - t * .16; const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr * .62; i ? c.lineTo(x, y) : c.moveTo(x, y); } c.lineWidth = this.u * 3.2; c.strokeStyle = css(shade(col, -.2), .38); c.stroke(); c.lineWidth = this.u * 1.3; c.strokeStyle = css(shade(col, .45), .34); c.stroke(); }
     c.fillStyle = rg(c, cx, cy, 0, this.u * 8, [[0, css(mix(this.P.top, [255, 255, 255], .2), .75)], [1, css(this.P.top, 0)]]); c.fillRect(cx - this.u * 8, cy - this.u * 8, this.u * 16, this.u * 16); c.restore();
   }
+  robotHit(px, py) {
+    if (!this.o || this.o.robot === false || !this.W) return false; const u = this.u, W = this.W, H = this.H, r = Math.max(3.1 * u, 20), x = W > 900 ? W * .9 : W * .84, y = H * (W > 900 ? .4 : .3);
+    return Math.abs(px - x) <= r * 1.25 && py >= y - r * .9 && py <= y + r * 2.1;
+  }
   drawRobot(c, t) {
     if (this.o.robot === false) return; const u = this.u, W = this.W, H = this.H, wx = this.wx, r = Math.max(3.1 * u, 20), x = W > 900 ? W * .9 : W * .84, y0 = H * (W > 900 ? .4 : .3), bob = Math.sin(t * 1.5) * .7 * u, w = this.S.wind, y = y0 + bob;
     const rainy = ['rain', 'frz', 'mix', 'sleet', 'frost'].includes(wx.p), cold = (this.o.tempC ?? 12) < 4 || wx.snow > .5 || wx.p === 'snow', sunny = !this.night && wx.sun >= .4 && !wx.p, storm = !!wx.bolt || wx.tornado || wx.hurricane;

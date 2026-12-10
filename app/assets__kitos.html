@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#0d0e12">
+<title>Ownius</title>
+<style>
+:root{
+  --bg:#0d0e12;--s1:#15171c;--s2:#1d2027;--s3:#282c36;--bd:#2b2f39;--tx:#ececf1;--mu:#9296a6;
+  --c1:#22d3ee;--c2:#6366f1;--c3:#d946ef;--grad:linear-gradient(135deg,#22d3ee,#6366f1 55%,#d946ef);
+  --red:#f87171;--grn:#34d399;--amb:#fbbf24;--dim:0;
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--tx);
+  font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:16px;line-height:1.5;
+  overscroll-behavior:none;-webkit-font-smoothing:antialiased}
+/* mobil uygulama hissi: seçim/uzun basma menüsü/yakınlaştırma/çekip-yenileme kapalı; yazılan alanlar ve cevaplar seçilebilir */
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+body{position:fixed;inset:0;width:100%;overflow:hidden}
+input,textarea,.bub,.msg.a .body,.md,.md *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+img,svg,a{-webkit-user-drag:none;user-drag:none}
+button,[role=button],.seg button{touch-action:manipulation}
+button:active{transform:scale(.97);transition:transform .08s}
+::-webkit-scrollbar{width:0;height:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input,textarea{font:inherit;color:inherit}
+svg.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.ic.sm{width:18px;height:18px}
+.hidden{display:none!important}
+
+/* background layer */
+#bg{position:fixed;inset:0;z-index:0;background:var(--bgcss,radial-gradient(900px 500px at 50% -10%,rgba(99,102,241,.2),transparent 60%),#0d0e12);background-size:cover;background-position:center}
+#bg::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,var(--dim))}
+
+#app{position:relative;z-index:1;height:100dvh;display:flex;flex-direction:column}
+#top{display:flex;align-items:center;justify-content:space-between;padding:calc(var(--sat) + 8px) 10px 8px;
+  background:linear-gradient(180deg,rgba(13,14,18,.82),rgba(13,14,18,.5));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.ib{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:var(--tx)}
+.ib:active{background:var(--s3)}
+#modelBtn{display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;font-weight:600;font-size:17px}
+#modelBtn:active{background:var(--s3)}
+#modelBtn small{color:var(--mu);font-weight:500;font-size:13px}
+
+#chat{flex:1;overflow-y:auto;overscroll-behavior:contain;scroll-behavior:smooth;display:flex;flex-direction:column}
+.col{max-width:820px;width:100%;margin:0 auto;padding:0 12px}
+#empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 28px 40px;gap:14px}
+#empty .lg{width:56px;height:56px}
+#empty h1{margin:0;font-size:26px;font-weight:650;letter-spacing:-.01em}
+#empty p{margin:0;color:var(--mu);max-width:320px}
+#msgs{padding-top:12px;padding-bottom:20px;flex:none;width:100%}
+.msg{margin:14px 0}
+.msg.u{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.bub{background:var(--s3);padding:10px 15px;border-radius:20px;max-width:86%;white-space:pre-wrap;word-break:break-word}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:86%}
+.thumbs img{width:150px;max-width:44vw;border-radius:16px;display:block;border:1px solid var(--bd)}
+.fchip{display:inline-flex;align-items:center;gap:8px;background:var(--s2);border:1px solid var(--bd);padding:8px 12px;border-radius:14px;font-size:14px;max-width:100%}
+.fchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}
+.msg.a .body{word-break:normal;overflow-wrap:anywhere;min-width:0}.msg.a.streaming .body::after{content:"";display:inline-block;width:2px;height:1em;margin-left:3px;vertical-align:-.12em;background:var(--c1);animation:streamCaret .8s steps(1) infinite}@keyframes streamCaret{50%{opacity:0}}
+.msg.a .acts{display:flex;gap:4px;margin-top:4px;color:var(--mu)}
+.msg.a .acts button{width:34px;height:34px;border-radius:10px;display:grid;place-items:center}
+.msg.a .acts button:active{background:var(--s3)}
+.src{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.src a{display:flex;align-items:center;gap:8px;color:var(--c1);font-size:14px;text-decoration:none;background:var(--s1);border:1px solid var(--bd);border-radius:12px;padding:8px 10px}
+.md>:first-child{margin-top:0}.md>:last-child{margin-bottom:0}
+.md p{margin:.6em 0}.md ul,.md ol{margin:.6em 0;padding-left:1.3em}.md li{margin:.2em 0}
+.md h1,.md h2,.md h3{margin:.9em 0 .4em;line-height:1.3}.md h1{font-size:1.25em}.md h2{font-size:1.15em}.md h3{font-size:1.05em}
+.md code{background:var(--s3);padding:.1em .38em;border-radius:6px;font-size:.88em;font-family:ui-monospace,Menlo,Consolas,monospace}
+.md pre{background:#0a0b0e;border:1px solid var(--bd);border-radius:14px;padding:12px;overflow-x:auto;margin:.7em 0}
+.md pre code{background:none;padding:0;font-size:.85em}
+.md a{color:var(--c1)}
+.md .tw{overflow-x:auto;max-width:100%;margin:.7em 0;overscroll-behavior-x:contain}.md table{border-collapse:collapse;font-size:.92em;min-width:520px;width:max-content;max-width:none;table-layout:auto}
+.md th,.md td{border:1px solid var(--bd);padding:8px 10px;text-align:left;vertical-align:top;min-width:105px;overflow-wrap:normal;word-break:normal;hyphens:none;white-space:normal}.md th{background:var(--s2)}
+.dots{display:inline-flex;gap:5px;padding:8px 2px}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--mu);animation:bl 1.2s infinite ease-in-out}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes bl{0%,80%,100%{opacity:.25;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}
+.err{color:var(--red)}
+
+/* footer / composer */
+#foot{padding:4px 8px calc(var(--sab) + 6px);background:linear-gradient(0deg,rgba(13,14,18,.85),rgba(13,14,18,0))}
+#chips{display:flex;gap:8px;overflow-x:auto;padding:2px 4px 5px;scrollbar-width:none;max-width:760px;margin:0 auto}
+#chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:7px 15px;border-radius:999px;background:rgba(29,32,39,.85);border:1px solid var(--bd);font-size:14.5px}
+.chip:active{background:var(--s3)}
+.tag{flex:none;display:inline-flex;align-items:center;gap:6px;padding:6px 8px 6px 12px;border-radius:999px;background:rgba(99,102,241,.18);border:1px solid rgba(99,102,241,.5);font-size:13.5px}
+.tag button{width:20px;height:20px;border-radius:50%;display:grid;place-items:center}
+#comp{max-width:760px;margin:0 auto;background:var(--s2);border:1px solid var(--bd);border-radius:28px;padding:8px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+#att{display:flex;gap:8px;flex-wrap:wrap;padding:4px 4px 8px}
+#att .p{position:relative}
+#att img{width:62px;height:62px;object-fit:cover;border-radius:12px;display:block}
+#att .x{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;background:#000;border:1px solid var(--bd);display:grid;place-items:center}
+#att .x svg{width:12px;height:12px}
+.crow{display:flex;align-items:flex-end;gap:6px}
+#plus{width:40px;height:40px;border-radius:50%;background:var(--s3);display:grid;place-items:center;flex:none}
+#plus:active{filter:brightness(1.3)}
+#inp{flex:1;resize:none;border:0;outline:0;background:transparent;padding:9px 4px;max-height:180px;line-height:1.4;font-size:16px;min-width:0}
+#inp::placeholder{color:var(--mu)}
+#send{width:40px;height:40px;border-radius:50%;background:var(--grad);display:grid;place-items:center;flex:none;color:#fff;transition:opacity .15s}
+#send:disabled{opacity:.35}
+#send svg{stroke-width:2.2}
+
+/* popup menu */
+#pmenu{position:fixed;left:12px;bottom:calc(var(--sab) + 84px);z-index:40;width:min(300px,calc(100vw - 24px));background:var(--s1);border:1px solid var(--bd);border-radius:20px;padding:6px;box-shadow:0 20px 50px rgba(0,0,0,.55);transform-origin:bottom left;animation:pop .14s ease-out}
+@keyframes pop{from{opacity:0;transform:scale(.94) translateY(6px)}}
+.mi{display:flex;align-items:center;gap:14px;width:100%;padding:12px 12px;border-radius:14px;text-align:left}
+.mi:active{background:var(--s3)}
+.mi .on{margin-left:auto;color:var(--c1)}
+.mi.sep{border-top:1px solid var(--bd);border-radius:0 0 14px 14px;margin-top:4px;padding-top:14px}
+
+/* scrim / drawer / sheets */
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;opacity:0;pointer-events:none;transition:opacity .22s}
+#scrim.on{opacity:1;pointer-events:auto}
+#drawer{position:fixed;top:0;bottom:0;left:0;width:min(86vw,340px);background:#101216;border-right:1px solid var(--bd);z-index:60;transform:translateX(-102%);transition:transform .26s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;padding-top:var(--sat)}
+#drawer.on{transform:none}
+.dh{display:flex;align-items:center;gap:12px;padding:16px 16px 12px}
+.dh .lg{width:38px;height:38px}
+.dh b{font-size:19px;letter-spacing:.01em}
+.dh .sp{flex:1}
+.duser{margin:0 12px 6px;padding:12px;border-radius:16px;background:var(--s1);border:1px solid var(--bd);display:flex;gap:12px;align-items:center}
+.av{width:38px;height:38px;border-radius:50%;background:var(--grad);display:grid;place-items:center;font-weight:700;color:#fff;flex:none;overflow:hidden}
+.av img{width:100%;height:100%;object-fit:cover}
+.duser div{min-width:0}.duser b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.duser small{color:var(--mu);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dscroll{flex:1;overflow-y:auto;padding:6px 8px calc(var(--sab) + 14px)}
+.dsec{padding:16px 12px 6px;color:var(--mu);font-size:13px;font-weight:600;letter-spacing:.02em}
+.di{display:flex;align-items:center;gap:14px;width:100%;padding:12px;border-radius:12px;text-align:left;font-size:16px}
+.di:active{background:var(--s3)}
+.di .val{margin-left:auto;color:var(--mu);font-size:14px}
+.di.prem{color:#c4b5fd}
+.di.dng{color:var(--red)}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:70;background:var(--s1);border-top:1px solid var(--bd);border-radius:26px 26px 0 0;padding:10px 16px calc(var(--sab) + 18px);transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);max-height:88dvh;overflow-y:auto}
+.sheet.on{transform:none}
+.sheet::before{content:"";display:block;width:40px;height:4px;border-radius:4px;background:var(--s3);margin:0 auto 14px}
+.sheet h3{margin:0 0 12px;font-size:19px}
+.opt{display:flex;align-items:center;gap:14px;width:100%;padding:14px;border-radius:16px;text-align:left;border:1px solid transparent}
+.opt+.opt{margin-top:6px}
+.opt:active{background:var(--s3)}
+.opt.sel{background:var(--s2);border-color:var(--bd)}
+.opt .t{flex:1}.opt .t b{display:block}.opt .t small{color:var(--mu)}
+.opt .ck{color:var(--c1);opacity:0}.opt.sel .ck{opacity:1}
+.btn{display:block;width:100%;padding:14px;border-radius:16px;background:var(--grad);color:#fff;font-weight:650;text-align:center}
+.btn.alt{background:var(--s3);color:var(--tx)}
+.btn.red{background:#b91c1c}
+.btn:disabled{opacity:.5}
+.row2{display:flex;gap:10px}.row2 .btn{flex:1}
+.modal{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:rgba(0,0,0,.6);padding:24px}
+.mbox{background:var(--s1);border:1px solid var(--bd);border-radius:22px;padding:22px;width:100%;max-width:340px}
+.mbox p{margin:0 0 18px;font-size:17px;line-height:1.45}
+.sw{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.sw button{height:78px;border-radius:16px;border:2px solid transparent;position:relative;display:flex;align-items:flex-end;padding:8px;font-size:13px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.8);background-size:cover}
+.sw button.sel{border-color:var(--c1)}
+input[type=range]{width:100%;accent-color:#6366f1}
+.lbl{color:var(--mu);font-size:14px;margin:12px 0 6px;display:block}
+.ta{width:100%;min-height:120px;resize:vertical;background:var(--bg);border:1px solid var(--bd);border-radius:14px;padding:12px;outline:0}
+.ta:focus,.fld input:focus{border-color:var(--c2)}
+
+/* pages */
+.page{position:fixed;inset:0;z-index:80;background:var(--bg);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);padding-top:var(--sat)}
+.page.on{transform:none}
+.ph{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--bd);position:relative;z-index:2;background:rgba(13,14,18,.7);backdrop-filter:blur(10px)}
+.ph h2{margin:0;font-size:19px}
+.pb{flex:1;overflow-y:auto;padding:16px calc(16px) calc(var(--sab) + 24px);position:relative;z-index:1}
+.pb h3{margin:20px 0 6px}.pb p,.pb li{color:#c9ccd8}
+.hrow{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;background:var(--s1);border:1px solid var(--bd);margin-bottom:8px}
+.hrow .t{flex:1;min-width:0;text-align:left}.hrow b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hrow small{color:var(--mu)}
+.hrow .del{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:var(--mu)}
+.empty-note{color:var(--mu);text-align:center;padding:40px 10px}
+
+/* premium */
+#pg-premium{background:radial-gradient(800px 420px at 50% 0,#1a2150 0,#0d0e12 70%)}
+#rain{position:absolute;left:0;right:0;top:0;height:46%;width:100%;pointer-events:none;z-index:0;
+  -webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
+.prem-h{text-align:center;padding:10px 6px 22px}
+.prem-h .vb{width:64px;height:64px;margin:0 auto 14px;filter:drop-shadow(0 6px 22px rgba(99,102,241,.6))}
+.prem-h h1{margin:0;font-size:21px;line-height:1.35;font-weight:650}
+.plan{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:18px;border-radius:20px;background:rgba(21,23,28,.82);border:1.5px solid var(--bd);margin-bottom:12px;backdrop-filter:blur(8px)}
+.plan.sel{border-color:transparent;background:linear-gradient(rgba(21,23,28,.92),rgba(21,23,28,.92)) padding-box,var(--grad) border-box;border:1.5px solid transparent}
+.plan .rd{width:22px;height:22px;border-radius:50%;border:2px solid var(--mu);display:grid;place-items:center;flex:none}
+.plan.sel .rd{border-color:var(--c1)}.plan.sel .rd::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--grad)}
+.plan b{flex:1;font-size:18px}.plan span{font-size:19px;font-weight:700}
+.fbtn{display:block;margin:6px auto 14px;padding:8px 18px;border-radius:999px;background:var(--s2);border:1px solid var(--bd);font-size:14.5px;color:var(--mu)}
+#feat{display:none}#feat.on{display:block}
+.fcard{background:rgba(21,23,28,.85);border:1px solid var(--bd);border-radius:18px;padding:16px;margin-bottom:10px}
+.fcard h4{margin:0 0 8px;font-size:17px}
+.fcard ul{margin:0;padding-left:1.1em}.fcard li{margin:5px 0;color:#c9ccd8;font-size:15px}
+
+/* login */
+#login{position:fixed;inset:0;z-index:200;overflow-y:auto;background:radial-gradient(900px 600px at 50% 100%,#1b2a4a 0,transparent 70%),linear-gradient(180deg,#05070f,#0a1224 60%,#101a30)}
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#login::after{content:"";position:fixed;left:0;right:0;bottom:0;height:22%;background:linear-gradient(0deg,rgba(220,235,255,.14),transparent);pointer-events:none}
+.lwrap{position:relative;min-height:100%;display:flex;align-items:center;justify-content:center;padding:calc(var(--sat) + 24px) 20px calc(var(--sab) + 24px)}
+.lcard{width:100%;max-width:400px;background:rgba(16,20,34,.62);border:1px solid rgba(255,255,255,.12);border-radius:28px;padding:26px 22px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.lcard .lg{width:58px;height:58px;display:block;margin:0 auto 12px}
+.lcard h1{text-align:center;margin:0 0 4px;font-size:25px}
+.lcard .sub{text-align:center;color:var(--mu);margin:0 0 18px;font-size:15px}
+.seg{display:flex;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:4px;margin-bottom:14px}
+.seg button{flex:1;padding:10px;border-radius:12px;color:var(--mu);font-weight:600}
+.seg button.on{background:var(--grad);color:#fff}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:13px;border-radius:16px;background:#fff;color:#1f1f1f;font-weight:600}
+.gbtn svg{width:20px;height:20px}
+.or{text-align:center;color:var(--mu);font-size:14px;margin:14px 0}
+.fld{margin-bottom:12px}
+.fld label{display:block;color:var(--mu);font-size:14px;margin-bottom:5px}
+.fld .w{position:relative}
+.fld input{width:100%;padding:13px 14px;border-radius:14px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);outline:0}
+.fld .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:38px;height:38px;display:grid;place-items:center;color:var(--mu)}
+.lerr{color:#fca5a5;font-size:14px;min-height:20px;margin:2px 0 8px}
+.lnote{color:var(--mu);font-size:13px;text-align:center;margin:14px 0 0}
+
+/* cards */
+.card{background:rgba(21,23,28,.9);border:1px solid var(--bd);border-radius:22px;padding:16px;margin:6px 0 10px}
+.card .hd{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.card h4{margin:0;font-size:20px}.card .sb{color:var(--mu);font-size:14px;margin-top:2px}
+.sig{padding:5px 14px;border-radius:999px;font-weight:700;font-size:14px;color:#1a1300}
+.sig.AL{background:var(--grn)}.sig.SAT{background:var(--red)}.sig.TUT{background:var(--amb)}
+.price{font-size:42px;font-weight:700;letter-spacing:-.02em;margin:8px 0 2px;background:linear-gradient(90deg,#22d3ee,#6366f1);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1.15}
+.spark{width:100%;height:84px;display:block;margin:6px 0}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.stat{background:rgba(255,255,255,.04);border-radius:14px;padding:10px 12px}
+.stat small{color:var(--mu);display:block;font-size:13px}.stat b{font-size:17px}
+.up{color:var(--grn)}.dn{color:var(--red)}
+.meter{height:8px;border-radius:8px;background:linear-gradient(90deg,var(--red),var(--amb),var(--grn));margin-top:12px;position:relative}
+.meter i{position:absolute;top:-4px;width:6px;height:16px;border-radius:4px;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.5);transform:translateX(-50%)}
+.disc{color:var(--mu);font-size:12.5px;margin-top:10px}
+.wnow{display:flex;align-items:center;gap:6px}
+.wnow img{width:76px;height:76px;margin:-8px 0 -8px -8px}
+.wnow .tmp{font-size:46px;font-weight:700;letter-spacing:-.02em}
+.wdays{display:flex;gap:8px;overflow-x:auto;margin-top:10px;padding-bottom:4px}
+.wd{flex:none;width:76px;text-align:center;background:rgba(255,255,255,.04);border-radius:16px;padding:8px 4px}
+.wd small{display:block;color:var(--mu);font-size:12.5px}.wd img{width:44px;height:44px}.wd b{font-size:14px}
+.toast{position:fixed;left:50%;bottom:calc(var(--sab) + 110px);transform:translateX(-50%);background:#fff;color:#111;padding:10px 18px;border-radius:999px;z-index:300;font-size:14.5px;max-width:86vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:tin .2s}
+@keyframes tin{from{opacity:0;transform:translate(-50%,10px)}}
+/* 2,5 saniyelik metalik açılış: simge büyür, silindir yükleyici döner. */
+#splash{position:fixed;inset:0;z-index:500;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:15px;background:radial-gradient(ellipse at 50% 48%,#252a32 0%,#111419 42%,#07090d 100%);isolation:isolate;opacity:1;transition:opacity .22s ease,visibility .22s ease}
+#splash.out{opacity:0;visibility:hidden;pointer-events:none}
+#splash::before{content:"";position:absolute;width:130vmax;height:130vmax;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 28%,rgba(190,197,208,.055) 36%,transparent 47% 62%,rgba(235,238,242,.07) 74%,transparent 84%);filter:blur(16px);animation:splashOrbit 4s linear infinite;z-index:-1}
+#splash::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 0 22%,rgba(0,0,0,.32) 75%,rgba(0,0,0,.65));pointer-events:none;z-index:1}
+#splashLogo{width:82px;height:82px;overflow:visible;filter:drop-shadow(0 0 7px rgba(205,211,220,.22));animation:logoBloom 2.24s cubic-bezier(.14,.72,.16,1) forwards;z-index:2}
+#splashLogo path{stroke:#c8ccd3}
+.splash-glint{position:absolute;width:34vmin;height:34vmin;left:50%;top:42%;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(225,230,238,.16),rgba(180,188,200,.05) 35%,transparent 70%);filter:blur(10px);animation:glintPulse 1.2s ease-in-out infinite alternate}
+.splash-status{position:absolute;top:calc(50% + 73px);display:flex;flex-direction:column;align-items:center;gap:9px;z-index:3;animation:statusRise .35s .22s both}
+.splash-status b{font-size:14px;font-weight:550;letter-spacing:.17em;text-transform:uppercase;color:#e0e3e9}
+.splash-status small{font-size:11px;letter-spacing:.08em;color:#7f8792}
+.cylinder-loader{position:relative;width:42px;height:36px;perspective:180px;transform-style:preserve-3d;filter:drop-shadow(0 6px 11px rgba(180,190,205,.13))}
+.cylinder-loader .cyl-side{position:absolute;inset:3px 5px;border:1px solid rgba(220,225,233,.65);border-radius:9px;background:repeating-linear-gradient(90deg,rgba(220,225,233,.08) 0 3px,rgba(20,23,29,.84) 3px 7px);box-shadow:inset 0 0 10px rgba(255,255,255,.09);animation:cylRoll .72s linear infinite}
+.cylinder-loader::before,.cylinder-loader::after{content:"";position:absolute;left:5px;right:5px;height:12px;border-radius:50%;border:1px solid #d2d6dd;background:linear-gradient(90deg,#454b55,#d4d8df 40%,#737b86 70%,#30353d);z-index:2}
+.cylinder-loader::before{top:0;animation:cylTop .72s ease-in-out infinite alternate}
+.cylinder-loader::after{bottom:0;border-color:#626975;background:linear-gradient(90deg,#161a20,#8d949f 40%,#363b45);transform:rotateX(68deg)}
+@keyframes logoBloom{0%{opacity:.25;transform:scale(.45) rotate(-22deg);filter:blur(3px) drop-shadow(0 0 0 rgba(205,211,220,0))}17%{opacity:1;transform:scale(1.08) rotate(2deg);filter:blur(0) drop-shadow(0 0 20px rgba(205,211,220,.35))}48%{opacity:1;transform:scale(2.7) rotate(-3deg)}78%{opacity:.72;transform:scale(8) rotate(8deg);filter:blur(1px)}100%{opacity:0;transform:scale(17) rotate(15deg);filter:blur(9px)}}
+@keyframes splashOrbit{to{transform:rotate(360deg)}}@keyframes glintPulse{from{opacity:.45;transform:translate(-50%,-50%) scale(.8)}to{opacity:1;transform:translate(-50%,-50%) scale(1.12)}}@keyframes cylRoll{from{background-position:0 0;transform:rotateY(0)}to{background-position:28px 0;transform:rotateY(360deg)}}@keyframes cylTop{from{filter:brightness(.8);transform:translateY(0)}to{filter:brightness(1.35);transform:translateY(-2px)}}@keyframes statusRise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<!-- ICON SPRITE -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+  <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset=".55" stop-color="#6366f1"/><stop offset="1" stop-color="#d946ef"/></linearGradient>
+  <symbol id="logo" viewBox="0 0 48 48">
+    <path d="M40.2 20.2C37.9 8.5 25.7 3.7 15.7 9.8 5.3 16.1 6.1 30.7 16.9 36.7c7.2 4 16.4 1 19.4-6.7 2.3-5.7-.8-12.7-6.8-14.4-5.2-1.5-10.9 1.5-11.9 6.8-.9 4.4 2.5 8.2 6.6 7.8 2.2-.2 4-1.9 4.3-4.1" fill="none" stroke="#c7cbd2" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M6.7 25.6C8.4 13.9 20.2 6.1 31.1 10.6c6.5 2.7 10.3 8.4 9.7 14.8-.5 6.3-5.2 11.7-11.4 13.2-5.9 1.4-12.1-1.1-14.4-6.2-2.3-5.2.3-11.1 5.2-12.7 3.3-1.1 6.8.2 8.4 2.8" fill="none" stroke="#777d87" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h16"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4Z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7M12 19V5"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M4 16V5a2 2 0 0 1 2-2h10"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M9 13h6M9 17h6"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/></symbol>
+  <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.5 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-msgx" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="m9.5 7.5 5 5M14.5 7.5l-5 5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.3-6.2 3.3L7 14.2 2 9.3l6.9-1z"/></symbol>
+  <symbol id="i-bug" viewBox="0 0 24 24"><path d="m8 2 1.9 1.9M14.1 3.9 16 2M9 7.1v-1a3 3 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6zM12 20v-9M6.5 9C4.6 8.8 3 7.1 3 5M6 13H2M3 21c0-2.1 1.7-3.9 3.8-4M20.97 5c0 2.1-1.6 3.8-3.5 4M22 13h-4M17.2 17c2.1.1 3.8 1.9 3.8 4"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-lang" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".6"/><circle cx="17.5" cy="10.5" r=".6"/><circle cx="8.5" cy="7.5" r=".6"/><circle cx="6.5" cy="12.5" r=".6"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1a1.6 1.6 0 0 1 1.7-1.7H16c3 0 5.5-2.5 5.5-5.5C21.5 6 17.5 2 12 2z"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-9 5.7a2 2 0 0 1-2 0L2 7"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M10.7 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.6 3.4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M2 2l20 20M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+</defs>
+</svg>
+
+<div id="bg"></div>
+
+<div id="app">
+  <header id="top">
+    <button class="ib" id="btnMenu" aria-label="Menu"><svg class="ic"><use href="#i-menu"/></svg></button>
+    <button id="modelBtn"><span id="modelName">Ownius</span><small id="modelSub"></small><svg class="ic sm"><use href="#i-chev"/></svg></button>
+    <button class="ib" id="btnNew" aria-label="New chat"><svg class="ic"><use href="#i-edit"/></svg></button>
+  </header>
+
+  <main id="chat">
+    <div id="empty">
+      <svg class="lg"><use href="#logo"/></svg>
+      <h1 id="greet"></h1>
+      <p data-i="hint"></p>
+    </div>
+    <div id="msgs" class="col hidden"></div>
+  </main>
+
+  <footer id="foot">
+    <div id="chips"></div>
+    <div id="comp">
+      <div id="att" class="hidden"></div>
+      <div class="crow">
+        <button id="plus" aria-label="Menu"><svg class="ic"><use href="#i-plus"/></svg></button>
+        <textarea id="inp" rows="1" data-ip="ph"></textarea>
+        <button id="send" aria-label="Send" disabled><svg class="ic"><use href="#i-up"/></svg></button>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<div id="splash" role="status" aria-label="Yükleniyor">
+  <div class="splash-glint"></div>
+  <svg id="splashLogo" viewBox="0 0 48 48" aria-hidden="true"><use href="#logo"/></svg>
+  <div class="splash-status">
+    <div class="cylinder-loader" aria-hidden="true"><span class="cyl-side"></span></div>
+    <b>Yükleniyor</b>
+    <small>OWNIUS · BAŞLATILIYOR</small>
+  </div>
+</div>
+
+<div id="pmenu" class="hidden"></div>
+<div id="scrim"></div>
+
+<aside id="drawer">
+  <div class="dh"><svg class="lg"><use href="#logo"/></svg><b>Ownius</b><span class="sp"></span><button class="ib" id="dClose"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  <div class="duser" id="duser"></div>
+  <div id="dscroll"></div>
+</aside>
+
+<div class="sheet" id="sheet"></div>
+
+<section class="page" id="pg-premium">
+  <canvas id="rain"></canvas>
+  <div class="ph"><button class="ib" data-back><svg class="ic"><use href="#i-back"/></svg></button><h2>Premium+</h2></div>
+  <div class="pb" id="premBody"></div>
+</section>
+<section class="page" id="pg-history">
+  <div class="ph"><button class="ib" data-back><svg class="ic"><use href="#i-back"/></svg></button><h2 data-i="history"></h2></div>
+  <div class="pb" id="histBody"></div>
+</section>
+<section class="page" id="pg-text">
+  <div class="ph"><button class="ib" data-back><svg class="ic"><use href="#i-back"/></svg></button><h2 id="textTitle"></h2></div>
+  <div class="pb" id="textBody"></div>
+</section>
+
+<div id="login">
+  <canvas id="snow"></canvas>
+  <div class="lwrap">
+    <div class="lcard">
+      <svg class="lg"><use href="#logo"/></svg>
+      <h1>Ownius</h1>
+      <p class="sub" data-i="lsub"></p>
+      <div class="seg"><button id="tabIn" class="on" data-i="tin"></button><button id="tabUp" data-i="tup"></button></div>
+      <div class="fld hidden" id="fName"><label data-i="name"></label><div class="w"><input id="lName" autocomplete="name"></div></div>
+      <div class="fld"><label data-i="email"></label><div class="w"><input id="lMail" type="email" autocomplete="email" inputmode="email"></div></div>
+      <div class="fld"><label data-i="pass"></label><div class="w"><input id="lPass" type="password" autocomplete="current-password"><button class="eye" id="eyeBtn" type="button"><svg class="ic sm"><use href="#i-eye"/></svg></button></div></div>
+      <div class="lerr" id="lErr"></div>
+      <button class="btn" id="lGo" data-i="tin"></button>
+      <p class="lnote" data-i="lnote"></p>
+    </div>
+  </div>
+</div>
+<input type="file" id="fImg" accept="image/*" multiple class="hidden">
+<input type="file" id="fDoc" accept=".txt,.md,.csv,.json,.log,.xml,.html,.css,.js,.ts,.py,.java,.c,.cpp,.cs,.go,.rs,.php,.sql,.yml,.yaml,.ini,text/*" multiple class="hidden">
+<input type="file" id="fBg" accept="image/*" class="hidden">
+<script>
+/* Tek HTML modu: mevcut sağlayıcılara tarayıcıdan doğrudan istek yönlendirme.
+   Bu anahtarlar arayüzde gösterilmez; HTML kaynak kodunu alan kişi okuyabilir. */
+(function () {
+  const _fetch = window.fetch && window.fetch.bind(window); if (!_fetch) return;
+  // Orijinal Ownius veri sağlayıcıları: Alpha Vantage, OpenWeather ve Visual Crossing.
+  const PROVIDER_KEYS = {
+    ow: '',
+    vc: '',
+    av: ''
+  };
+  function direct(input, init) {
+    const raw = typeof input === 'string' ? input : (input && input.url) || '';
+    if (!raw) return [input, init];
+    let u;
+    try { u = new URL(raw, location.href); } catch (_) { return [input, init]; }
+    const path = u.pathname;
+    if (path.startsWith('/ow/')) {
+      const target = new URL('https://api.openweathermap.org' + path.slice(3));
+      u.searchParams.forEach((v, k) => target.searchParams.set(k, v));
+      target.searchParams.set('appid', PROVIDER_KEYS.ow);
+      return [target.toString(), init];
+    }
+    if (path.startsWith('/vc/timeline')) {
+      const target = new URL('https://weather.visualcrossing.com/VisualCrossingWebServices/rest/services' + path.slice(3));
+      u.searchParams.forEach((v, k) => target.searchParams.set(k, v));
+      target.searchParams.set('key', PROVIDER_KEYS.vc);
+      return [target.toString(), init];
+    }
+    if (path === '/av') {
+      const target = new URL('https://www.alphavantage.co/query');
+      u.searchParams.forEach((v, k) => target.searchParams.set(k, v));
+      target.searchParams.set('apikey', PROVIDER_KEYS.av);
+      return [target.toString(), init];
+    }
+    return [input, init];
+  }
+  const bad = e => /could not be cloned|DataCloneError|postMessage/i.test(String((e && (e.message || e.name)) || e));
+  window.fetch = function (input, init) {
+    const run = o => { try { const r = direct(input, o); return Promise.resolve(_fetch(r[0], r[1])); } catch (e) { return Promise.reject(e); } };
+    return run(init).catch(err => {
+      if (!(init && init.signal && bad(err))) throw err;
+      const sig = init.signal, rest = Object.assign({}, init); delete rest.signal;
+      if (sig.aborted) throw new DOMException('Aborted', 'AbortError');
+      let onAbort; const aborted = new Promise((_, rej) => { onAbort = () => rej(new DOMException('Aborted', 'AbortError')); sig.addEventListener('abort', onAbort, { once: true }); });
+      return Promise.race([run(rest), aborted]).finally(() => sig.removeEventListener('abort', onAbort));
+    });
+  };
+})();
+'use strict';
+/* ============================================================
+   OWNIUS — yapılandırma
+   Bu özel tek-HTML sürümünde OpenRouter anahtarı arayüzde gösterilmez; kaynak kodunda yer alır.
+   ============================================================ */
+const CFG = {
+  API: '',
+  OPENROUTER_CHAT_MODEL: 'meta-llama/llama-3.1-405b-instruct',
+  OPENROUTER_VISION_MODEL: 'meta-llama/llama-3.2-11b-vision-instruct',
+  GOOGLE_CLIENT_ID: '608539206806-pqquphm5fot2i8jhnk9sf37t5tti3ffb.apps.googleusercontent.com',
+  PACKAGE_ID: 'com.ownius.ai',
+  SUPPORT_EMAIL: ''
+};
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const ic = (n, c = '') => `<svg class="ic ${c}"><use href="#i-${n}"/></svg>`;
+
+/* ---------------- i18n ---------------- */
+const I18N = {
+  tr: {
+    hint: 'Finans, hava durumu ve her konuda sorabilirsin.', greet: 'Merhaba, {n}', ph: 'Bir şey sor…',
+    m_auto: 'Ownius', m_auto_s: 'Otomatik', m_kitos: 'Kitos 1.1', m_kitos_s: 'Hava', m_frakle: 'Frakle 1.1', m_frakle_s: 'Finans',
+    m_auto_d: 'Sorunu anlar, doğru modeli kendisi seçer', m_kitos_d: 'Hava durumu ve tahmin uzmanı', m_frakle_d: 'Finans ve ekonomi uzmanı',
+    model_pick: 'Model Seçimi',
+    up_img: 'Resim Yükle', up_file: 'Dosyalar', up_web: 'Web Araştırması Yap', joke_on: 'Geyik Modunu Aç', joke_off: 'Geyik Modunu Kapat', premium: 'Premium',
+    home: 'Ana Sayfa', account: 'Hesabım', premiumP: 'Premium+', about: 'Biz Kimiz?',
+    s_policy: 'Politika', privacy: 'Gizlilik Politikası',
+    s_chat: 'Sohbet', history: 'Geçmiş Sohbetler', delchat: 'Sohbeti Sil', delall: 'Tüm Sohbetleri Sil',
+    s_set: 'Ayarlar', lang: 'Dil', bg: 'Arka Plan', memory: 'Bellek', memory_title: 'Kalıcı Bellek', memory_note: 'Ownius’un yeni sohbetlerde hatırlamasını istediğin bilgileri satır satır yaz. Bellek bu cihazda saklanır.', memory_saved: 'Bellek kaydedildi.', memory_auto_saved: 'İstek üzerine bilgi belleğe kaydedildi.',
+    s_use: 'Kullanım', share: 'Uygulamayı Paylaş', rate: 'Uygulamayı Puanla', bug: 'Bir Hata Bildir', exit: 'Uygulamadan Çık',
+    confirm_all: 'Bu İşlem Geri Alınamaz, Emin Misiniz?', ok: 'Onayla', cancel: 'Vazgeç', confirm_exit: 'Uygulamadan çıkmak istiyor musun?',
+    chat_deleted: 'Sohbet silindi', all_deleted: 'Tüm sohbetler silindi', no_hist: 'Henüz sohbet yok.',
+    lsub: 'Devam etmek için giriş yap', tin: 'Giriş', tup: 'Kayıt Ol', google: 'Google ile Giriş Yap', or: 'veya e-posta ile',
+    name: 'Ad Soyad', email: 'E-posta', pass: 'Şifre (en az 6 karakter)', lnote: 'Hesabın bu cihazda saklanır; şifren düz metin olarak kaydedilmez.',
+    e_mail: 'Geçerli bir e-posta gir.', e_pass: 'Şifre en az 6 karakter olmalı.', e_name: 'Adını gir.', e_exists: 'Bu e-posta ile zaten bir hesap var.',
+    e_nouser: 'Hesap bulunamadı. Önce kayıt ol.', e_wrong: 'E-posta veya şifre hatalı.',
+    e_google: 'Google girişi bu ortamda açılamadı. E-posta ile devam edebilirsin.',
+    logout: 'Hesaptan Çık', provider: 'Giriş yöntemi', stats_chats: 'sohbet',
+    lang_title: 'Dil', bg_title: 'Arka Plan', bg_pick: 'Galeriden resim seç', bg_clear: 'Resmi kaldır', bg_dim: 'Karartma',
+    bg_default: 'Varsayılan', bg_night: 'Gece', bg_aurora: 'Aurora', bg_graphite: 'Grafit', bg_ocean: 'Okyanus', bg_dusk: 'Alacakaranlık',
+    bug_title: 'Bir Hata Bildir', bug_ph: 'Ne oldu? Mümkünse adımları yaz…', bug_send: 'Gönder', bug_copied: 'Hata raporu panoya kopyalandı',
+    copied: 'Kopyalandı', shared_fail: 'Paylaşma açılamadı, bağlantı kopyalandı',
+    thinking: 'Düşünüyor', stop: 'Durdur',
+    web_on: 'Web araştırması açık', joke_tag: 'Geyik modu',
+    prem_title: 'Premium İle, Yeni Özellikleri Keşfet, Çok Daha Fazla Özelliğe Eriş ve Sınırları Tamamen Kaldır!',
+    feat: 'Özellikler', cont: 'Devam Et', pay_soon: 'Ödeme altyapısı henüz bağlı değil; yakında aktif olacak.',
+    f_lite: ['Kitos 1.2 Ve Frakle 1.2\'ye Erken Erişim', 'Daha Geniş Çaplı Hava Analizi', 'Özel Profil Rozeti', '3 Kata Varan Daha Hızlı Yanıtlar', 'Haritalı Analiz'],
+    f_plus: ['Kitos 1.2 ve Frakle 1.2\'ye Erken Erişim', 'Mahalle\'ye Kadar Anlık Hava Analizi', 'Profesyonel Kur Analizleri', 'Özel Profil Rozetleri', '4 Kata Varan Hızlı Yanıtlar', 'Gelişmiş Canlı Radar Verileri', 'Kıbrıs Geneli Hava Analizi'],
+    f_max: ['Kitos 1.2 ve Frakle 1.2\'ye Erken Erişim', 'Dakikalık Kur Analizleri', 'Özel Profil Rozetleri ve Simgeleri', '6 Kata Varan Daha Hızlı Ve Profesyonel Yanıtlar', 'Haritalı Canlı Hava Analizleri', 'Premium Profil Tiki', 'Anlık Bildirimler Ve Uyarılar', 'Mahalle\'ye Kadar Profesyonel Hava Analizi', 'Kıbrıs, Suriye, Azerbaycan, Ermenistan, Gürcistan Ve Yunanistan İçin Hava Analizleri'],
+    about_t: 'Biz Kimiz?',
+    about_b: '<p><b>Ownius</b>, GaKWeather tarafından geliştirilen yarı yerli bir yapay zekâ asistanıdır.</p><p><b>Kitos</b> hava durumu ve tahminleri, <b>Frakle</b> ise finans ve ekonomi verilerini yorumlamak için tasarlanmış modellerdir. <b>Ownius</b> (Otomatik) sorunu anlayıp uygun modeli kendisi seçer.</p><p>Tüm Hakları Saklıdır © 2026 GaKWeather</p>',
+    priv_t: 'Gizlilik Politikası',
+    priv_b: '<p><b>Hesap bilgileri:</b> Kayıt olduğunda ad ve e-posta adresin bu cihazda saklanır. Şifren düz metin olarak değil, tuzlanmış ve geri döndürülemez biçimde saklanır. Google ile girişte Google\'dan yalnızca ad, e-posta ve profil fotoğrafı alınır.</p><p><b>Sohbetler:</b> Sohbet geçmişin yalnızca bu cihazda tutulur. "Sohbeti Sil" veya "Tüm Sohbetleri Sil" ile istediğin zaman kalıcı olarak silebilirsin.</p><p><b>Üçüncü taraf hizmetler:</b> Mesajların, yanıt üretmek için OpenRouter\'a; hava sorgularında şehir adı OpenWeather ve Visual Crossing\'e; finans sorgularında sembol adı Alpha Vantage\'e; güncel bilgi gerektiğinde OpenRouter canlı web araması kullanılabilir. Yüklediğin resimler yalnızca o mesaj için model sağlayıcısına iletilir.</p><p><b>Önemli:</b> Finans çıktıları yatırım tavsiyesi değildir; kararların sorumluluğu sana aittir.</p><p>Sorularınız için uygulama içindeki "Bir Hata Bildir" bölümünü kullanabilirsin.</p>'
+  },
+  en: {
+    hint: 'Ask about finance, weather, or anything else.', greet: 'Hello, {n}', ph: 'Ask anything…',
+    m_auto: 'Ownius', m_auto_s: 'Auto', m_kitos: 'Kitos 1.1', m_kitos_s: 'Weather', m_frakle: 'Frakle 1.1', m_frakle_s: 'Finance',
+    m_auto_d: 'Understands your question and picks the right model', m_kitos_d: 'Weather and forecast specialist', m_frakle_d: 'Finance and economy specialist',
+    model_pick: 'Select Model',
+    up_img: 'Upload Image', up_file: 'Files', up_web: 'Research the Web', joke_on: 'Turn On Joke Mode', joke_off: 'Turn Off Joke Mode', premium: 'Premium',
+    home: 'Home', account: 'My Account', premiumP: 'Premium+', about: 'Who Are We?',
+    s_policy: 'Policy', privacy: 'Privacy Policy',
+    s_chat: 'Chat', history: 'Chat History', delchat: 'Delete Chat', delall: 'Delete All Chats',
+    s_set: 'Settings', lang: 'Language', bg: 'Background', memory: 'Memory', memory_title: 'Persistent Memory', memory_note: 'Write information Ownius should remember in new chats, one item per line. Memory stays on this device.', memory_saved: 'Memory saved.', memory_auto_saved: 'Saved to memory at your request.',
+    s_use: 'Usage', share: 'Share the App', rate: 'Rate the App', bug: 'Report a Bug', exit: 'Exit the App',
+    confirm_all: 'This Action Cannot Be Undone. Are You Sure?', ok: 'Confirm', cancel: 'Cancel', confirm_exit: 'Do you want to exit the app?',
+    chat_deleted: 'Chat deleted', all_deleted: 'All chats deleted', no_hist: 'No chats yet.',
+    lsub: 'Sign in to continue', tin: 'Sign In', tup: 'Sign Up', google: 'Sign in with Google', or: 'or with email',
+    name: 'Full name', email: 'Email', pass: 'Password (min. 6 characters)', lnote: 'Your account is stored on this device; your password is never saved as plain text.',
+    e_mail: 'Enter a valid email.', e_pass: 'Password must be at least 6 characters.', e_name: 'Enter your name.', e_exists: 'An account with this email already exists.',
+    e_nouser: 'Account not found. Please sign up first.', e_wrong: 'Wrong email or password.',
+    e_google: 'Google sign-in could not be opened here. You can continue with email.',
+    logout: 'Sign Out', provider: 'Sign-in method', stats_chats: 'chats',
+    lang_title: 'Language', bg_title: 'Background', bg_pick: 'Pick an image from gallery', bg_clear: 'Remove image', bg_dim: 'Dimming',
+    bg_default: 'Default', bg_night: 'Night', bg_aurora: 'Aurora', bg_graphite: 'Graphite', bg_ocean: 'Ocean', bg_dusk: 'Dusk',
+    bug_title: 'Report a Bug', bug_ph: 'What happened? Add steps if you can…', bug_send: 'Send', bug_copied: 'Report copied to clipboard',
+    copied: 'Copied', shared_fail: 'Could not open share, link copied',
+    thinking: 'Thinking', stop: 'Stop',
+    web_on: 'Web research on', joke_tag: 'Joke mode',
+    prem_title: 'Go Premium, Discover New Features, Unlock Far More and Remove All Limits!',
+    feat: 'Features', cont: 'Continue', pay_soon: 'Payments are not connected yet; coming soon.',
+    f_lite: ['Early access to Kitos 1.2 and Frakle 1.2', 'Wider-scale weather analysis', 'Special profile badge', 'Up to 3x faster replies', 'Map-based analysis'],
+    f_plus: ['Early access to Kitos 1.2 and Frakle 1.2', 'Real-time weather analysis down to the neighborhood', 'Professional exchange-rate analysis', 'Special profile badges', 'Up to 4x faster replies', 'Advanced live radar data', 'Weather analysis across Cyprus'],
+    f_max: ['Early access to Kitos 1.2 and Frakle 1.2', 'Minute-by-minute rate analysis', 'Special profile badges and icons', 'Up to 6x faster, more professional replies', 'Live map-based weather analysis', 'Premium profile tick', 'Instant notifications and alerts', 'Professional neighborhood-level weather analysis', 'Weather analysis for Cyprus, Syria, Azerbaijan, Armenia, Georgia and Greece'],
+    about_t: 'Who Are We?',
+    about_b: '<p><b>Ownius</b> is a semi-local AI assistant developed by GaKWeather.</p><p><b>Kitos</b> interprets weather and forecasts; <b>Frakle</b> interprets finance and economy data. <b>Ownius</b> (Auto) understands your question and picks the right model.</p><p>All Rights Reserved © 2026 GaKWeather</p>',
+    priv_t: 'Privacy Policy',
+    priv_b: '<p><b>Account data:</b> When you sign up, your name and email are stored on this device. Your password is stored salted and hashed, never as plain text. With Google sign-in, only your name, email and profile photo are received.</p><p><b>Chats:</b> Your chat history is kept only on this device. You can permanently delete it any time with "Delete Chat" or "Delete All Chats".</p><p><b>Third-party services:</b> Your messages are sent through the Ownius server proxy to OpenRouter to generate replies. When current information is needed, the model can use OpenRouter\'s live web-search tool. City names go to OpenWeather and Visual Crossing for weather; asset symbols go to Alpha Vantage for finance. Images you upload are sent to the model provider only for that message.</p><p><b>Important:</b> Finance outputs are not investment advice; decisions are your responsibility.</p><p>For questions, use "Report a Bug" inside the app.</p>'
+  }
+};
+let LANG = store.get('ownius_lang', 'tr');
+const t = (k, v) => { let s = (I18N[LANG] && I18N[LANG][k]) ?? I18N.tr[k] ?? k; if (v && typeof s === 'string') for (const x in v) s = s.replace('{' + x + '}', v[x]); return s; };
+function applyI18n(root = document) {
+  $$('[data-i]', root).forEach(el => el.textContent = t(el.dataset.i));
+  $$('[data-ip]', root).forEach(el => el.placeholder = t(el.dataset.ip));
+  document.documentElement.lang = LANG;
+}
+
+/* ---------------- toast ---------------- */
+function toast(msg) {
+  $$('.toast').forEach(e => e.remove());
+  const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg; document.body.appendChild(d);
+  setTimeout(() => d.remove(), 2600);
+}
+
+/* ---------------- gerçekçi kar efekti (giriş ekranı) ---------------- */
+function createSnow(canvas) {
+  const ctx = canvas.getContext('2d'); let w = 0, h = 0, dpr = 1, flakes = [], raf = 0, last = 0, T = 0;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const mk = init => { const z = Math.random(); return { x: Math.random() * w, y: init ? Math.random() * h : -20 - Math.random() * 60, z, r: 0.7 + z * z * 3.8, vy: 16 + z * 62 + Math.random() * 14, ph: Math.random() * 6.28, sw: 0.35 + Math.random() * 0.9, amp: 5 + z * 20, a: 0.28 + z * 0.62 }; };
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2); w = canvas.clientWidth; h = canvas.clientHeight;
+    canvas.width = w * dpr; canvas.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    flakes = Array.from({ length: Math.min(Math.round(w * h / 5000), 280) }, () => mk(true));
+  }
+  function frame(ts) {
+    const dt = Math.min((ts - last) / 1000 || 0.016, 0.05); last = ts; T += dt;
+    const wind = Math.sin(T * 0.23) * 16 + Math.sin(T * 0.71) * 6 + 8; // hafif, değişken rüzgâr
+    ctx.clearRect(0, 0, w, h);
+    for (const f of flakes) {
+      f.y += f.vy * dt; f.ph += f.sw * dt; f.x += wind * (0.25 + f.z) * dt;
+      if (f.y > h + 10) Object.assign(f, mk(false), { x: Math.random() * w });
+      if (f.x > w + 20) f.x = -20; if (f.x < -20) f.x = w + 20;
+      const x = f.x + Math.sin(f.ph) * f.amp, y = f.y, r = f.r;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.3);
+      g.addColorStop(0, `rgba(255,255,255,${f.a})`); g.addColorStop(.45, `rgba(240,248,255,${f.a * .5})`); g.addColorStop(1, 'rgba(235,245,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 2.3, 0, 6.2832); ctx.fill();
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  return {
+    start() { if (reduce || raf) return; resize(); last = performance.now(); raf = requestAnimationFrame(frame); window.addEventListener('resize', resize); },
+    stop() { cancelAnimationFrame(raf); raf = 0; window.removeEventListener('resize', resize); }
+  };
+}
+
+/* ---------------- yağmur efekti (Premium; ekranın üst kısmı, maskeli) ---------------- */
+function createRain(canvas) {
+  const ctx = canvas.getContext('2d'); let w = 0, h = 0, dpr = 1, drops = [], raf = 0, last = 0;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const mk = init => { const z = Math.random(); return { x: Math.random() * (w + 80) - 40, y: init ? Math.random() * h : -30, len: 10 + z * 22, sp: 520 + z * 620, a: 0.10 + z * 0.32, lw: 0.6 + z * 0.7 }; };
+  function resize() { dpr = Math.min(window.devicePixelRatio || 1, 2); w = canvas.clientWidth; h = canvas.clientHeight; canvas.width = w * dpr; canvas.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drops = Array.from({ length: Math.min(Math.round(w / 5.2), 90) }, () => mk(true)); }
+  function frame(ts) {
+    const dt = Math.min((ts - last) / 1000 || 0.016, 0.05); last = ts; ctx.clearRect(0, 0, w, h); ctx.lineCap = 'round';
+    for (const d of drops) {
+      d.y += d.sp * dt; d.x -= d.sp * 0.16 * dt;
+      if (d.y - d.len > h) Object.assign(d, mk(false));
+      const dx = d.len * 0.16, g = ctx.createLinearGradient(d.x + dx, d.y - d.len, d.x, d.y);
+      g.addColorStop(0, 'rgba(160,190,255,0)'); g.addColorStop(1, `rgba(190,215,255,${d.a})`);
+      ctx.strokeStyle = g; ctx.lineWidth = d.lw; ctx.beginPath(); ctx.moveTo(d.x + dx, d.y - d.len); ctx.lineTo(d.x, d.y); ctx.stroke();
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  return {
+    start() { if (reduce || raf) return; resize(); last = performance.now(); raf = requestAnimationFrame(frame); window.addEventListener('resize', resize); },
+    stop() { cancelAnimationFrame(raf); raf = 0; window.removeEventListener('resize', resize); }
+  };
+}
+
+/* ---------------- mavi-mor onay rozeti (Premium simgesi) ---------------- */
+function verifiedBadge(size = 22) {
+  const n = 12, R = 11.5, r = 8.6, pts = [];
+  for (let i = 0; i < n * 2; i++) { const a = Math.PI * i / n - Math.PI / 2, rr = i % 2 ? r : R; pts.push((12 + rr * Math.cos(a)).toFixed(2) + ',' + (12 + rr * Math.sin(a)).toFixed(2)); }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="flex:none"><polygon points="${pts.join(' ')}" fill="url(#lg)" stroke="url(#lg)" stroke-width="1.2" stroke-linejoin="round"/><path d="m7.6 12.4 3 3 5.8-6.2" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+
+/* ---------------- kimlik doğrulama ---------------- */
+const b64e = u8 => btoa(String.fromCharCode(...u8));
+const b64d = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function hashPw(pw, saltB64) {
+  const enc = new TextEncoder(), salt = saltB64 ? b64d(saltB64) : crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 120000, hash: 'SHA-256' }, key, 256);
+  return { salt: b64e(salt), hash: b64e(new Uint8Array(bits)) };
+}
+const S = { user: null, chats: [], cur: null, memories: [], model: store.get('ownius_model', 'auto'), joke: false, web: false, busy: false, ctrl: null, files: [], images: [] };
+
+function setSession(u) { S.user = u; store.set('ownius_session', u); }
+async function doEmailAuth(mode) {
+  const email = $('#lMail').value.trim().toLowerCase(), pw = $('#lPass').value, name = $('#lName').value.trim(), err = $('#lErr');
+  err.textContent = '';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return err.textContent = t('e_mail');
+  if (pw.length < 6) return err.textContent = t('e_pass');
+  const users = store.get('ownius_users', {});
+  $('#lGo').disabled = true;
+  try {
+    if (mode === 'up') {
+      if (!name) return err.textContent = t('e_name');
+      if (users[email]) return err.textContent = t('e_exists');
+      const h = await hashPw(pw); users[email] = { name, ...h, created: Date.now() }; store.set('ownius_users', users);
+      setSession({ email, name, provider: 'email' });
+    } else {
+      const u = users[email]; if (!u) return err.textContent = t('e_nouser');
+      const h = await hashPw(pw, u.salt); if (h.hash !== u.hash) return err.textContent = t('e_wrong');
+      setSession({ email, name: u.name, provider: 'email' });
+    }
+    enterApp();
+  } catch (e) { err.textContent = String(e.message || e); } finally { $('#lGo').disabled = false; }
+}
+function loadScript(src) { return new Promise((res, rej) => { if ($(`script[src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; s.async = true; s.onload = res; s.onerror = () => rej(new Error('script')); document.head.appendChild(s); }); }
+async function googleSignIn() {
+  const err = $('#lErr'); err.textContent = '';
+  const done = (email, name, picture) => { if (!email) throw new Error('noemail'); setSession({ email: email.toLowerCase(), name: name || email.split('@')[0], picture: picture || '', provider: 'google' }); enterApp(); };
+  try {
+    const P = (window.Capacitor && window.Capacitor.Plugins) || {};
+    if (P.SocialLogin) {            // @capgo/capacitor-social-login
+      await P.SocialLogin.initialize({ google: { webClientId: CFG.GOOGLE_CLIENT_ID } });
+      const r = await P.SocialLogin.login({ provider: 'google', options: { scopes: ['email', 'profile'] } });
+      const p = (r.result && r.result.profile) || {}; return done(p.email, p.name, p.imageUrl);
+    }
+    if (P.GoogleAuth) {             // @codetrix-studio/capacitor-google-auth
+      await P.GoogleAuth.initialize({ clientId: CFG.GOOGLE_CLIENT_ID, scopes: ['profile', 'email'], grantOfflineAccess: false });
+      const u = await P.GoogleAuth.signIn(); return done(u.email, u.name, u.imageUrl);
+    }
+    await loadScript('https://accounts.google.com/gsi/client');
+    await new Promise((res, rej) => {
+      const tc = google.accounts.oauth2.initTokenClient({
+        client_id: CFG.GOOGLE_CLIENT_ID, scope: 'openid email profile',
+        callback: async resp => {
+          if (resp.error) return rej(new Error(resp.error));
+          try { const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + resp.access_token } }); const u = await r.json(); done(u.email, u.name, u.picture); res(); } catch (e) { rej(e); }
+        },
+        error_callback: e => rej(new Error(e && e.type || 'popup'))
+      });
+      tc.requestAccessToken({ prompt: 'select_account' });
+    });
+  } catch (e) { console.warn('google', e); err.textContent = t('e_google'); }
+}
+function logout() { store.del('ownius_session'); S.user = null; S.chats = []; S.memories = []; S.cur = null; location.reload(); }
+
+/* ============================================================
+   OpenRouter: akışlı sohbet + görsel model
+   ============================================================ */
+const apiUrl = path => CFG.API ? String(CFG.API).replace(/\/+$/, '') + path : path;
+const stripThink = s => String(s || '').replace(/<think>[\s\S]*?(<\/think>|$)/g, '').replace(/^\s+/, '');
+// API anahtarı bu tek dosyalı sürümde kod içinde tanımlanmıştır.
+
+async function openRouterChat({ model = CFG.OPENROUTER_CHAT_MODEL, messages, stream = true, onDelta, signal, extra = {}, webSearch = false } = {}) {
+  const body = { model, messages, temperature: 0.55, max_tokens: (extra.max_tokens || extra.max_completion_tokens || 2048), stream, ...extra };
+  delete body.max_completion_tokens;
+  if (webSearch) {
+    body.tools = [...(body.tools || []), { type: 'openrouter:web_search' }];
+    body.tool_choice = 'auto';
+  }
+  // Güvenlik: API anahtarı artık sayfada tutulmaz. İstek, anahtarı sunucuda saklayan uç noktaya gider
+  // (GakMaps üst sayfası window.GAK_AI_URL değerini tanımlar). Tanımsızsa Kitos 'yapılandırılmamış' der.
+  const AI_URL = (function () { try { return window.GAK_AI_URL || (window.parent && window.parent.GAK_AI_URL) || ''; } catch (_) { return ''; } })();
+  if (!AI_URL) { const er = new Error('NO_KEY'); er.status = 503; throw er; }
+  const r = await fetch(AI_URL, {
+    method: 'POST', signal,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  if (!r.ok) {
+    let msg = '';
+    try { const raw = await r.text(); const j = JSON.parse(raw); msg = (j.error && (j.error.message || j.error.code)) || raw.slice(0, 400); }
+    catch (e) { msg = 'HTTP ' + r.status; }
+    // Model/sağlayıcı erişilemiyorsa sırayla 235B ve ardından DeepSeek R1 671B'yi dene.
+    // Öncelik: Llama 3.1 405B -> Qwen3 235B -> DeepSeek R1 671B.
+    const fallbackByModel = {
+      'meta-llama/llama-3.1-405b-instruct': 'qwen/qwen3-235b-a22b-2507',
+      'qwen/qwen3-235b-a22b-2507': 'deepseek/deepseek-r1'
+    };
+    const fallbackModel = fallbackByModel[model];
+    const endpointUnavailable = /no endpoints found|no endpoints available|no available endpoints|no providers found/i.test(msg);
+    const temporaryProviderFailure = [502, 503, 504].includes(r.status);
+    if (fallbackModel && (endpointUnavailable || temporaryProviderFailure)) {
+      console.warn('[Ownius] Model erişilemiyor; yedek modele geçiliyor:', model, '->', fallbackModel);
+      return openRouterChat({ model: fallbackModel, messages, stream, onDelta, signal, extra, webSearch });
+    }
+    const er = new Error(msg || 'HTTP ' + r.status); er.status = r.status; throw er;
+  }
+  if (!stream) {
+    const j = await r.json();
+    const c = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+    if (typeof c === 'string') return stripThink(c);
+    if (Array.isArray(c)) return stripThink(c.map(x => x && (x.text || '')).join(''));
+    return '';
+  }
+  let full = '';
+  const eat = line => {
+    line = line.trim(); if (!line || line.startsWith(':') || !line.startsWith('data:')) return;
+    const d = line.slice(5).trim(); if (d === '[DONE]') return;
+    try {
+      const j = JSON.parse(d), delta = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
+      const chunk = typeof delta === 'string' ? delta : Array.isArray(delta) ? delta.map(x => x && (x.text || '')).join('') : '';
+      if (chunk) { full += chunk; if (onDelta) onDelta(stripThink(full)); }
+    } catch (e) {}
+  };
+  if (r.body && r.body.getReader) {
+    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+    for (;;) { const { done, value } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); const parts = buf.split('\n'); buf = parts.pop(); parts.forEach(eat); }
+    if (buf) eat(buf);
+  } else { (await r.text()).split('\n').forEach(eat); }
+  return stripThink(full);
+}
+
+async function openRouterVision({ messages, onDelta, signal }) {
+  return openRouterChat({ model: CFG.OPENROUTER_VISION_MODEL, messages, onDelta, signal, webSearch: false });
+}
+
+function friendlyErr(e) {
+  const m = String((e && e.message) || e);
+  if (m === 'NO_API') return LANG === 'tr' ? 'Sunucu adresi ayarlanmamış. Ownius web sitesinin sunucu tarafı kurulmalı.' : 'The Ownius server endpoint is not configured.';
+  if (/^WX_API:/.test(m)) return LANG === 'tr' ? 'Hava durumu servisi şu an yanıt vermiyor (' + m.slice(7) + '). Biraz sonra tekrar dene.' : 'The weather service is not responding (' + m.slice(7) + '). Try again shortly.';
+  if (/AbortSignal|could not be cloned|postMessage/i.test(m)) return LANG === 'tr' ? 'İstek gönderilemedi. Lütfen tekrar dene.' : 'Request could not be sent. Please try again.';
+  if (m === 'NO_KEY' || /SERVER_API_KEY_MISSING|PROXY_NOT_CONFIGURED/.test(m)) return LANG === 'tr' ? 'Yapay zekâ sunucusu henüz yapılandırılmamış. Site yöneticisi sunucu ayarlarına OPENROUTER_API_KEY eklemeli.' : 'The AI server is not configured. The site owner must set OPENROUTER_API_KEY on the server.';
+  if (e && e.status >= 500) return LANG === 'tr' ? 'Sunucu şu an meşgul. Biraz sonra tekrar dene.' : 'The server is busy. Try again shortly.';
+  if (m === 'VISION_NONE') return LANG === 'tr' ? 'Resim analizi için şu an kullanılabilir bir görsel model bulunamadı. Lütfen daha sonra tekrar dene.' : 'No vision model is currently available for image analysis. Please try again later.';
+  if (e && e.status === 401) return LANG === 'tr' ? 'API anahtarı geçersiz veya süresi dolmuş.' : 'The API key is invalid or expired.';
+  if (e && e.status === 429) return LANG === 'tr' ? 'OpenRouter istek sınırına ulaşıldı. Biraz sonra tekrar dene.' : 'OpenRouter rate limit reached. Try again shortly.';
+  if (e && e.status === 402) return LANG === 'tr' ? 'OpenRouter hesabında bu istek için yeterli kredi bulunmuyor.' : 'Insufficient OpenRouter credits for this request.';
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return LANG === 'tr' ? 'Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.' : 'Could not reach the server. Check your connection.';
+  return m;
+}
+
+/* ============================================================
+   Basit markdown
+   ============================================================ */
+function md(src) {
+  src = String(src || '').replace(/\r/g, '');
+  const blocks = [];
+  src = src.replace(/```[\w+-]*\n?([\s\S]*?)(```|$)/g, (m, c) => { blocks.push('<pre><code>' + esc(c.replace(/\n$/, '')) + '</code></pre>'); return '\u0000B' + (blocks.length - 1) + '\u0000'; });
+  const inl = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>').replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  const L = src.split('\n'); let out = '', list = null, para = [];
+  const fp = () => { if (para.length) { out += '<p>' + para.map(inl).join('<br>') + '</p>'; para = []; } };
+  const cl = () => { if (list) { out += '</' + list + '>'; list = null; } };
+  for (let i = 0; i < L.length; i++) {
+    const ln = L[i], tr = ln.trim(); let m;
+    if ((m = tr.match(/^\u0000B(\d+)\u0000$/))) { fp(); cl(); out += blocks[+m[1]]; continue; }
+    if (!tr) { fp(); cl(); continue; }
+    if (tr.startsWith('|') && i + 1 < L.length && /^\s*\|?\s*:?-{2,}/.test(L[i + 1])) {
+      fp(); cl(); const row = r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => inl(c.trim()));
+      const head = row(tr); let j = i + 2, body = '';
+      while (j < L.length && L[j].trim().startsWith('|')) { body += '<tr>' + row(L[j]).map(c => '<td>' + c + '</td>').join('') + '</tr>'; j++; }
+      out += '<div class="tw"><table><thead><tr>' + head.map(c => '<th>' + c + '</th>').join('') + '</tr></thead><tbody>' + body + '</tbody></table></div>'; i = j - 1; continue;
+    }
+    if ((m = tr.match(/^(#{1,3})\s+(.*)/))) { fp(); cl(); out += `<h${m[1].length}>${inl(m[2])}</h${m[1].length}>`; continue; }
+    if (/^[-*•]\s+/.test(tr)) { fp(); if (list !== 'ul') { cl(); out += '<ul>'; list = 'ul'; } out += '<li>' + inl(tr.replace(/^[-*•]\s+/, '')) + '</li>'; continue; }
+    if (/^\d+[.)]\s+/.test(tr)) { fp(); if (list !== 'ol') { cl(); out += '<ol>'; list = 'ol'; } out += '<li>' + inl(tr.replace(/^\d+[.)]\s+/, '')) + '</li>'; continue; }
+    if (/^-{3,}$/.test(tr)) { fp(); cl(); continue; }
+    cl(); para.push(tr);
+  }
+  fp(); cl(); return out;
+}
+
+/* ============================================================
+   FİNANS (Frakle)  —  Alpha Vantage + Yahoo yedek
+   ============================================================ */
+const fold = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ç/g, 'c').replace(/ö/g, 'o').replace(/ü/g, 'u');
+const FXC = new Set(['USD', 'EUR', 'GBP', 'TRY', 'JPY', 'CHF', 'CAD', 'AUD', 'CNY', 'RUB', 'SAR', 'AED', 'AZN', 'SEK', 'NOK', 'DKK', 'PLN', 'INR', 'BRL', 'KRW']);
+const US_SET = new Set('AAPL MSFT GOOGL GOOG AMZN META NVDA TSLA NFLX AMD INTC BABA DIS KO PEP JPM BAC WMT NKE ORCL ADBE CRM PYPL UBER SPOT COIN PLTR SPY QQQ BA XOM CSCO IBM QCOM AVGO TSM'.split(' '));
+const BIST_SET = new Set('THYAO ASELS GARAN AKBNK ISCTR YKBNK EREGL KCHOL SAHOL SISE TUPRS BIMAS FROTO TOASO PGSUS TCELL HALKB VAKBN PETKM ARCLK SASA HEKTS EKGYO ENKAI ASTOR KONTR ODAS TAVHL TTKOM KOZAL KRDMD MGROS SOKM DOHOL AEFES ULKER'.split(' '));
+const fx = (f, x) => ({ t: 'fx', f, to: 'TRY', x });
+const W = {
+  dolar: fx('USD'), usd: fx('USD', 1), euro: fx('EUR'), eur: fx('EUR', 1), sterlin: fx('GBP'), pound: fx('GBP'), gbp: fx('GBP', 1), frank: fx('CHF', 1), yen: fx('JPY'), ruble: fx('RUB'), riyal: fx('SAR'), dirhem: fx('AED'),
+  bitcoin: { t: 'cr', s: 'BTC' }, btc: { t: 'cr', s: 'BTC', x: 1 }, ethereum: { t: 'cr', s: 'ETH' }, eth: { t: 'cr', s: 'ETH', x: 1 }, solana: { t: 'cr', s: 'SOL' }, sol: { t: 'cr', s: 'SOL', x: 1 },
+  xrp: { t: 'cr', s: 'XRP', x: 1 }, ripple: { t: 'cr', s: 'XRP' }, dogecoin: { t: 'cr', s: 'DOGE' }, doge: { t: 'cr', s: 'DOGE', x: 1 }, bnb: { t: 'cr', s: 'BNB', x: 1 }, cardano: { t: 'cr', s: 'ADA' }, avalanche: { t: 'cr', s: 'AVAX' }, litecoin: { t: 'cr', s: 'LTC' },
+  altin: { t: 'mt', s: 'XAU' }, gold: { t: 'mt', s: 'XAU', x: 1 }, gumus: { t: 'mt', s: 'XAG' }, silver: { t: 'mt', s: 'XAG' },
+  apple: { t: 'st', s: 'AAPL' }, tesla: { t: 'st', s: 'TSLA' }, nvidia: { t: 'st', s: 'NVDA' }, microsoft: { t: 'st', s: 'MSFT' }, google: { t: 'st', s: 'GOOGL' }, alphabet: { t: 'st', s: 'GOOGL' }, amazon: { t: 'st', s: 'AMZN' }, netflix: { t: 'st', s: 'NFLX' }, meta: { t: 'st', s: 'META', x: 1 }, intel: { t: 'st', s: 'INTC', x: 1 }, spotify: { t: 'st', s: 'SPOT' }, disney: { t: 'st', s: 'DIS' }, paypal: { t: 'st', s: 'PYPL' },
+  thy: { t: 'st', s: 'THYAO', b: 1, x: 1 }, aselsan: { t: 'st', s: 'ASELS', b: 1 }, garanti: { t: 'st', s: 'GARAN', b: 1 }, akbank: { t: 'st', s: 'AKBNK', b: 1 }, tupras: { t: 'st', s: 'TUPRS', b: 1 }, pegasus: { t: 'st', s: 'PGSUS', b: 1 }, turkcell: { t: 'st', s: 'TCELL', b: 1 }, sasa: { t: 'st', s: 'SASA', b: 1, x: 1 }, tofas: { t: 'st', s: 'TOASO', b: 1 }, halkbank: { t: 'st', s: 'HALKB', b: 1 }, vakifbank: { t: 'st', s: 'VAKBN', b: 1 }, sabanci: { t: 'st', s: 'SAHOL', b: 1 }, sisecam: { t: 'st', s: 'SISE', b: 1 }, koc: { t: 'st', s: 'KCHOL', b: 1, x: 1 }, bim: { t: 'st', s: 'BIMAS', b: 1, x: 1 },
+  'turk hava yollari': { t: 'st', s: 'THYAO', b: 1 }, 'ford otosan': { t: 'st', s: 'FROTO', b: 1 }, 'is bankasi': { t: 'st', s: 'ISCTR', b: 1 }, 'yapi kredi': { t: 'st', s: 'YKBNK', b: 1 }, 'erdemir': { t: 'st', s: 'EREGL', b: 1 }
+};
+const FIN_RE = /(kur\b|kuru|borsa|bist|hisse|coin|kripto|altin|gumus|dolar|euro|sterlin|parite|faiz|enflasyon|endeks|fiyat[i]?\b|ne kadar|kac tl|stock|price|exchange)/;
+const STOP = new Set(['AL', 'SAT', 'TUT', 'AI', 'TL', 'USD', 'EUR', 'GBP', 'TRY', 'BIST', 'BU', 'NE', 'VE', 'MI', 'MU', 'OK', 'NASIL', 'KAC', 'ABD', 'TCMB', 'FED', 'GAK', 'API']);
+
+function assetKey(a) { return a.t + ':' + (a.s || a.f + (a.to || '')); }
+function findAssetsLocal(text) {
+  const f = fold(text), found = [], add = a => { if (!found.some(x => assetKey(x) === assetKey(a))) found.push(a); };
+  // pariteler: eur/try, usdtry
+  let m, pairFound = false; const rg = /\b([a-z]{3})\s*[\/-]\s*([a-z]{3})\b/g;
+  while ((m = rg.exec(f))) { const a = m[1].toUpperCase(), b = m[2].toUpperCase(); if (FXC.has(a) && FXC.has(b) && a !== b) { add({ t: 'fx', f: a, to: b }); pairFound = true; } }
+  const rg2 = /\b([a-z]{3})(try|usd|eur)\b/g;
+  while ((m = rg2.exec(f))) { const a = m[1].toUpperCase(), b = m[2].toUpperCase(); if (FXC.has(a) && a !== b) { add({ t: 'fx', f: a, to: b }); pairFound = true; } }
+  for (const k of Object.keys(W)) if (k.includes(' ') && f.includes(k)) add(W[k]);
+  for (const tk of f.split(/[^a-z0-9.=^]+/).filter(Boolean)) {
+    for (const k of Object.keys(W)) {
+      if (k.includes(' ')) continue; const a = W[k];
+      if (tk === k || (!a.x && k.length >= 4 && tk.startsWith(k) && tk.length - k.length <= 3)) { if (!(pairFound && a.t === 'fx')) add(a); break; }
+    }
+    const U = tk.toUpperCase();
+    if (BIST_SET.has(U)) add({ t: 'st', s: U, b: 1 }); else if (US_SET.has(U)) add({ t: 'st', s: U });
+  }
+  (String(text).match(/\b[A-Z]{2,5}(?:\.[A-Z]{1,3})?\b/g) || []).forEach(tk => { if (!STOP.has(tk) && !FXC.has(tk) && !W[tk.toLowerCase()] && !BIST_SET.has(tk) && !US_SET.has(tk)) add({ t: 'st', s: tk, guess: 1 }); });
+  return found.slice(0, 3);
+}
+async function findAssets(text, signal) {
+  const short = String(text).trim().split(/\s+/).length <= 2;
+  let a = findAssetsLocal(text).filter(x => !x.guess || FIN_RE.test(fold(text)) || short);
+  if (a.length) return a;
+  if (!FIN_RE.test(fold(text))) return [];
+  try {
+    const r = await openRouterChat({
+      model: CFG.OPENROUTER_CHAT_MODEL, stream: false, signal, extra: { max_tokens: 500 },
+      messages: [{ role: 'system', content: 'Metindeki finansal varlıkları çıkar. SADECE JSON ver: {"assets":[{"t":"fx|cr|st|mt","s":"SEMBOL","f":"USD","to":"TRY","b":false}]}. fx için f ve to (para birimi kodları), cr için s (ör. BTC), st için borsa sembolü (ABD: AAPL, BIST: THYAO ve b:true), mt için s: XAU veya XAG. Varlık yoksa {"assets":[]}.' }, { role: 'user', content: text }]
+    });
+    const j = JSON.parse((r.match(/\{[\s\S]*\}/) || ['{}'])[0]);
+    return (j.assets || []).filter(x => x && x.t).slice(0, 3).map(x => ({ t: x.t, s: x.s && String(x.s).toUpperCase(), f: x.f && String(x.f).toUpperCase(), to: (x.to && String(x.to).toUpperCase()) || 'TRY', b: x.b ? 1 : 0 }));
+  } catch (e) { return []; }
+}
+
+async function av(params, signal) {
+  const r = await fetch(apiUrl('/av?') + new URLSearchParams(params), { signal });
+  const j = await r.json();
+  if (j.Note || j.Information) { const e = new Error('RATE'); e.rate = true; throw e; }
+  if (j['Error Message']) throw new Error('AVERR');
+  return j;
+}
+function seriesFrom(j) {
+  const k = Object.keys(j).find(x => /Time Series/i.test(x)); if (!k) return null;
+  const o = j[k];
+  return Object.keys(o).sort().reverse().slice(0, 140).map(d => {
+    const row = o[d], keys = Object.keys(row), ck = keys.find(x => /close/i.test(x) && !/adj/i.test(x)) || keys.find(x => /close/i.test(x));
+    return { d, c: parseFloat(row[ck]) };
+  }).filter(x => isFinite(x.c));
+}
+async function yahoo(sym, signal) {
+  const r = await fetch('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(sym) + '?range=6mo&interval=1d', { signal });
+  if (!r.ok) throw new Error('YH' + r.status);
+  const j = await r.json(), res = j.chart && j.chart.result && j.chart.result[0]; if (!res) throw new Error('YH');
+  const ts = res.timestamp || [], cl = (res.indicators && res.indicators.quote && res.indicators.quote[0].close) || [], out = [];
+  for (let i = ts.length - 1; i >= 0; i--) if (cl[i] != null) out.push({ d: new Date(ts[i] * 1000).toISOString().slice(0, 10), c: cl[i] });
+  if (out.length < 2) throw new Error('YH');
+  return { series: out, cur: res.meta && res.meta.currency };
+}
+const smaN = (c, n) => c.length >= n ? c.slice(0, n).reduce((a, b) => a + b, 0) / n : null;
+function rsiN(newestFirst, n = 14) {
+  const c = [...newestFirst].reverse(); if (c.length < n + 1) return null; let g = 0, l = 0;
+  for (let i = 1; i <= n; i++) { const d = c[i] - c[i - 1]; d >= 0 ? g += d : l -= d; } g /= n; l /= n;
+  for (let i = n + 1; i < c.length; i++) { const d = c[i] - c[i - 1]; g = (g * (n - 1) + Math.max(d, 0)) / n; l = (l * (n - 1) + Math.max(-d, 0)) / n; }
+  return l === 0 ? 100 : 100 - 100 / (1 + g / l);
+}
+function analyze(series) {
+  const c = series.map(x => x.c), last = c[0], prev = c[1] ?? c[0], i30 = Math.min(29, c.length - 1);
+  const s20 = smaN(c, 20), s50 = smaN(c, 50), r = rsiN(c, 14); let sc = 0, n = 0;
+  if (s20) { sc += last > s20 ? 1 : -1; n++; } if (s20 && s50) { sc += s20 > s50 ? 1 : -1; n++; } if (r != null) { sc += r < 30 ? 1 : r > 70 ? -1 : 0; n++; }
+  const sig = sc >= 2 ? 'AL' : sc <= -2 ? 'SAT' : 'TUT';
+  return { last, ch1: (last / prev - 1) * 100, ch30: (last / c[i30] - 1) * 100, s20, s50, rsi: r, sig, pos: n ? ((sc + n) / (2 * n)) * 100 : 50, spark: c.slice(0, 60).reverse(), asOf: series[0].d };
+}
+async function getAsset(a, signal) {
+  let res = null, lastErr = null, title, sub, unit = '', dec = 2;
+  const tryAV = async (params) => { const j = await av(params, signal); const s = seriesFrom(j); if (!s || s.length < 3) throw new Error('EMPTY'); return s; };
+  if (a.t === 'fx') {
+    title = a.f + '/' + a.to; dec = 4;
+    try { res = { series: await tryAV({ function: 'FX_DAILY', from_symbol: a.f, to_symbol: a.to, outputsize: 'compact' }), src: 'Alpha Vantage' }; } catch (e) { lastErr = e; try { const y = await yahoo(a.f + a.to + '=X', signal); res = { series: y.series, src: 'Yahoo Finance' }; } catch (e2) { lastErr = lastErr.rate ? lastErr : e2; } }
+  } else if (a.t === 'cr') {
+    title = a.s + '/USD'; unit = ' $'; dec = 2;
+    try { res = { series: await tryAV({ function: 'DIGITAL_CURRENCY_DAILY', symbol: a.s, market: 'USD' }), src: 'Alpha Vantage' }; } catch (e) { lastErr = e; try { const y = await yahoo(a.s + '-USD', signal); res = { series: y.series, src: 'Yahoo Finance' }; } catch (e2) { lastErr = lastErr.rate ? lastErr : e2; } }
+  } else if (a.t === 'mt') {
+    const nm = a.s === 'XAU' ? (LANG === 'tr' ? 'Altın (ons)' : 'Gold (oz)') : (LANG === 'tr' ? 'Gümüş (ons)' : 'Silver (oz)'); title = nm; unit = ' $'; dec = 2;
+    try { const y = await yahoo(a.s === 'XAU' ? 'GC=F' : 'SI=F', signal); res = { series: y.series, src: 'Yahoo Finance' }; } catch (e) { lastErr = e; try { res = { series: await tryAV({ function: 'FX_DAILY', from_symbol: a.s, to_symbol: 'USD', outputsize: 'compact' }), src: 'Alpha Vantage' }; } catch (e2) { lastErr = lastErr.rate ? lastErr : e2; } }
+  } else {
+    title = a.s; unit = a.b ? ' ₺' : ' $'; dec = 2; let sym = a.s;
+    const order = a.b || BIST_SET.has(a.s) ? ['yh', 'av'] : ['av', 'yh'];
+    for (const via of order) {
+      if (res) break;
+      try {
+        if (via === 'yh') { const y = await yahoo(a.b || BIST_SET.has(a.s) ? a.s.replace(/\.IS$/, '') + '.IS' : sym, signal); res = { series: y.series, src: 'Yahoo Finance' }; }
+        else {
+          let s; try { s = await tryAV({ function: 'TIME_SERIES_DAILY', symbol: sym, outputsize: 'compact' }); }
+          catch (e) { if (e.rate) throw e; const j = await av({ function: 'SYMBOL_SEARCH', keywords: a.s }, signal); const bm = j.bestMatches && j.bestMatches[0]; if (!bm) throw e; sym = bm['1. symbol']; title = sym + (bm['2. name'] ? ' · ' + bm['2. name'].slice(0, 28) : ''); s = await tryAV({ function: 'TIME_SERIES_DAILY', symbol: sym, outputsize: 'compact' }); }
+          res = { series: s, src: 'Alpha Vantage' };
+        }
+      } catch (e) { lastErr = e; }
+    }
+  }
+  if (!res) { const er = new Error(lastErr && lastErr.rate ? 'FIN_RATE' : 'FIN_NONE'); er.asset = title; throw er; }
+  const an = analyze(res.series);
+  const item = { title, src: res.src, unit, dec, ...an };
+  if (a.t === 'mt') { try { const u = await getAsset({ t: 'fx', f: 'USD', to: 'TRY' }, signal); const gram = an.last / 31.1035 * u.last; item.extra = (LANG === 'tr' ? 'Gram ≈ ' : 'Per gram ≈ ') + fmtNum(gram, 2) + ' ₺'; } catch (e) {} }
+  return item;
+}
+const fmtNum = (v, d) => v == null || !isFinite(v) ? '—' : v.toLocaleString(LANG === 'tr' ? 'tr-TR' : 'en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const pct = v => (v >= 0 ? '+' : '') + fmtNum(v, 2) + '%';
+function sparkSvg(arr) {
+  if (!arr || arr.length < 2) return ''; const w = 300, h = 80, mn = Math.min(...arr), mx = Math.max(...arr), rg = mx - mn || 1;
+  const pts = arr.map((v, i) => [(i / (arr.length - 1)) * w, h - 6 - ((v - mn) / rg) * (h - 14)]);
+  const line = pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' '), up = arr[arr.length - 1] >= arr[0], col = up ? '#34d399' : '#f87171', id = 'sg' + uid();
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".35"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs><polygon points="0,${h} ${line} ${w},${h}" fill="url(#${id})"/><polyline points="${line}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function finCardHtml(it) {
+  const sigTxt = LANG === 'tr' ? it.sig : ({ AL: 'BUY', SAT: 'SELL', TUT: 'HOLD' })[it.sig];
+  return `<div class="card"><div class="hd"><div><h4>${esc(it.title)}</h4><div class="sb">${esc(it.src)} · ${LANG === 'tr' ? 'günlük' : 'daily'} · ${esc(it.asOf)}</div></div><span class="sig ${it.sig}">${sigTxt}</span></div>
+  <div class="price">${fmtNum(it.last, it.dec)}${esc(it.unit)}</div>${it.extra ? `<div class="sb">${esc(it.extra)}</div>` : ''}${sparkSvg(it.spark)}
+  <div class="stats"><div class="stat"><small>${LANG === 'tr' ? '1 gün' : '1 day'}</small><b class="${it.ch1 >= 0 ? 'up' : 'dn'}">${pct(it.ch1)}</b></div><div class="stat"><small>30${LANG === 'tr' ? 'g' : 'd'}</small><b class="${it.ch30 >= 0 ? 'up' : 'dn'}">${pct(it.ch30)}</b></div>
+  <div class="stat"><small>RSI (14)</small><b>${fmtNum(it.rsi, 1)}</b></div><div class="stat"><small>SMA 20 / 50</small><b>${fmtNum(it.s20, it.dec > 2 ? 3 : 2)} / ${fmtNum(it.s50, it.dec > 2 ? 3 : 2)}</b></div></div>
+  <div class="meter"><i style="left:${Math.max(3, Math.min(97, it.pos))}%"></i></div></div>`;
+}
+const finDisclaimer = () => LANG === 'tr' ? 'Kural tabanlı teknik gösterge; yatırım tavsiyesi değildir.' : 'Rule-based technical indicator; not investment advice.';
+
+/* ============================================================
+   HAVA (Kitos) — OpenWeather + Visual Crossing
+   ============================================================ */
+const WX_RE = /(hava\b|havasi|hava durumu|yagmur|yağmur|\bkar\b|karli|sicaklik|sıcaklık|derece|ruzgar|rüzgar|yagis|yağış|firtina|fırtına|\bnem\b|radar|\bsis\b|\bdon\b|bulut|gunesli|güneşli|tahmin|weather|forecast|temperature|\brain\b|\bsnow\b|\bwind\b)/i;
+const VC_ICON = { 'clear-day': '01d', 'clear-night': '01n', 'partly-cloudy-day': '02d', 'partly-cloudy-night': '02n', cloudy: '04d', rain: '10d', 'showers-day': '09d', 'showers-night': '09n', 'thunder-rain': '11d', 'thunder-showers-day': '11d', snow: '13d', 'snow-showers-day': '13d', fog: '50d', wind: '03d' };
+const wxTest = text => WX_RE.test(fold(text).replace(/hava yollari/g, ''));
+const WX_STOP = new Set(('hava havasi havası durumu durum tahmin tahmini tahminleri bugun bugün yarin yarın haftalik haftalık hafta gun gün gunluk günlük ' +
+  'nasil nasıl ne kadar kac kaç derece sicaklik sıcaklık yagmur yağmur yagis yağış var mi mı mu mü olacak simdi şimdi su şu an acaba lutfen lütfen soyle söyle için icin ' +
+  'weather forecast in for the of today tomorrow week what is how will it be days day now please').split(' '));
+function wxLocal(text) {
+  const t = String(text).toLocaleLowerCase('tr').replace(/[?!.,;:]/g, ' ');
+  let days = 0, m = t.match(/(\d{1,2})\s*(?:g[üu]n|days?)/);
+  if (m) days = Math.min(15, +m[1]); else if (/yar[ıi]n|tomorrow/.test(t)) days = 1; else if (/hafta|week/.test(t)) days = 7;
+  const words = t.replace(/\d{1,2}\s*(?:g[üu]nl[üu]k|g[üu]n|days?)/g, ' ').split(/\s+/)
+    .map(w => w.split(/['’]/)[0]).filter(w => w && !WX_STOP.has(w) && !/^\d+$/.test(w));
+  const city = words.slice(0, 3).map(w => w.charAt(0).toLocaleUpperCase('tr') + w.slice(1)).join(' ');
+  return { city: city && city.length <= 40 ? city : null, days };
+}
+async function wxQuery(text, signal) {
+  // Önce yerel çözümleme: OpenRouter anahtarı yoksa ya da istek başarısız olursa da şehir bulunur.
+  const loc = wxLocal(text);
+  if (loc.city) return loc;
+  try {
+    const r = await openRouterChat({ model: CFG.OPENROUTER_CHAT_MODEL, stream: false, signal, extra: { max_tokens: 400 }, messages: [{ role: 'system', content: 'Kullanıcının hava durumu isteğinden şehir/ilçe adını ve kaç günlük tahmin istediğini çıkar. SADECE JSON ver: {"city":"Şehir veya null","days":0}. days: bugün/şimdi için 0, yarın 1, hafta 7, "15 gün" 15 (en fazla 15). Şehir belirtilmemişse city null.' }, { role: 'user', content: text }] });
+    const j = JSON.parse((r.match(/\{[\s\S]*\}/) || ['{}'])[0]);
+    return { city: j.city && j.city !== 'null' ? String(j.city) : null, days: Math.max(0, Math.min(15, parseInt(j.days) || 0)) };
+  } catch (e) { return loc; }
+}
+const getGeo = () => new Promise((res, rej) => { if (!navigator.geolocation) return rej(new Error('nogeo')); navigator.geolocation.getCurrentPosition(p => res(p.coords), rej, { timeout: 9000, maximumAge: 600000 }); });
+async function getWeather(q, signal) {
+  let lat, lon, name, country = '';
+  if (q.city) {
+    const g = await (await fetch(`${apiUrl('/ow/geo/1.0/direct')}?q=${encodeURIComponent(q.city)}&limit=1`, { signal })).json();
+    if (g && g.cod && +g.cod !== 200) throw new Error('WX_API:' + (g.message || g.cod));
+    if (!g || !g[0]) { const e = new Error('WX_NOCITY'); e.city = q.city; throw e; }
+    ({ lat, lon } = g[0]); name = (g[0].local_names && g[0].local_names.tr) || g[0].name; country = g[0].country || '';
+  } else {
+    let c; try { c = await getGeo(); } catch (e) { throw new Error('WX_NEEDCITY'); }
+    lat = c.latitude; lon = c.longitude; name = LANG === 'tr' ? 'Konumun' : 'Your location';
+    try { const g = await (await fetch(`${apiUrl('/ow/geo/1.0/reverse')}?lat=${lat}&lon=${lon}&limit=1`, { signal })).json(); if (g && g[0]) { name = (g[0].local_names && g[0].local_names.tr) || g[0].name; country = g[0].country || ''; } } catch (e) {}
+  }
+  const lg = LANG === 'tr' ? 'tr' : 'en';
+  const cur = await (await fetch(`${apiUrl('/ow/data/2.5/weather')}?lat=${lat}&lon=${lon}&units=metric&lang=${lg}`, { signal })).json();
+  if (cur.cod && +cur.cod !== 200) throw new Error('WX_API:' + (cur.message || cur.cod));
+  const out = { city: name, country, src: 'OpenWeather', now: { temp: cur.main.temp, feels: cur.main.feels_like, desc: (cur.weather[0] && cur.weather[0].description) || '', icon: (cur.weather[0] && cur.weather[0].icon) || '01d', hum: cur.main.humidity, wind: cur.wind.speed * 3.6, press: cur.main.pressure }, days: [] };
+  if (q.days > 5) {
+    try {
+      const s = new Date(), e = new Date(Date.now() + q.days * 864e5), iso = d => d.toISOString().slice(0, 10);
+      const j = await (await fetch(`${apiUrl('/vc/timeline')}/${lat},${lon}/${iso(s)}/${iso(e)}?unitGroup=metric&include=days&contentType=json`, { signal })).json();
+      out.days = (j.days || []).slice(0, 16).map(d => ({ d: d.datetime, min: d.tempmin, max: d.tempmax, icon: VC_ICON[d.icon] || '03d', pop: d.precipprob })); out.src = 'OpenWeather + Visual Crossing';
+    } catch (er) {}
+  }
+  if (!out.days.length) {
+    try {
+      const f = await (await fetch(`${apiUrl('/ow/data/2.5/forecast')}?lat=${lat}&lon=${lon}&units=metric&lang=${lg}`, { signal })).json(), tz = (f.city && f.city.timezone) || 0, by = {};
+      (f.list || []).forEach(it => { const d = new Date((it.dt + tz) * 1000).toISOString().slice(0, 10), h = new Date((it.dt + tz) * 1000).getUTCHours(); const o = by[d] || (by[d] = { d, min: 99, max: -99, pop: 0, icon: it.weather[0].icon, best: 99 }); o.min = Math.min(o.min, it.main.temp_min); o.max = Math.max(o.max, it.main.temp_max); o.pop = Math.max(o.pop, (it.pop || 0) * 100); if (Math.abs(h - 12) < o.best) { o.best = Math.abs(h - 12); o.icon = it.weather[0].icon.replace('n', 'd'); } });
+      out.days = Object.values(by).slice(0, 6);
+    } catch (er) {}
+  }
+  return out;
+}
+function wxCardHtml(w) {
+  const ico = i => `https://openweathermap.org/img/wn/${i}@2x.png`, loc = LANG === 'tr' ? 'tr-TR' : 'en-US';
+  const days = w.days.map(d => `<div class="wd"><small>${esc(new Date(d.d + 'T12:00:00').toLocaleDateString(loc, { weekday: 'short', day: 'numeric' }))}</small><img src="${ico(d.icon)}" alt=""><b>${Math.round(d.max)}°</b> <small style="display:inline">${Math.round(d.min)}°</small>${d.pop > 20 ? `<small>${Math.round(d.pop)}%</small>` : ''}</div>`).join('');
+  return `<div class="card"><div class="hd"><div><h4>${esc(w.city)}${w.country ? ', ' + esc(w.country) : ''}</h4><div class="sb">${esc(w.src)}</div></div></div>
+  <div class="wnow"><img src="${ico(w.now.icon)}" alt=""><div><div class="tmp">${Math.round(w.now.temp)}°C</div><div class="sb" style="text-transform:capitalize">${esc(w.now.desc)}</div></div></div>
+  <div class="stats"><div class="stat"><small>${LANG === 'tr' ? 'Hissedilen' : 'Feels like'}</small><b>${Math.round(w.now.feels)}°C</b></div><div class="stat"><small>${LANG === 'tr' ? 'Nem' : 'Humidity'}</small><b>%${w.now.hum}</b></div><div class="stat"><small>${LANG === 'tr' ? 'Rüzgâr' : 'Wind'}</small><b>${Math.round(w.now.wind)} km/s</b></div><div class="stat"><small>${LANG === 'tr' ? 'Basınç' : 'Pressure'}</small><b>${w.now.press} hPa</b></div></div>
+  ${days ? `<div class="wdays">${days}</div>` : ''}</div>`;
+}
+
+/* Canlı web araştırması OpenRouter'ın openrouter:web_search sunucu aracıyla yapılır. */
+
+/* ============================================================
+   Sohbet verisi
+   ============================================================ */
+const snow = createSnow($('#snow')), rain = createRain($('#rain'));
+const chatsKey = () => 'ownius_chats_' + S.user.email;
+const memKey = () => 'ownius_memories_' + S.user.email;
+function saveMemories() { if (S.user) store.set(memKey(), S.memories.slice(0, 30)); }
+function rememberFromMessage(text) {
+  if (!text || !/(?:\bremember\b|\bhatırla\b|belleğe\s+(?:kaydet|ekle)|hafızaya\s+(?:kaydet|ekle)|belleğine\s+ekle|hafızana\s+ekle)/i.test(text)) return false;
+  let fact = text.replace(/(?:lütfen\s+)?(?:bunu\s+)?(?:remember|hatırla|belleğe\s+(?:kaydet|ekle)|hafızaya\s+(?:kaydet|ekle)|belleğine\s+ekle|hafızana\s+ekle)/ig, ' ').replace(/[,:;–—-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!fact || fact.length < 4) return false;
+  if (S.memories.some(m => m.toLocaleLowerCase() === fact.toLocaleLowerCase())) return false;
+  S.memories.unshift(fact.slice(0, 240)); S.memories = S.memories.slice(0, 30); saveMemories(); return true;
+}
+const curChat = () => S.chats.find(c => c.id === S.cur);
+function saveChats() {
+  if (store.set(chatsKey(), S.chats)) return;
+  S.chats.forEach((c, i) => { if (i > 0) c.messages.forEach(m => delete m.thumbs); });       // kota doluysa eski küçük resimleri at
+  if (store.set(chatsKey(), S.chats)) return;
+  while (S.chats.length > 1 && !store.set(chatsKey(), S.chats)) S.chats.pop();
+}
+const modelInfo = m => ({ auto: [t('m_auto'), t('m_auto_s')], kitos: [t('m_kitos'), t('m_kitos_s')], frakle: [t('m_frakle'), t('m_frakle_s')] })[m] || ['Ownius', ''];
+
+/* ============================================================
+   Mesaj çizimi
+   ============================================================ */
+function renderMsg(m) {
+  const el = document.createElement('div');
+  if (m.role === 'user') {
+    el.className = 'msg u';
+    if (m.thumbs && m.thumbs.length) el.innerHTML += `<div class="thumbs">${m.thumbs.map(s => `<img src="${s}" alt="">`).join('')}</div>`;
+    (m.files || []).forEach(f => el.innerHTML += `<div class="fchip">${ic('file', 'sm')}<span>${esc(f.name)}</span></div>`);
+    if (m.content) { const b = document.createElement('div'); b.className = 'bub'; b.textContent = m.content; el.appendChild(b); }
+    return el;
+  }
+  el.className = 'msg a';
+  el.innerHTML = `<div class="cw"></div><div class="body md"></div><div class="src"></div><div class="acts"></div>`;
+  const cw = $('.cw', el), body = $('.body', el), src = $('.src', el), acts = $('.acts', el);
+  el._card = h => { cw.innerHTML = h; };
+  el._typing = () => { body.innerHTML = '<span class="dots"><i></i><i></i><i></i></span>'; };
+  el._set = (txt, isErr) => { body.innerHTML = md(txt); body.classList.toggle('err', !!isErr); };
+  el._src = list => { src.innerHTML = (list || []).map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${ic('globe', 'sm')}<span>${esc(s.title)}</span></a>`).join(''); };
+  el._done = () => {
+    acts.innerHTML = `<button aria-label="copy">${ic('copy', 'sm')}</button>`;
+    $('button', acts).onclick = () => { navigator.clipboard && navigator.clipboard.writeText(m.content || '').then(() => toast(t('copied'))); };
+  };
+  if (m.card) el._card(cardHtml(m.card));
+  if (m.content) { el._set(m.content, m.err); el._done(); }
+  if (m.sources) el._src(m.sources);
+  return el;
+}
+function cardHtml(c) {
+  if (c.type === 'fin') return c.items.map(finCardHtml).join('') + `<div class="disc">${finDisclaimer()}</div>`;
+  if (c.type === 'wx') return wxCardHtml(c.data);
+  return '';
+}
+function renderAll() {
+  const c = curChat(), box = $('#msgs');
+  box.innerHTML = '';
+  const has = c && c.messages.length;
+  $('#empty').classList.toggle('hidden', !!has); box.classList.toggle('hidden', !has);
+  if (has) { c.messages.forEach(m => box.appendChild(renderMsg(m))); scrollEnd(true); }
+  buildChips(); updateHeader();
+}
+function scrollEnd(force) {
+  const ch = $('#chat'); const near = ch.scrollHeight - ch.scrollTop - ch.clientHeight < 160;
+  if (force || near) ch.scrollTop = ch.scrollHeight;
+}
+function updateHeader() {
+  const [n, s] = modelInfo(S.model); $('#modelName').textContent = n; $('#modelSub').textContent = s;
+  $('#greet').textContent = t('greet', { n: (S.user && S.user.name || '').split(' ')[0] });
+}
+function buildChips() {
+  const box = $('#chips'); box.innerHTML = '';
+  if (S.web) box.innerHTML += `<span class="tag">${t('web_on')}<button data-x="web">${ic('x', 'sm')}</button></span>`;
+  if (S.joke) box.innerHTML += `<span class="tag">${t('joke_tag')}<button data-x="joke">${ic('x', 'sm')}</button></span>`;
+  const fin = ['BTC', 'ETH', LANG === 'tr' ? 'Dolar' : 'USD', 'AAPL'], wx = (LANG === 'tr' ? ['İstanbul', 'Ankara', 'İzmir', 'Lefkoşa'] : ['Istanbul', 'Ankara', 'London', 'Nicosia']).map(c => [c, c + (LANG === 'tr' ? ' hava durumu' : ' weather')]);
+  const list = S.model === 'kitos' ? wx : S.model === 'frakle' ? fin.map(x => [x, x]) : [...fin.slice(0, 3).map(x => [x, x]), wx[0]];
+  list.forEach(([l, q]) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = l; b.onclick = () => { $('#inp').value = q; send(); }; box.appendChild(b); });
+  $$('[data-x]', box).forEach(b => b.onclick = () => { S[b.dataset.x] = false; buildChips(); });
+}
+
+/* ============================================================
+   Gönderme / yönlendirme
+   ============================================================ */
+function sysPrompt(persona) {
+  const date = new Date().toLocaleString(LANG === 'tr' ? 'tr-TR' : 'en-US', { dateStyle: 'full', timeStyle: 'short' });
+  let s = `Sen Ownius'sun: GaKWeather tarafından geliştirilen yapay zekâ asistanı. Profesyonel, doğal, akışkan ve net yanıt ver; gereksiz tekrar yapma. Kullanıcının asıl sorusunu ve sohbet geçmişindeki ilgili bağlamı takip et. Takip sorularını önceki mesaja göre yorumla; konu açıkça değiştiğinde eski konuyu yeni soruya zorla bağlama. Bir konuşmada birden fazla konu varsa yalnızca tek konuya takılı kalma. Bilgi uydurma; emin olmadığında açıkça belirt. Şu anki tarih ve saat: ${date}. `;
+  s += LANG === 'tr' ? 'Kullanıcı başka bir dilde yazmadıkça Türkçe yanıt ver.' : 'Reply in English unless the user writes in another language.';
+  s += ' Modelin yerleşik eğitim bilgisinin kesim tarihi Aralık 2023 civarıdır; eğitim kesim tarihini Şubat 2026 olarak yanlış tanıtma. Güncel bilgi, haberler, gelişmeler, Ekim 2026 ve sonrasındaki olaylar sorulursa canlı web arama aracını kullan; en yeni tarihli güvenilir kaynakları esas al ve yanıt sonunda gerçek kaynaklara Markdown bağlantıları ekle. Kullanıcı web araştırmasını özellikle açtıysa mutlaka arama yap. Arama sonucuna ulaşamazsan bunu açıkça söyle.';
+  s += ' Cevabı parça parça akan doğal bir dille üret; baştan sona tamamlanmış tek parça metin bekletme. Konu uygunsa kısa başlıklar kullan; gereksiz uzun giriş yapma.';
+  if (S.memories && S.memories.length) s += '\n\nKullanıcının açıkça kaydedilmiş kalıcı belleği (yalnızca ilgili olduğunda kullan):\n' + S.memories.slice(0, 20).map(x => '- ' + x).join('\n');
+  if (persona === 'kitos') s += ' Şu an Kitos 1.1 modundasın: hava durumu ve meteoroloji konusunda uzmansın.';
+  if (persona === 'frakle') s += ' Şu an Frakle 1.1 modundasın: finans ve ekonomi uzmanısın. Yatırım tavsiyesi vermez; analiz yapar ve riskleri belirtirsin.';
+  if (S.joke) s += ' Geyik modu açık: esprili, rahat, hafif alaycı ama kırıcı olmayan bir üslupla konuş; yine de doğru bilgi ver.';
+  return s;
+}
+function historyFor(chat, upto) {
+  const candidates = chat.messages.slice(Math.max(0, upto - 40), upto).filter(m => m.content && !m.err);
+  const selected = []; let chars = 0;
+  for (let i = candidates.length - 1; i >= 0; i--) {
+    const m = candidates[i], content = m.role === 'user' && m.fileCtx ? m.content + '\n\n' + m.fileCtx : m.content;
+    if (chars + content.length > 28000 && selected.length) break;
+    selected.unshift({ role: m.role === 'user' ? 'user' : 'assistant', content }); chars += content.length;
+  }
+  return selected;
+}
+function autoRoute(text) { const f = fold(text); if (wxTest(text)) return 'kitos'; if (FIN_RE.test(f) || findAssetsLocal(text).some(a => !a.guess)) return 'frakle'; return 'chat'; }
+
+async function send() {
+  if (S.busy) { S.ctrl && S.ctrl.abort(); return; }
+  const inp = $('#inp'), text = inp.value.trim();
+  if (!text && !S.images.length && !S.files.length) return;
+  let chat = curChat();
+  if (!chat) { chat = { id: uid(), title: (text || t('up_img')).slice(0, 42), model: S.model, created: Date.now(), updated: Date.now(), messages: [] }; S.chats.unshift(chat); S.cur = chat.id; }
+  const um = { role: 'user', content: text, ts: Date.now(), thumbs: S.images.map(i => i.thumb), files: S.files.map(f => ({ name: f.name })), fileCtx: S.files.map(f => `[${f.name}]\n${f.text}`).join('\n\n').slice(0, 24000) };
+  const memoryAdded = rememberFromMessage(text); if (memoryAdded) toast(t('memory_auto_saved')); 
+  const fulls = S.images.map(i => i.full);
+  S.images = []; S.files = []; renderAtt(); inp.value = ''; autoGrow();
+  const idx = chat.messages.length;
+  chat.messages.push(um);
+  const am = { role: 'assistant', content: '', ts: Date.now(), model: S.model };
+  chat.messages.push(am); chat.updated = Date.now();
+  $('#empty').classList.add('hidden'); $('#msgs').classList.remove('hidden');
+  $('#msgs').appendChild(renderMsg(um)); const el = renderMsg(am); el._typing(); $('#msgs').appendChild(el); scrollEnd(true);
+  S.busy = true; S.ctrl = new AbortController(); setSend();
+  let latestText = ''; let paintFrame = 0;
+  const upd = txt => { am.content = txt; latestText = txt; if (paintFrame) return; paintFrame = requestAnimationFrame(() => { paintFrame = 0; el.classList.add('streaming'); el._set(latestText); scrollEnd(); }); };
+  try { await respond(chat, idx, um, fulls, am, el, upd, S.ctrl.signal); }
+  catch (e) {
+    if (e.name === 'AbortError') { if (!am.content) { chat.messages.pop(); el.remove(); } }
+    else { am.content = friendlyErr(e); am.err = true; el._set(am.content, true); }
+  } finally {
+    if (paintFrame) { cancelAnimationFrame(paintFrame); paintFrame = 0; }
+    el._set(am.content); el.classList.remove('streaming');
+    S.busy = false; S.ctrl = null; setSend(); if (am.content) el._done(); saveChats(); buildChips();
+  }
+}
+
+async function respond(chat, idx, um, fulls, am, el, upd, signal) {
+  const text = um.content, webOn = S.web; S.web = false; buildChips();
+  let persona = S.model, route = persona === 'auto' ? autoRoute(text) : persona;
+  const userText = um.fileCtx ? (text || '') + '\n\n' + um.fileCtx : text;
+
+  // 1) Resimli mesaj → görsel model
+  if (fulls.length) {
+    const content = [{ type: 'text', text: userText || (LANG === 'tr' ? 'Bu resmi ayrıntılı açıkla.' : 'Describe this image in detail.') }, ...fulls.map(u => ({ type: 'image_url', image_url: { url: u } }))];
+    const msgs = [{ role: 'system', content: sysPrompt(persona) }, ...historyFor(chat, idx), { role: 'user', content }];
+    const out = await openRouterVision({ messages: msgs, onDelta: upd, signal }); upd(out || '…'); return;
+  }
+
+  // 2) Finans
+  if (route === 'frakle') {
+    const assets = await findAssets(text, signal);
+    if (assets.length) {
+      const items = []; let failMsg = '';
+      for (const a of assets) { try { items.push(await getAsset(a, signal)); } catch (e) { if (e.name === 'AbortError') throw e; failMsg = e.message === 'FIN_RATE' ? (LANG === 'tr' ? 'Veri sağlayıcının günlük/dakikalık limiti doldu.' : 'The data provider limit has been reached.') : (LANG === 'tr' ? `"${e.asset || a.s || a.f}" için veri alınamadı.` : `No data for "${e.asset || a.s || a.f}".`); } }
+      if (!items.length) { upd(failMsg + (LANG === 'tr' ? ' Biraz sonra tekrar dene ya da sembolü kontrol et (ör. THYAO, AAPL, BTC, EUR/TRY).' : ' Try again shortly or check the symbol (e.g. AAPL, BTC, EUR/TRY).')); am.err = true; return; }
+      am.card = { type: 'fin', items }; el._card(cardHtml(am.card)); scrollEnd(true);
+      const sum = items.map(i => ({ varlik: i.title, fiyat: +i.last.toFixed(4), gunluk_degisim_yuzde: +i.ch1.toFixed(2), degisim30_yuzde: +i.ch30.toFixed(2), rsi14: i.rsi && +i.rsi.toFixed(1), sma20: i.s20 && +i.s20.toFixed(4), sma50: i.s50 && +i.s50.toFixed(4), sinyal: i.sig }));
+      const msgs = [{ role: 'system', content: sysPrompt('frakle') + ' Verilen verileri 3-5 cümlede yorumla: trend, momentum, dikkat edilecek riskler. Sayıları uydurma, yalnızca verilenleri kullan. Sonda tek cümlelik "yatırım tavsiyesi değildir" uyarısı ekle.' }, ...historyFor(chat, idx), { role: 'user', content: `Soru: ${text}\nVeriler: ${JSON.stringify(sum)}` }];
+      const out = await openRouterChat({ model: CFG.OPENROUTER_CHAT_MODEL, messages: msgs, onDelta: upd, signal }); upd(out || '…'); return;
+    }
+  }
+
+  // 3) Hava
+  if (route === 'kitos' && wxTest(text)) {
+    const q = await wxQuery(text, signal);
+    let w;
+    try { w = await getWeather(q, signal); }
+    catch (e) {
+      if (e.name === 'AbortError') throw e;
+      if (e.message === 'WX_NEEDCITY') { upd(LANG === 'tr' ? 'Hangi şehir için hava durumunu öğrenmek istiyorsun? Örneğin: "İstanbul hava durumu".' : 'Which city do you want the weather for? For example: "Istanbul weather".'); return; }
+      if (e.message === 'WX_NOCITY') { upd(LANG === 'tr' ? `"${e.city}" adlı bir yer bulamadım. Şehir adını kontrol eder misin?` : `I couldn't find "${e.city}". Could you check the name?`); am.err = true; return; }
+      throw e;
+    }
+    am.card = { type: 'wx', data: w }; el._card(cardHtml(am.card)); scrollEnd(true);
+    const brief = { sehir: w.city, simdi: { sicaklik: Math.round(w.now.temp), hissedilen: Math.round(w.now.feels), durum: w.now.desc, nem: w.now.hum, ruzgar_kmh: Math.round(w.now.wind) }, gunler: w.days.map(d => ({ tarih: d.d, min: Math.round(d.min), max: Math.round(d.max), yagis_olasiligi: d.pop != null ? Math.round(d.pop) : null })) };
+    const msgs = [{ role: 'system', content: sysPrompt('kitos') + ' Verilen hava verisini 3-4 cümlede, pratik önerilerle (giyim, yağış, ulaşım) yorumla. Veri dışında sayı uydurma.' }, ...historyFor(chat, idx), { role: 'user', content: `Soru: ${text}\nVeri: ${JSON.stringify(brief)}` }];
+    const out = await openRouterChat({ model: CFG.OPENROUTER_CHAT_MODEL, messages: msgs, onDelta: upd, signal }); upd(out || '…'); return;
+  }
+
+  // 4) Genel sohbet: canlı web araması gerekince model OpenRouter arama aracını kullanır.
+  const extraSys = webOn
+    ? (LANG === 'tr' ? '\nKullanıcı web araştırmasını özellikle istedi. Bu soruyu canlı web aracıyla araştır; güncel ve güvenilir kaynakları karşılaştır; yanıtın sonunda kaynak bağlantılarını ver.' : '\nThe user explicitly requested web research. Search live web sources, compare reliable recent sources, and include links at the end.')
+    : '';
+  const msgs = [{ role: 'system', content: sysPrompt(persona) + extraSys }, ...historyFor(chat, idx), { role: 'user', content: userText }];
+  const out = await openRouterChat({ model: CFG.OPENROUTER_CHAT_MODEL, messages: msgs, onDelta: upd, signal, webSearch: true }); upd(out || '…');
+}
+
+function setSend() {
+  const b = $('#send'); b.innerHTML = S.busy ? ic('stop') : ic('up');
+  b.disabled = !S.busy && !($('#inp').value.trim() || S.images.length || S.files.length);
+}
+function autoGrow() { const i = $('#inp'); i.style.height = 'auto'; i.style.height = Math.min(i.scrollHeight, 140) + 'px'; setSend(); }
+
+/* ============================================================
+   Ekler (resim / dosya)
+   ============================================================ */
+const loadImg = f => new Promise((res, rej) => { const u = URL.createObjectURL(f), im = new Image(); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = rej; im.src = u; });
+function drawImg(im, max, q) { const s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q); }
+async function addImages(files) {
+  for (const f of files) { if (S.images.length >= 4) { toast('max 4'); break; } try { const im = await loadImg(f); S.images.push({ full: drawImg(im, 1280, .82), thumb: drawImg(im, 360, .6) }); } catch (e) { toast('?'); } }
+  renderAtt();
+}
+async function addDocs(files) {
+  for (const f of files) {
+    if (S.files.length >= 3) break;
+    if (f.size > 1.5e6) { toast(f.name + ' > 1.5 MB'); continue; }
+    try { let txt = await f.text(); if (/[\u0000-\u0008]/.test(txt.slice(0, 2000))) throw 0; S.files.push({ name: f.name, text: txt.slice(0, 40000) }); } catch (e) { toast(LANG === 'tr' ? 'Bu dosya türü okunamadı (yalnızca metin tabanlı dosyalar)' : 'Unsupported file (text-based files only)'); }
+  }
+  renderAtt();
+}
+function renderAtt() {
+  const a = $('#att'); a.innerHTML = '';
+  S.images.forEach((im, i) => { const d = document.createElement('div'); d.className = 'p'; d.innerHTML = `<img src="${im.thumb}" alt=""><button class="x">${ic('x')}</button>`; $('button', d).onclick = () => { S.images.splice(i, 1); renderAtt(); }; a.appendChild(d); });
+  S.files.forEach((f, i) => { const d = document.createElement('div'); d.className = 'p'; d.innerHTML = `<div class="fchip">${ic('file', 'sm')}<span>${esc(f.name)}</span></div><button class="x">${ic('x')}</button>`; $('button', d).onclick = () => { S.files.splice(i, 1); renderAtt(); }; a.appendChild(d); });
+  a.classList.toggle('hidden', !(S.images.length || S.files.length)); setSend();
+}
+
+/* ============================================================
+   + menüsü, model sheet, genel sheet / modal
+   ============================================================ */
+function openPlus() {
+  const m = $('#pmenu');
+  m.innerHTML = `
+    <button class="mi" data-a="img">${ic('image')}<span>${t('up_img')}</span></button>
+    <button class="mi" data-a="doc">${ic('file')}<span>${t('up_file')}</span></button>
+    <button class="mi" data-a="web">${ic('globe')}<span>${t('up_web')}</span>${S.web ? `<span class="on">${ic('check', 'sm')}</span>` : ''}</button>
+    <button class="mi" data-a="joke">${ic('smile')}<span>${S.joke ? t('joke_off') : t('joke_on')}</span>${S.joke ? `<span class="on">${ic('check', 'sm')}</span>` : ''}</button>
+    <button class="mi" data-a="model">${ic('spark')}<span>${t('model_pick')}</span></button>
+    <button class="mi sep" data-a="prem">${verifiedBadge(24)}<span>${t('premium')}</span></button>`;
+  m.classList.remove('hidden');
+  $$('.mi', m).forEach(b => b.onclick = () => {
+    const a = b.dataset.a; closePlus();
+    if (a === 'img') $('#fImg').click(); else if (a === 'doc') $('#fDoc').click();
+    else if (a === 'web') { S.web = !S.web; buildChips(); } else if (a === 'joke') { S.joke = !S.joke; buildChips(); }
+    else if (a === 'model') openModelSheet(); else if (a === 'prem') openPremium();
+  });
+}
+const closePlus = () => $('#pmenu').classList.add('hidden');
+function openSheet(html) { const s = $('#sheet'); s.innerHTML = html; s.classList.add('on'); $('#scrim').classList.add('on'); return s; }
+function closeSheet() { $('#sheet').classList.remove('on'); if (!$('#drawer').classList.contains('on')) $('#scrim').classList.remove('on'); }
+function openModelSheet() {
+  const mk = (id) => { const [n, s] = modelInfo(id); return `<button class="opt ${S.model === id ? 'sel' : ''}" data-m="${id}"><div class="t"><b>${n} <small>· ${s}</small></b><small>${t('m_' + id + '_d')}</small></div><span class="ck">${ic('check')}</span></button>`; };
+  const s = openSheet(`<h3>${t('model_pick')}</h3>${mk('auto')}${mk('kitos')}${mk('frakle')}`);
+  $$('.opt', s).forEach(b => b.onclick = () => { S.model = b.dataset.m; store.set('ownius_model', S.model); closeSheet(); renderHeaderOnly(); });
+}
+function renderHeaderOnly() { updateHeader(); buildChips(); }
+function confirmBox(msg, okTxt, onOk) {
+  const d = document.createElement('div'); d.className = 'modal';
+  d.innerHTML = `<div class="mbox"><p>${esc(msg)}</p><div class="row2"><button class="btn alt" data-n>${t('cancel')}</button><button class="btn red" data-y>${okTxt}</button></div></div>`;
+  document.body.appendChild(d); $('[data-n]', d).onclick = () => d.remove(); $('[data-y]', d).onclick = () => { d.remove(); onOk(); };
+}
+
+/* ============================================================
+   Çekmece (üç çizgi menüsü)
+   ============================================================ */
+function buildDrawer() {
+  const u = S.user || { name: '', email: '' };
+  $('#duser').innerHTML = `<div class="av">${u.picture ? `<img src="${esc(u.picture)}" alt="">` : esc((u.name || '?').trim().charAt(0).toUpperCase())}</div><div><b>${esc(u.name || '')}</b><small>${esc(u.email || '')}</small></div>`;
+  $('#duser').classList.toggle('hidden', !S.user || !!S.user.guest);
+  const it = (a, i, l, cls = '', val = '') => `<button class="di ${cls}" data-a="${a}">${i}<span>${l}</span>${val ? `<span class="val">${val}</span>` : ''}</button>`;
+  $('#dscroll').innerHTML =
+    it('home', ic('home'), t('home')) + (S.user && S.user.guest ? '' : it('account', ic('user'), t('account'))) + it('premium', verifiedBadge(22), t('premiumP'), 'prem') + it('about', ic('info'), t('about')) +
+    `<div class="dsec">${t('s_policy')}</div>` + it('privacy', ic('shield'), t('privacy')) +
+    `<div class="dsec">${t('s_chat')}</div>` + it('history', ic('clock'), t('history')) + it('delchat', ic('msgx'), t('delchat')) + it('delall', ic('trash'), t('delall'), 'dng') +
+    `<div class="dsec">${t('s_set')}</div>` + it('lang', ic('lang'), t('lang'), '', LANG === 'tr' ? 'Türkçe' : 'English') + it('bg', ic('palette'), t('bg')) + it('memory', ic('spark'), t('memory')) +
+    `<div class="dsec">${t('s_use')}</div>` + it('share', ic('share'), t('share')) + it('rate', ic('star'), t('rate')) + it('bug', ic('bug'), t('bug')) + it('exit', ic('out'), t('exit'), 'dng');
+  $$('.di', $('#dscroll')).forEach(b => b.onclick = () => drawerAct(b.dataset.a));
+}
+function openDrawer() { buildDrawer(); $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); }
+function closeDrawer() { $('#drawer').classList.remove('on'); if (!$('#sheet').classList.contains('on')) $('#scrim').classList.remove('on'); }
+function openPage(id) { $('#' + id).classList.add('on'); }
+function closePages() { $$('.page.on').forEach(p => p.classList.remove('on')); rain.stop(); }
+function textPage(title, html) { $('#textTitle').textContent = title; $('#textBody').innerHTML = html; openPage('pg-text'); }
+
+function drawerAct(a) {
+  closeDrawer();
+  const appUrl = 'https://play.google.com/store/apps/details?id=' + CFG.PACKAGE_ID;
+  switch (a) {
+    case 'home': closePages(); newChat(); break;
+    case 'account': accountSheet(); break;
+    case 'premium': openPremium(); break;
+    case 'about': textPage(t('about_t'), t('about_b')); break;
+    case 'privacy': textPage(t('priv_t'), t('priv_b')); break;
+    case 'history': openHistory(); break;
+    case 'delchat': { const c = curChat(); if (c) { S.chats = S.chats.filter(x => x.id !== c.id); saveChats(); toast(t('chat_deleted')); } S.cur = null; renderAll(); break; }
+    case 'delall': confirmBox(t('confirm_all'), t('ok'), () => { S.chats = []; S.cur = null; saveChats(); renderAll(); toast(t('all_deleted')); }); break;
+    case 'lang': langSheet(); break;
+    case 'bg': bgSheet(); break;
+    case 'memory': memorySheet(); break;
+    case 'share': {
+      const data = { title: 'Ownius', text: 'Ownius — GaKWeather', url: appUrl };
+      const P = (window.Capacitor && window.Capacitor.Plugins) || {};
+      (P.Share ? P.Share.share(data) : navigator.share ? navigator.share(data) : Promise.reject()).catch(() => { navigator.clipboard && navigator.clipboard.writeText(appUrl); toast(t('shared_fail')); }); break;
+    }
+    case 'rate': location.href = 'market://details?id=' + CFG.PACKAGE_ID; setTimeout(() => window.open(appUrl, '_blank'), 1200); break;
+    case 'bug': bugSheet(); break;
+    case 'exit': confirmBox(t('confirm_exit'), t('ok'), () => { const P = (window.Capacitor && window.Capacitor.Plugins) || {}; if (P.App && P.App.exitApp) P.App.exitApp(); else window.close(); }); break;
+  }
+}
+function newChat() { S.cur = null; S.images = []; S.files = []; renderAtt(); renderAll(); }
+function accountSheet() {
+  const u = S.user, s = openSheet(`<h3>${t('account')}</h3><div class="duser" style="margin:0 0 14px"><div class="av">${u.picture ? `<img src="${esc(u.picture)}" alt="">` : esc(u.name.charAt(0).toUpperCase())}</div><div><b>${esc(u.name)}</b><small>${esc(u.email)}</small></div></div><p class="lbl">${t('provider')}: ${u.provider === 'google' ? 'Google' : t('email')} · ${S.chats.length} ${t('stats_chats')}</p><button class="btn alt" id="lo">${t('logout')}</button>`);
+  $('#lo', s).onclick = logout;
+}
+function memorySheet() {
+  const s = openSheet(`<h3>${t('memory_title')}</h3><p style="color:var(--mu);font-size:14px;margin:0 0 12px">${t('memory_note')}</p><textarea id="memoryEdit" class="ta" rows="7" placeholder="${LANG === 'tr' ? 'Örn. Yanıtları Türkçe ve kısa tercih ederim.' : 'e.g. I prefer concise answers.'}">${esc((S.memories || []).join('\n'))}</textarea><div style="height:12px"></div><div class="row2"><button class="btn alt" id="clearMemory">${LANG === 'tr' ? 'Belleği Temizle' : 'Clear Memory'}</button><button class="btn" id="saveMemory">${LANG === 'tr' ? 'Kaydet' : 'Save'}</button></div>`);
+  $('#saveMemory', s).onclick = () => {
+    S.memories = $('#memoryEdit', s).value.split(/\n+/).map(x => x.trim()).filter(Boolean).slice(0, 30).map(x => x.slice(0, 240));
+    saveMemories(); closeSheet(); toast(t('memory_saved'));
+  };
+  $('#clearMemory', s).onclick = () => { S.memories = []; saveMemories(); closeSheet(); toast(t('memory_saved')); };
+}
+function langSheet() {
+  const o = (c, n) => `<button class="opt ${LANG === c ? 'sel' : ''}" data-l="${c}"><div class="t"><b>${n}</b></div><span class="ck">${ic('check')}</span></button>`;
+  const s = openSheet(`<h3>${t('lang_title')}</h3>${o('tr', 'Türkçe')}${o('en', 'English')}`);
+  $$('.opt', s).forEach(b => b.onclick = () => { LANG = b.dataset.l; store.set('ownius_lang', LANG); closeSheet(); applyI18n(); buildDrawer(); renderAll(); });
+}
+function openHistory() {
+  const b = $('#histBody'); b.innerHTML = '';
+  if (!S.chats.length) b.innerHTML = `<div class="empty-note">${t('no_hist')}</div>`;
+  [...S.chats].sort((a, c) => c.updated - a.updated).forEach(c => {
+    const d = document.createElement('div'); d.className = 'hrow';
+    d.innerHTML = `<button class="t"><b>${esc(c.title)}</b><small>${new Date(c.updated).toLocaleString(LANG === 'tr' ? 'tr-TR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' })}</small></button><button class="del">${ic('trash', 'sm')}</button>`;
+    $('.t', d).onclick = () => { S.cur = c.id; closePages(); renderAll(); };
+    $('.del', d).onclick = () => { S.chats = S.chats.filter(x => x.id !== c.id); if (S.cur === c.id) S.cur = null; saveChats(); openHistory(); renderAll(); };
+    b.appendChild(d);
+  });
+  openPage('pg-history');
+}
+function bugSheet() {
+  const s = openSheet(`<h3>${t('bug_title')}</h3><textarea class="ta" id="bugTa" placeholder="${t('bug_ph')}"></textarea><div style="height:12px"></div><button class="btn" id="bugGo">${t('bug_send')}</button>`);
+  $('#bugGo', s).onclick = () => {
+    const msg = $('#bugTa', s).value.trim(); if (!msg) return;
+    const rep = `Ownius hata raporu\n\n${msg}\n\n---\nKullanıcı: ${S.user && S.user.email}\nModel: ${S.model}\nDil: ${LANG}\nCihaz: ${navigator.userAgent}`;
+    closeSheet();
+    if (CFG.SUPPORT_EMAIL) location.href = `mailto:${CFG.SUPPORT_EMAIL}?subject=${encodeURIComponent('Ownius hata raporu')}&body=${encodeURIComponent(rep)}`;
+    else { navigator.clipboard && navigator.clipboard.writeText(rep); toast(t('bug_copied')); }
+  };
+}
+
+/* ---------------- arka plan ayarı ---------------- */
+const BGS = {
+  default: 'radial-gradient(900px 500px at 50% -10%,rgba(99,102,241,.2),transparent 60%),#0d0e12',
+  night: 'linear-gradient(180deg,#05060a,#0b1020)',
+  aurora: 'radial-gradient(700px 420px at 15% 0,rgba(34,211,238,.24),transparent 60%),radial-gradient(600px 420px at 95% 8%,rgba(217,70,239,.22),transparent 60%),#0a0c12',
+  graphite: 'linear-gradient(180deg,#1a1b1f,#121316)',
+  ocean: 'linear-gradient(180deg,#06222d,#0a1224)',
+  dusk: 'linear-gradient(180deg,#1b1030,#2a1426 65%,#0d0e12)'
+};
+function applyBg() {
+  const s = store.get('ownius_bg', { p: 'default', dim: 0 }), img = store.get('ownius_bgimg', null), r = document.documentElement.style;
+  r.setProperty('--bgcss', img ? `url(${img})` : BGS[s.p] || BGS.default); r.setProperty('--dim', String(s.dim || 0));
+}
+function bgSheet() {
+  const st = store.get('ownius_bg', { p: 'default', dim: 0 }), hasImg = !!store.get('ownius_bgimg', null);
+  const sw = Object.keys(BGS).map(k => `<button data-p="${k}" class="${!hasImg && st.p === k ? 'sel' : ''}" style="background:${BGS[k]}">${t('bg_' + k)}</button>`).join('');
+  const s = openSheet(`<h3>${t('bg_title')}</h3><div class="sw">${sw}</div><button class="btn alt" id="bgPick">${t('bg_pick')}</button>${hasImg ? `<div style="height:8px"></div><button class="btn alt" id="bgClr">${t('bg_clear')}</button>` : ''}<span class="lbl">${t('bg_dim')}</span><input type="range" id="bgDim" min="0" max="70" value="${Math.round((st.dim || 0) * 100)}">`);
+  $$('.sw button', s).forEach(b => b.onclick = () => { store.del('ownius_bgimg'); store.set('ownius_bg', { p: b.dataset.p, dim: st.dim }); applyBg(); bgSheet(); });
+  $('#bgPick', s).onclick = () => $('#fBg').click();
+  const c = $('#bgClr', s); if (c) c.onclick = () => { store.del('ownius_bgimg'); applyBg(); bgSheet(); };
+  $('#bgDim', s).oninput = e => { const v = +e.target.value / 100; store.set('ownius_bg', { p: store.get('ownius_bg', { p: 'default' }).p, dim: v }); applyBg(); };
+}
+
+/* ============================================================
+   Premium sayfası
+   ============================================================ */
+let planSel = 'plus';
+function openPremium() {
+  const plans = [['lite', 'Premium Lite', '199,99₺'], ['plus', 'Premium Plus', '239,99₺'], ['max', 'Premium Max+', '549,99₺']];
+  const feat = [['lite', 'Premium Lite'], ['plus', 'Premium Plus'], ['max', 'Premium Max+']].map(([k, n]) => `<div class="fcard"><h4>${n}</h4><ul>${t('f_' + k).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('');
+  $('#premBody').innerHTML = `<div class="prem-h"><div class="vb">${verifiedBadge(64)}</div><h1>${esc(t('prem_title'))}</h1></div>
+    ${plans.map(([k, n, p]) => `<button class="plan ${planSel === k ? 'sel' : ''}" data-p="${k}"><i class="rd"></i><b>${n}</b><span>${p}</span></button>`).join('')}
+    <button class="fbtn" id="featBtn">${t('feat')}</button><div id="feat">${feat}</div><div style="height:6px"></div><button class="btn" id="premGo">${t('cont')}</button>`;
+  $$('.plan', $('#premBody')).forEach(b => b.onclick = () => { planSel = b.dataset.p; $$('.plan', $('#premBody')).forEach(x => x.classList.toggle('sel', x === b)); });
+  $('#featBtn').onclick = () => $('#feat').classList.toggle('on');
+  $('#premGo').onclick = () => toast(t('pay_soon'));
+  openPage('pg-premium'); rain.start();
+}
+
+/* Açılışta yağmur + uzaktan gök gürültüsü. WebView tarayıcı politikası sesi engellerse kullanıcı hareketinde yeniden denenir. */
+let splashActive = false, stormCtx = null, stormPlayed = false;
+function startStormAudio() {
+  if (stormPlayed) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  try {
+    if (!stormCtx || stormCtx.state === 'closed') {
+      const ctx = new AC(); stormCtx = ctx; const sr = ctx.sampleRate;
+      const rainBuf = ctx.createBuffer(1, Math.floor(sr * 3.6), sr), rd = rainBuf.getChannelData(0);
+      for (let i = 0; i < rd.length; i++) rd[i] = (Math.random() * 2 - 1) * .55;
+      const rainSrc = ctx.createBufferSource(); rainSrc.buffer = rainBuf; rainSrc.loop = true;
+      const rainFilter = ctx.createBiquadFilter(); rainFilter.type = 'lowpass'; rainFilter.frequency.value = 1450;
+      const rainGain = ctx.createGain(); rainGain.gain.value = .055;
+      rainSrc.connect(rainFilter); rainFilter.connect(rainGain); rainGain.connect(ctx.destination); rainSrc.start();
+      const thunderBuf = ctx.createBuffer(1, Math.floor(sr * 3.1), sr), td = thunderBuf.getChannelData(0);
+      for (let i = 0; i < td.length; i++) { const t = i / sr; td[i] = (Math.random() * 2 - 1) * (Math.sin(Math.PI * Math.min(1, t / 3.1)) ** 2) * (.4 + .6 * Math.sin(t * 19) ** 2); }
+      const thSrc = ctx.createBufferSource(); thSrc.buffer = thunderBuf;
+      const thFilter = ctx.createBiquadFilter(); thFilter.type = 'lowpass'; thFilter.frequency.value = 165;
+      const thGain = ctx.createGain(); const now = ctx.currentTime + .25;
+      thGain.gain.setValueAtTime(.001, now); thGain.gain.exponentialRampToValueAtTime(.22, now + .3); thGain.gain.exponentialRampToValueAtTime(.001, now + 2.8);
+      thSrc.connect(thFilter); thFilter.connect(thGain); thGain.connect(ctx.destination); thSrc.start(now);
+      const rumble = ctx.createOscillator(), rumbleGain = ctx.createGain(); rumble.type = 'triangle';
+      rumble.frequency.setValueAtTime(68, now); rumble.frequency.exponentialRampToValueAtTime(42, now + 2.6);
+      rumbleGain.gain.setValueAtTime(.001, now); rumbleGain.gain.exponentialRampToValueAtTime(.045, now + .35); rumbleGain.gain.exponentialRampToValueAtTime(.001, now + 2.7);
+      rumble.connect(rumbleGain); rumbleGain.connect(ctx.destination); rumble.start(now); rumble.stop(now + 2.85);
+      setTimeout(() => { try { if (ctx.state !== 'closed') ctx.close(); } catch (e) {} }, 3700);
+    }
+    stormCtx.resume().then(() => { if (stormCtx && stormCtx.state === 'running') stormPlayed = true; }).catch(() => {});
+  } catch (e) { try { if (stormCtx) stormCtx.close(); } catch (_) {} }
+}
+function startSplash(done) {
+  const el = $('#splash'); if (!el) { done(); return; }
+  splashActive = true; startStormAudio();
+  const activate = () => { if (splashActive) startStormAudio(); };
+  document.addEventListener('pointerdown', activate, { passive: true });
+  setTimeout(() => {
+    splashActive = false; el.classList.add('out'); document.removeEventListener('pointerdown', activate);
+    if (!stormPlayed && stormCtx && stormCtx.state !== 'closed') { try { stormCtx.close(); } catch (e) {} }
+    setTimeout(() => { el.remove(); done(); }, 240);
+  }, 2500);
+}
+
+/* ============================================================
+   Giriş ekranı & açılış
+   ============================================================ */
+let authMode = 'in';
+function showLogin() { $('#login').classList.remove('hidden'); snow.start(); }
+function enterApp() {
+  $('#login').classList.add('hidden'); snow.stop(); $('#lPass').value = '';
+  S.chats = store.get(chatsKey(), []); S.memories = store.get(memKey(), []); S.cur = null; buildDrawer(); renderAll();
+}
+function setAuthMode(m) {
+  authMode = m; $('#tabIn').classList.toggle('on', m === 'in'); $('#tabUp').classList.toggle('on', m === 'up');
+  $('#fName').classList.toggle('hidden', m === 'in'); $('#lGo').textContent = t(m === 'in' ? 'tin' : 'tup'); $('#lErr').textContent = '';
+  $('#lPass').autocomplete = m === 'in' ? 'current-password' : 'new-password';
+}
+function closeTop() {
+  if (!$('#pmenu').classList.contains('hidden')) { closePlus(); return true; }
+  const md = $('.modal'); if (md) { md.remove(); return true; }
+  if ($('#sheet').classList.contains('on')) { closeSheet(); return true; }
+  if ($('#drawer').classList.contains('on')) { closeDrawer(); return true; }
+  const pg = $$('.page.on'); if (pg.length) { pg[pg.length - 1].classList.remove('on'); if (!$('#pg-premium').classList.contains('on')) rain.stop(); return true; }
+  return false;
+}
+
+function boot() {
+  applyI18n(); applyBg();
+  $('#btnMenu').onclick = openDrawer; $('#dClose').onclick = closeDrawer;
+  $('#scrim').onclick = () => { closeSheet(); closeDrawer(); };
+  $('#btnNew').onclick = newChat; $('#modelBtn').onclick = openModelSheet;
+  $('#plus').onclick = () => $('#pmenu').classList.contains('hidden') ? openPlus() : closePlus();
+  document.addEventListener('click', e => { if (!e.target.closest('#pmenu') && !e.target.closest('#plus')) closePlus(); });
+  $$('[data-back]').forEach(b => b.onclick = closeTop);
+  $('#send').onclick = send; setSend();
+  const inp = $('#inp'); inp.addEventListener('input', autoGrow);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !/Android|iPhone/i.test(navigator.userAgent)) { e.preventDefault(); send(); } });
+  $('#fImg').onchange = e => { addImages([...e.target.files]); e.target.value = ''; };
+  $('#fDoc').onchange = e => { addDocs([...e.target.files]); e.target.value = ''; };
+  $('#fBg').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const im = await loadImg(f); if (store.set('ownius_bgimg', drawImg(im, 1280, .72))) { applyBg(); bgSheet(); } else toast('!'); } catch (er) { toast('!'); } };
+  // giriş
+  $('#tabIn').onclick = () => setAuthMode('in'); $('#tabUp').onclick = () => setAuthMode('up');
+  $('#lGo').onclick = () => doEmailAuth(authMode);
+  $('#eyeBtn').onclick = () => { const p = $('#lPass'), show = p.type === 'password'; p.type = show ? 'text' : 'password'; $('#eyeBtn').innerHTML = ic(show ? 'eyeoff' : 'eye', 'sm'); };
+  [$('#lMail'), $('#lPass'), $('#lName')].forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') doEmailAuth(authMode); }));
+  // Android geri tuşu
+  const P = (window.Capacitor && window.Capacitor.Plugins) || {};
+  if (P.App && P.App.addListener) P.App.addListener('backButton', () => { if (!closeTop() && S.user) drawerAct('exit'); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { snow.stop(); rain.stop(); } else { if (!$('#login').classList.contains('hidden')) snow.start(); if ($('#pg-premium').classList.contains('on')) rain.start(); } });
+
+  const sess = store.get('ownius_session', null);
+  startSplash(() => {
+    if (sess && sess.email) { S.user = sess; enterApp(); } else { S.user = { name: 'Misafir', email: 'misafir@kitos.local', picture: '', guest: true }; enterApp(); }
+  });
+}
+boot();
+</script>
+</body></html>
