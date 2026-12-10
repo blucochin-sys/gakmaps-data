@@ -27,6 +27,7 @@ import datetime as dt
 import io
 import json
 import math
+import os
 import sys
 import time
 import traceback
@@ -36,6 +37,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_grib as bg  # noqa: E402
+import gkw_ai  # noqa: E402
 
 log, iso, write_json = bg.log, bg.iso, bg.write_json
 
@@ -220,6 +222,10 @@ def build_region(key, site, mans, now, budget_mb):
 
     out = Path(site) / key
     (out / "steps").mkdir(parents=True, exist_ok=True)
+    ai = gkw_ai.AI(gkw_ai.load_state(site, key, os.environ.get("DEPLOYED_URL") or "https://gakmap.online"))
+    ref_e = min(targets, key=lambda x: abs((parse_time(x["valid"]) - now).total_seconds()))
+    ref_valid = parse_time(ref_e["valid"])
+    ai_used = False
     entries, total = [], 0
     used = set()
     for e in targets:
@@ -255,6 +261,19 @@ def build_region(key, site, mans, now, budget_mb):
             for k in ("u10", "v10", "gust"):
                 if k in f:
                     f[k] = (f[k] * fac).astype(np.float32)
+        if parse_time(e["valid"]) >= ref_valid:                 # GKW gözlem öğrenme + analiz (yalnız şimdi ve sonrası)
+            try:
+                if e is ref_e:
+                    bb = (reg["lat"][0], reg["lon"][0], reg["lat"][1], reg["lon"][1])
+                    obs = gkw_ai.fetch_metar(bb)
+                    rep = ai.assimilate(f, (reg["lat"][0], reg["lon"][0], GRID), lat2, lon2, ref_valid, obs)
+                    log(f"  {key} AI: {len(obs)} gözlem, " + ", ".join(
+                        f"{v} RMSE {r['rmse_raw']:.2f}->{r['rmse_ai']:.2f}" for v, r in rep.items()))
+                lead = (parse_time(e["valid"]) - ref_valid).total_seconds() / 3600.0
+                ai.apply(f, lat2, lon2, parse_time(e["valid"]), lead)
+                ai_used = ai_used or bool(ai.inc) or any(ai.ridge_active(v) for v in gkw_ai.VARS)
+            except Exception as ex:
+                log(f"  {key} AI atlandı: {ex}")
         if "rain" in f and "t2m" in f and "snow" in f:          # birleşimden sonra kar/yağmur tutarlılığı
             f["snow"] = np.where(f["t2m"] > 2.5, 0.0, f["snow"]).astype(np.float32)
         if not {"t2m", "u10", "v10"} <= set(f):
@@ -262,7 +281,7 @@ def build_region(key, site, mans, now, budget_mb):
         used |= set(f)
         layers = bg.layers_for(f)
         payload = {
-            "version": 3, "source": f"GKW 9 km ({'+'.join(models)} birleşimi, arazi düzeltmeli)",
+            "version": 3, "source": f"GKW 9 km ({'+'.join(models)} birleşimi, arazi düzeltmeli" + (", gözlemle öğrenen düzeltme)" if ai_used else ")"),
             "attribution": ATTRIB, "origin": "gakmaps-gkw", "run": iso(run), "validTime": e["valid"],
             "stepHours": e["step"], "global": False,
             "minLat": reg["lat"][0], "minLon": reg["lon"][0], "latStep": GRID, "lonStep": GRID,
@@ -293,6 +312,13 @@ def build_region(key, site, mans, now, budget_mb):
         "fields": {k: {"scale": bg.FIELDS[k][0], "unit": bg.FIELDS[k][1]} for k in sorted(used)},
         "steps": entries,
     }
+    manifest["ai"] = gkw_ai.summary(ai)
+    if ai_used:
+        manifest["method"] += " + METAR gözlemleriyle öğrenen düzeltme ve gözlem analizi"
+        try:
+            gkw_ai.save_state(site, key, ai)
+        except Exception as ex:
+            log(f"  {key} AI durumu yazılamadı: {ex}")
     write_json(out / "manifest.json", manifest)
     log(f"{key}: {len(entries)} adım, {total / 1e6:.0f} MB")
     return total / 1e6
