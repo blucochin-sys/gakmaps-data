@@ -304,7 +304,7 @@ input[type=range]{width:100%;accent-color:#6366f1}
 
 <div id="app">
   <header id="top">
-    <button class="ib" id="btnMenu" aria-label="Menu"><svg class="ic"><use href="#i-menu"/></svg></button>
+    <span class="ib" id="btnMenu" style="visibility:hidden" aria-hidden="true"></span>
     <button id="modelBtn"><span id="modelName">Ownius</span><small id="modelSub"></small><svg class="ic sm"><use href="#i-chev"/></svg></button>
     <button class="ib" id="btnNew" aria-label="New chat"><svg class="ic"><use href="#i-edit"/></svg></button>
   </header>
@@ -964,44 +964,76 @@ async function wxQuery(text, signal) {
   } catch (e) { return loc; }
 }
 const getGeo = () => new Promise((res, rej) => { if (!navigator.geolocation) return rej(new Error('nogeo')); navigator.geolocation.getCurrentPosition(p => res(p.coords), rej, { timeout: 9000, maximumAge: 600000 }); });
+/* v1.6: hava verisi GakMaps'in kendi hattından (ECMWF nokta serileri), yer arama Photon (OpenStreetMap). Harici anahtar gerekmez. */
+const GK_BASE = (() => { try { const h = (window.parent && parent.location && parent.location.hostname) || location.hostname; if (/(^|\.)gakmap\.online$/i.test(h)) return parent.location.origin + '/'; } catch (e) {} return 'https://blucochin-sys.github.io/gakmaps-data/'; })();
+async function gkGeocode(q, signal) {
+  const r = await fetch('https://photon.komoot.io/api/?limit=1&q=' + encodeURIComponent(q), { signal });
+  const j = await r.json(), f = j && j.features && j.features[0];
+  if (!f) return null;
+  const p = f.properties || {};
+  return { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], name: p.name || q, country: p.country || '' };
+}
+async function gkReverse(lat, lon, signal) {
+  try { const j = await (await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&limit=1`, { signal })).json(); const p = j.features && j.features[0] && j.features[0].properties; if (p) return { name: p.city || p.name || '', country: p.country || '' }; } catch (e) {}
+  return null;
+}
+async function gkSeries(lat, lon, signal) {
+  const idx = await (await fetch(GK_BASE + 'series/ecmwf/index.json', { signal, cache: 'no-cache' })).json();
+  if (!idx || idx.version !== 1) throw new Error('WX_API:seri');
+  const span = idx.node * idx.cells, latC = Math.max(-90, Math.min(90, lat)), lonN = (((lon + 180) % 360) + 360) % 360;
+  const tx = Math.min(idx.nx - 1, Math.floor(lonN / span)), ty = Math.min(idx.ny - 1, Math.floor((latC + 90) / span));
+  const fi = (latC + 90 - ty * span) / idx.node, fj = (lonN - tx * span) / idx.node;
+  const buf = await (await fetch(GK_BASE + `series/ecmwf/${tx}_${ty}.bin?r=${encodeURIComponent(idx.run || '')}`, { signal })).arrayBuffer();
+  const tile = new Int16Array(buf), N = idx.nodes, T = idx.steps.length, NAN = idx.nan;
+  const i0 = Math.min(N - 2, Math.floor(fi)), j0 = Math.min(N - 2, Math.floor(fj)), di = fi - i0, dj = fj - j0;
+  const w = [(1 - di) * (1 - dj), (1 - di) * dj, di * (1 - dj), di * dj], off = [i0 * N + j0, i0 * N + j0 + 1, (i0 + 1) * N + j0, (i0 + 1) * N + j0 + 1];
+  const v = {};
+  idx.fields.forEach((fd, f) => {
+    const arr = new Float32Array(T), base = f * N * N;
+    for (let t = 0; t < T; t++) { let su = 0, ws = 0; for (let c = 0; c < 4; c++) { const qv = tile[(base + off[c]) * T + t]; if (qv !== NAN && w[c] > 0) { su += w[c] * qv; ws += w[c]; } } arr[t] = ws > 1e-6 ? su / ws / fd.scale : NaN; }
+    v[fd.key] = arr;
+  });
+  return { times: idx.valid.map(x => Date.parse(x)), v };
+}
 async function getWeather(q, signal) {
   let lat, lon, name, country = '';
   if (q.city) {
-    const g = await (await fetch(`${apiUrl('/ow/geo/1.0/direct')}?q=${encodeURIComponent(q.city)}&limit=1`, { signal })).json();
-    if (g && g.cod && +g.cod !== 200) throw new Error('WX_API:' + (g.message || g.cod));
-    if (!g || !g[0]) { const e = new Error('WX_NOCITY'); e.city = q.city; throw e; }
-    ({ lat, lon } = g[0]); name = (g[0].local_names && g[0].local_names.tr) || g[0].name; country = g[0].country || '';
+    const g = await gkGeocode(q.city, signal);
+    if (!g) { const e = new Error('WX_NOCITY'); e.city = q.city; throw e; }
+    ({ lat, lon, name, country } = g);
   } else {
     let c; try { c = await getGeo(); } catch (e) { throw new Error('WX_NEEDCITY'); }
     lat = c.latitude; lon = c.longitude; name = LANG === 'tr' ? 'Konumun' : 'Your location';
-    try { const g = await (await fetch(`${apiUrl('/ow/geo/1.0/reverse')}?lat=${lat}&lon=${lon}&limit=1`, { signal })).json(); if (g && g[0]) { name = (g[0].local_names && g[0].local_names.tr) || g[0].name; country = g[0].country || ''; } } catch (e) {}
+    const g = await gkReverse(lat, lon, signal); if (g && g.name) { name = g.name; country = g.country; }
   }
-  const lg = LANG === 'tr' ? 'tr' : 'en';
-  const cur = await (await fetch(`${apiUrl('/ow/data/2.5/weather')}?lat=${lat}&lon=${lon}&units=metric&lang=${lg}`, { signal })).json();
-  if (cur.cod && +cur.cod !== 200) throw new Error('WX_API:' + (cur.message || cur.cod));
-  const out = { city: name, country, src: 'OpenWeather', now: { temp: cur.main.temp, feels: cur.main.feels_like, desc: (cur.weather[0] && cur.weather[0].description) || '', icon: (cur.weather[0] && cur.weather[0].icon) || '01d', hum: cur.main.humidity, wind: cur.wind.speed * 3.6, press: cur.main.pressure }, days: [] };
-  if (q.days > 5) {
-    try {
-      const s = new Date(), e = new Date(Date.now() + q.days * 864e5), iso = d => d.toISOString().slice(0, 10);
-      const j = await (await fetch(`${apiUrl('/vc/timeline')}/${lat},${lon}/${iso(s)}/${iso(e)}?unitGroup=metric&include=days&contentType=json`, { signal })).json();
-      out.days = (j.days || []).slice(0, 16).map(d => ({ d: d.datetime, min: d.tempmin, max: d.tempmax, icon: VC_ICON[d.icon] || '03d', pop: d.precipprob })); out.src = 'OpenWeather + Visual Crossing';
-    } catch (er) {}
+  const { times, v } = await gkSeries(lat, lon, signal);
+  const now = Date.now(); let k = 0;
+  for (let t = 0; t < times.length; t++) if (times[t] <= now) k = t;
+  const wind = i => (v.u10 && v.v10) ? Math.hypot(v.u10[i], v.v10[i]) * 3.6 : NaN;
+  const rain = i => (v.rain ? v.rain[i] : 0) || 0, snow = i => (v.snow ? v.snow[i] : 0) || 0;
+  const cl = i => { if (!v.cloud) return 50; let c = v.cloud[i]; if (!(c === c)) return 50; return c <= 1.01 ? c * 100 : c; };
+  const iconOf = (r, s, day, c = 50) => s > .05 ? '13d' : r > 2 ? '09d' : r > .2 ? '10d' : c < 20 ? (day ? '01d' : '01n') : c < 65 ? (day ? '02d' : '02n') : '04d';
+  const tNow = v.t2m[k], wNow = wind(k), gNow = v.gust ? v.gust[k] * 3.6 : wNow;
+  const feels = tNow <= 10 && wNow > 4.8 ? 13.12 + .6215 * tNow - 11.37 * Math.pow(wNow, .16) + .3965 * tNow * Math.pow(wNow, .16) : tNow;
+  const rN = rain(k + 1 < times.length ? k + 1 : k), sN = snow(k + 1 < times.length ? k + 1 : k);
+  const cN = cl(k), desc = sN > .05 ? (LANG === 'tr' ? 'kar yağışlı' : 'snow') : rN > 2 ? (LANG === 'tr' ? 'kuvvetli yağmur' : 'heavy rain') : rN > .2 ? (LANG === 'tr' ? 'yağmurlu' : 'rain') : cN < 20 ? (LANG === 'tr' ? 'açık' : 'clear') : cN < 65 ? (LANG === 'tr' ? 'parçalı bulutlu' : 'partly cloudy') : (LANG === 'tr' ? 'bulutlu' : 'cloudy');
+  const byDay = {};
+  const tzOff = Math.round(lon / 15) * 3600e3;
+  for (let t = 0; t < times.length && Object.keys(byDay).length < Math.max(3, (q.days || 5) + 1); t++) {
+    if (times[t] < now - 3 * 3600e3) continue;
+    const d = new Date(times[t] + tzOff).toISOString().slice(0, 10), o = byDay[d] || (byDay[d] = { d, min: 99, max: -99, r: 0, s: 0 });
+    const tv = v.t2m[t]; if (tv === tv) { o.min = Math.min(o.min, tv); o.max = Math.max(o.max, tv); }
+    const dt = t > 0 ? (times[t] - times[t - 1]) / 3600e3 : 0; o.r += rain(t) * dt; o.s += snow(t) * dt;
   }
-  if (!out.days.length) {
-    try {
-      const f = await (await fetch(`${apiUrl('/ow/data/2.5/forecast')}?lat=${lat}&lon=${lon}&units=metric&lang=${lg}`, { signal })).json(), tz = (f.city && f.city.timezone) || 0, by = {};
-      (f.list || []).forEach(it => { const d = new Date((it.dt + tz) * 1000).toISOString().slice(0, 10), h = new Date((it.dt + tz) * 1000).getUTCHours(); const o = by[d] || (by[d] = { d, min: 99, max: -99, pop: 0, icon: it.weather[0].icon, best: 99 }); o.min = Math.min(o.min, it.main.temp_min); o.max = Math.max(o.max, it.main.temp_max); o.pop = Math.max(o.pop, (it.pop || 0) * 100); if (Math.abs(h - 12) < o.best) { o.best = Math.abs(h - 12); o.icon = it.weather[0].icon.replace('n', 'd'); } });
-      out.days = Object.values(by).slice(0, 6);
-    } catch (er) {}
-  }
-  return out;
+  const days = Object.values(byDay).filter(o => o.max > -99).map(o => ({ d: o.d, min: o.min, max: o.max, icon: iconOf(o.r / 6, o.s / 6, true), pop: o.r >= 1 ? Math.min(95, 40 + o.r * 4) : 0, rain: Math.round(o.r * 10) / 10 }));
+  return { city: name, country, src: 'GakMaps · ECMWF IFS', now: { temp: tNow, feels, desc, icon: iconOf(rN, sN, true, cl(k)), hum: null, wind: wNow, gust: gNow, press: null }, days: days.slice(0, Math.max(3, q.days || 5)) };
 }
 function wxCardHtml(w) {
   const ico = i => `https://openweathermap.org/img/wn/${i}@2x.png`, loc = LANG === 'tr' ? 'tr-TR' : 'en-US';
   const days = w.days.map(d => `<div class="wd"><small>${esc(new Date(d.d + 'T12:00:00').toLocaleDateString(loc, { weekday: 'short', day: 'numeric' }))}</small><img src="${ico(d.icon)}" alt=""><b>${Math.round(d.max)}°</b> <small style="display:inline">${Math.round(d.min)}°</small>${d.pop > 20 ? `<small>${Math.round(d.pop)}%</small>` : ''}</div>`).join('');
   return `<div class="card"><div class="hd"><div><h4>${esc(w.city)}${w.country ? ', ' + esc(w.country) : ''}</h4><div class="sb">${esc(w.src)}</div></div></div>
   <div class="wnow"><img src="${ico(w.now.icon)}" alt=""><div><div class="tmp">${Math.round(w.now.temp)}°C</div><div class="sb" style="text-transform:capitalize">${esc(w.now.desc)}</div></div></div>
-  <div class="stats"><div class="stat"><small>${LANG === 'tr' ? 'Hissedilen' : 'Feels like'}</small><b>${Math.round(w.now.feels)}°C</b></div><div class="stat"><small>${LANG === 'tr' ? 'Nem' : 'Humidity'}</small><b>%${w.now.hum}</b></div><div class="stat"><small>${LANG === 'tr' ? 'Rüzgâr' : 'Wind'}</small><b>${Math.round(w.now.wind)} km/s</b></div><div class="stat"><small>${LANG === 'tr' ? 'Basınç' : 'Pressure'}</small><b>${w.now.press} hPa</b></div></div>
+  <div class="stats"><div class="stat"><small>${LANG === 'tr' ? 'Hissedilen' : 'Feels like'}</small><b>${Math.round(w.now.feels)}°C</b></div>${w.now.hum != null ? `<div class="stat"><small>${LANG === 'tr' ? 'Nem' : 'Humidity'}</small><b>%${w.now.hum}</b></div>` : ''}<div class="stat"><small>${LANG === 'tr' ? 'Rüzgâr' : 'Wind'}</small><b>${Math.round(w.now.wind)} km/s</b></div>${w.now.press != null ? `<div class="stat"><small>${LANG === 'tr' ? 'Basınç' : 'Pressure'}</small><b>${w.now.press} hPa</b></div>` : `<div class="stat"><small>${LANG === 'tr' ? 'Ani rüzgâr' : 'Gust'}</small><b>${Math.round(w.now.gust)} km/s</b></div>`}</div>
   ${days ? `<div class="wdays">${days}</div>` : ''}</div>`;
 }
 
@@ -1457,7 +1489,7 @@ function closeTop() {
 
 function boot() {
   applyI18n(); applyBg();
-  $('#btnMenu').onclick = openDrawer; $('#dClose').onclick = closeDrawer;
+  /* v1.6: yan menü kaldırıldı */ $('#dClose').onclick = closeDrawer;
   $('#scrim').onclick = () => { closeSheet(); closeDrawer(); };
   $('#btnNew').onclick = newChat; $('#modelBtn').onclick = openModelSheet;
   $('#plus').onclick = () => $('#pmenu').classList.contains('hidden') ? openPlus() : closePlus();
