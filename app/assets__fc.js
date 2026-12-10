@@ -1,6 +1,6 @@
 /* GakMaps 15/30 günlük hava durumu, gelecek sene ortalamaları sayfaları (v20).
    Veri: kendi hattımızdan model serileri (series/<ecmwf|gfs|icon>/…), konum arama: Photon (OpenStreetMap), ölçülü iklim: NASA POWER (kamu malı).
-   Arka plan: assets/fc-scene.js (tarayıcıda çizilen canlı 3D sahne; video dosyası değildir). */
+   Arka plan: assets/fc-bg.js (tarayıcıda çizilen animasyonlu vektörel arka plan; video dosyası değildir). */
 const $ = (s, r = document) => r.querySelector(s);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const MODE = document.body.dataset.mode || '15';                        // '15' | '30' | 'sene'
@@ -47,20 +47,38 @@ export function classify(d) {
 }
 const KIND_TR = { gunesli: 'Gün boyu açık', parcali: 'Parçalı bulutlu', cokbulutlu: 'Çok bulutlu', bulutlu: 'Bulutlu', kara: 'Kapalı, kara bulutlu', yagmur: 'Yağmur', saganak: 'Sağanak yağmur', firtina: 'Gök gürültülü fırtına olası', ruzgarli: 'Rüzgarlı', cokruzgarli: 'Çok rüzgarlı', karlakarisik: 'Karla karışık yağmur', sulukar: 'Sulu kar', kar: 'Kar yağışı', donanyagmur: 'Donan yağmur olası', yagisayaz: 'Yağış, gece ayaz', buztaneleri: 'Buz taneleri' };
 
-/* ---------------- bölge sınıflandırma (3D sahne dosyasıyla aynı kural; sahne yüklenmese de ad için gerekir) ---------------- */
+/* ---------------- bölge sınıflandırma (arka plan dosyasıyla aynı kural; sahne yüklenmese de ad için gerekir) ---------------- */
 let scene = null, sceneMod = null;
 async function loadScene() {
   try {
-    sceneMod = await import(new URL('fc-scene.js', import.meta.url).href);
-    scene = new sceneMod.FcScene($('#fcCanvas'));
+    sceneMod = await import(new URL('fc-bg.js', import.meta.url).href);
+    scene = new sceneMod.FcBg($('#fcCanvas'));
     document.body.classList.add('scene-ok');
     return true;
   } catch (e) {
-    console.warn('3D sahne yüklenemedi', e);
+    console.warn('Arka plan yüklenemedi', e);
     document.body.classList.add('scene-fail');
     return false;
   }
 }
+const FLAG = 'https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/flags/4x3/';
+const flag = cc => /^[A-Za-z]{2}$/.test(cc || '') ? `<img class="fl" src="${FLAG}${cc.toLowerCase()}.svg" width="20" height="15" alt="" loading="lazy" onerror="this.remove()">` : '';
+/* gün doğumu / batımı (NOAA yaklaşık formülü): yerel saat cinsinden [doğuş, batış]; null = kutup gündüzü, [] = kutup gecesi */
+function sunTimes(lat, lon, dayKey, tz) {
+  const dt = new Date(dayKey * 864e5), N = Math.floor((dt - Date.UTC(dt.getUTCFullYear(), 0, 0)) / 864e5), g = 2 * Math.PI / 365 * (N - 1), R = Math.PI / 180;
+  const eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const de = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const c = (Math.cos(90.833 * R) - Math.sin(lat * R) * Math.sin(de)) / (Math.cos(lat * R) * Math.cos(de));
+  if (c > 1) return []; if (c < -1) return null;
+  const ha = Math.acos(c) / R, up = (720 - 4 * (lon + ha) - eq) / 60 + tz, dn = (720 - 4 * (lon - ha) - eq) / 60 + tz;
+  return [((up % 24) + 24) % 24, ((dn % 24) + 24) % 24];
+}
+function isNightAt(lat, lon, dayKey, tz, hour) {
+  const t = sunTimes(lat, lon, dayKey, tz); if (t === null) return false; if (!t.length) return true;
+  const [u, d] = t; return u < d ? (hour < u || hour >= d) : (hour >= d && hour < u);
+}
+let bgPref = (() => { try { return JSON.parse(localStorage.getItem('gakmaps:fc-bg') || '{}') || {}; } catch (_) { return {}; } })();
+function saveBg() { try { localStorage.setItem('gakmaps:fc-bg', JSON.stringify(bgPref)); } catch (_) { /* önemsiz */ } }
 
 /* ---------------- veri ---------------- */
 const BASES = (() => {
@@ -223,7 +241,7 @@ function fmtPlace(f) {
   const p = f.properties || {}, name = p.name || p.city || p.county || p.state || 'Konum';
   const sub = [p.district && p.district !== name ? p.district : '', p.city && p.city !== name ? p.city : '', p.county && p.county !== name && p.county !== p.city ? p.county : '', p.state && p.state !== name ? p.state : '', p.country || ''].filter(Boolean);
   const seen = new Set(), parts = sub.filter(x => !seen.has(x) && seen.add(x));
-  return { name, sub: parts.slice(0, 3).join(', '), lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], type: p.osm_value || p.type || '' };
+  return { name, sub: parts.slice(0, 3).join(', '), lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], type: p.osm_value || p.type || '', key: p.osm_key || '', cc: (p.countrycode || '').toUpperCase() };
 }
 async function photon(q) {
   const u = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lat=39&lon=35&zoom=6`;
@@ -242,7 +260,7 @@ function setupSearch() {
       const my = ++seq;
       try {
         const r = await photon(q); if (my !== seq) return;
-        box.innerHTML = r.length ? r.map((x, i) => `<button type="button" data-i="${i}" role="option"><b>${E(x.name)}</b><small>${E(x.sub)}</small></button>`).join('') : '<div class="none">Sonuç yok</div>';
+        box.innerHTML = r.length ? r.map((x, i) => `<button type="button" data-i="${i}" role="option">${flag(x.cc)}<span class="tx"><b>${E(x.name)}</b><small>${E(x.sub)}</small></span></button>`).join('') : '<div class="none">Sonuç yok</div>';
         box.hidden = false; box._r = r;
       } catch (_) { if (my === seq) { box.innerHTML = '<div class="none">Arama şu an yapılamıyor. Bağlantını kontrol et.</div>'; box.hidden = false; } }
     }, 280);
@@ -255,13 +273,14 @@ function setupSearch() {
     toast('Konum izni isteniyor…');
     navigator.geolocation.getCurrentPosition(p => pick({ name: 'Konumum', sub: `${p.coords.latitude.toFixed(2)}, ${p.coords.longitude.toFixed(2)}`, lat: p.coords.latitude, lon: p.coords.longitude }), () => toast('Konum alınamadı. İzin verdiğinden emin ol.'), { timeout: 12000, maximumAge: 600000 });
   });
-  document.querySelectorAll('[data-city]').forEach(b => b.addEventListener('click', () => { const [n, la, lo] = b.dataset.city.split('|'); pick({ name: n, sub: 'Türkiye', lat: +la, lon: +lo }); $('#fcQ').value = n; }));
+  document.querySelectorAll('[data-city]').forEach(b => b.addEventListener('click', () => { const [n, la, lo, cc, sub] = b.dataset.city.split('|'); pick({ name: n, sub: sub || 'Türkiye', lat: +la, lon: +lo, cc: cc || 'TR', key: 'place', type: 'city' }); $('#fcQ').value = n; }));
 }
 let toastT = 0;
 function toast(m) { const t = $('#fcToast'); if (!t) return; t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); }
 
 /* ---------------- sayfa durumu ve çizim ---------------- */
-let cur = null, sel = 0, night = false, loadSeq = 0;
+let cur = null, sel = 0, selH = null, loadSeq = 0;
+const NIGHT_LBL = { auto: 'Otomatik', day: 'Gündüz', night: 'Gece' };
 function urlSync() { try { const u = new URL(location.href); u.searchParams.set('lat', place.lat.toFixed(3)); u.searchParams.set('lon', place.lon.toFixed(3)); u.searchParams.set('ad', place.name); history.replaceState(null, '', u.pathname + u.search); } catch (_) { /* önemsiz */ } }
 function premiumOn() { try { const s = JSON.parse(localStorage.getItem('gakmaps:settings-v7') || '{}'); return (+s.premiumUntil || 0) > Date.now(); } catch (_) { return false; } }
 function startTrial() { try { const s = JSON.parse(localStorage.getItem('gakmaps:settings-v7') || '{}'); if (s.premiumUntil) return false; s.premiumUntil = Date.now() + 7 * 864e5; localStorage.setItem('gakmaps:settings-v7', JSON.stringify(s)); return true; } catch (_) { return false; } }
@@ -283,7 +302,7 @@ async function pick(x) {
     let clim = null;
     if (MODE === '30') { try { clim = await climatology(x.lat, x.lon); } catch (_) { clim = null; } if (my !== loadSeq) return; }
     cur = build(x, models, tz, clim);
-    sel = 0; render();
+    sel = 0; selH = null; render();
   } catch (e) {
     if (my !== loadSeq) return;
     $('#fcRes').innerHTML = `<div class="fc-err"><b>Tahmin yüklenemedi</b><span>${E(e.message || e)}</span></div>`;
@@ -321,7 +340,6 @@ const f0 = v => Number.isFinite(v) ? Math.round(v) : '–', f1 = v => Number.isF
 function dayName(r, i) { return i === 0 ? 'Bugün' : i === 1 ? 'Yarın' : TR_DAY[r.dow]; }
 function render() {
   const c = cur, root = $('#fcRes'), locked = MODE === '30' && !premiumOn();
-  const reg = sceneMod ? sceneMod.regionOf(c.place.lat, c.place.lon, c.place.name) : 'temperate', regName = sceneMod ? sceneMod.REGION_NAMES[reg] : '';
   const mTxt = c.models.map(m => ({ ecmwf: 'ECMWF', gfs: 'GFS', icon: 'DWD ICON' }[m.set] || m.set)).join(', ');
   const list = c.rows.map((r, i) => {
     const lock = locked && i >= 15;
@@ -334,31 +352,75 @@ function render() {
       <div class="tp"><b>${f0(r.tmax)}°</b><span>${f0(r.tmin)}°</span></div>${p}
     </li>`;
   }).join('');
-  const head = `<section class="fc-head"><div class="nm"><h2>${E(c.place.name)}</h2><p>${[E(c.place.sub || ''), regName ? `<span title="3D arka plan bölgesi">${E(regName)}</span>` : ''].filter(Boolean).join(' · ')}</p></div><div class="tg"><button type="button" id="fcNight" aria-pressed="${night}">${night ? 'Gece' : 'Gündüz'}</button></div></section>`;
+  const st = settleNow(), stName = sceneMod && st ? (sceneMod.SETTLEMENTS[st] || '') : '';
+  const nm = bgPref.night || 'auto', nL = nm === 'auto' ? 'Gece/gündüz: otomatik' : nm === 'day' ? 'Gündüz' : 'Gece';
+  const head = `<section class="fc-head"><div class="nm"><h2>${flag(c.place.cc)}${E(c.place.name)}</h2><p>${[E(c.place.sub || ''), stName ? `<span title="Arka plandaki yer türü">${E(stName)}</span>` : ''].filter(Boolean).join(' \u00b7 ')}</p></div><div class="tg"><button type="button" id="fcNight" title="Gece / gündüz: otomatik, gündüz, gece">${nL}</button><button type="button" id="fcBgBtn" aria-expanded="false">Arka plan</button></div></section><div class="fc-bgp" id="fcBgP" hidden></div><div id="fcHrs"></div>`;
   const lockCard = locked ? `<div class="fc-lock"><b>16-30. günler Premium'a özel</b><span>İlk 15 gün modelden gelir ve herkese açıktır. 16-30. günler son 10 yılın aynı tarih normallerinden hesaplanır; tahmin değildir. Premium'u bu cihazda 7 gün ücretsiz deneyebilirsin (ödeme yok).</span><button type="button" id="fcTrial">7 gün ücretsiz dene</button></div>` : '';
   root.innerHTML = head + `<ul class="fc-list" id="fcList">${list}</ul>${lockCard}
     <div id="fcDetail" class="fc-detail"></div>
     <p class="fc-note">Modeller: ${E(mTxt)}${c.run ? ' · çalıştırma ' + E(String(c.run).replace('T', ' ').slice(0, 16)) + ' UTC' : ''}. Gün sınırları yaklaşık yerel saate göredir (UTC${c.tz >= 0 ? '+' : ''}${c.tz}). %'ler <b>gerçek bir olasılık değil</b>; modeller arası uyum ve vade uzadıkça azalan güvenin birleşimidir: yakın günlerde uç değerlere (düşük/yüksek) gider, uzak günlerde iklim ortalamasına yaklaşır.${c.cloudModel ? '' : ' Bulutluluk, modelde bulut alanı olmadığından gün içi sıcaklık farkından ve yağıştan kestirilir.'}</p>`;
   $('#fcList').addEventListener('click', ev => { const li = ev.target.closest('.fc-day[data-i]'); if (li) choose(+li.dataset.i); });
   $('#fcList').addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { const li = ev.target.closest('.fc-day[data-i]'); if (li) { ev.preventDefault(); choose(+li.dataset.i); } } });
-  $('#fcNight')?.addEventListener('click', () => { night = !night; render(); });
+  $('#fcNight')?.addEventListener('click', () => { const o = ['auto', 'day', 'night'], i = (o.indexOf(bgPref.night || 'auto') + 1) % 3; bgPref.night = o[i]; saveBg(); toast('Gece / gündüz: ' + NIGHT_LBL[o[i]]); $('#fcNight').textContent = o[i] === 'auto' ? 'Gece/gündüz: otomatik' : NIGHT_LBL[o[i]]; applyScene(); });
+  $('#fcBgBtn')?.addEventListener('click', toggleBgPanel);
   $('#fcTrial')?.addEventListener('click', () => { if (startTrial()) { toast('Deneme başladı: 7 gün.'); render(); } else toast('Deneme daha önce kullanılmış. Premium için GakMaps menüsüne bak.'); });
   detail(); applyScene();
 }
-function choose(i) { sel = i; document.querySelectorAll('.fc-day').forEach(li => li.classList.toggle('on', +li.dataset.i === i)); detail(); applyScene(); }
+function choose(i) { sel = i; selH = null; document.querySelectorAll('.fc-day').forEach(li => li.classList.toggle('on', +li.dataset.i === i)); detail(); applyScene(); }
 function detail() {
-  const r = cur.rows[sel], box = $('#fcDetail'); if (!r || r.none) { box.innerHTML = ''; return; }
+  const r = cur.rows[sel], box = $('#fcDetail'), hb = $('#fcHrs'); if (hb) hb.innerHTML = ''; if (!r || r.none) { box.innerHTML = ''; return; }
   if (r.climate) { box.innerHTML = `<h3>${dayName(r, sel)}, ${r.day} ${TR_MON[r.mon]}</h3><p class="mu">Bu gün, son 10 yılın aynı tarih ortalamasıdır. Ortalama en yüksek ${f0(r.tmax)}°, en düşük ${f0(r.tmin)}°; yağışlı gün sıklığı %${r.prob.p}. Gerçek hava bundan belirgin biçimde ayrışabilir.</p>`; return; }
   const hrs = (r.hours || []).filter(h => Number.isFinite(h.t)), off = cur.tz * 3600e3;
-  const rows = hrs.map(h => { const d = new Date(h.ms + off), pr = Number.isFinite(h.rate) ? h.rate : 0, kind = classify({ tmin: h.t, tmax: h.t, rain: pr * 2.5, snow: (Number.isFinite(h.snow) ? h.snow : 0) * 2.5, gmax: h.g, cloud: Number.isFinite(h.cl) ? h.cl : estCloud(r) }); return `<tr><td>${pad(d.getUTCHours())}:00</td><td>${icon(kind, 28)}</td><td><b>${f0(h.t)}°</b></td><td>${pr >= 0.1 ? f1(pr) + ' mm/sa' : '–'}</td><td>${f0(h.w)} <small>km/sa</small></td><td>${f0(h.g)}</td></tr>`; }).join('');
+  const rows = hrs.map(h => { const d = new Date(h.ms + off), pr = Number.isFinite(h.rate) ? h.rate : 0, kind = hourKind(r, h); return `<tr><td>${pad(d.getUTCHours())}:00</td><td>${icon(kind, 28)}</td><td><b>${f0(h.t)}°</b></td><td>${pr >= 0.1 ? f1(pr) + ' mm/sa' : '–'}</td><td>${f0(h.w)} <small>km/sa</small></td><td>${f0(h.g)}</td></tr>`; }).join('');
+  if (hb) { hb.innerHTML = hourStrip(r, hrs, off); const sc = hb.querySelector('.fc-hrs'), on = hb.querySelector('.hr.on'); if (sc && on) sc.scrollLeft = on.offsetLeft - sc.clientWidth / 2 + on.offsetWidth / 2; hb.onclick = ev => { const b = ev.target.closest('button[data-h]'); if (!b) return; selH = +b.dataset.h; hb.querySelectorAll('.hr').forEach(x => x.classList.toggle('on', x === b)); applyScene(); }; }
   const pr = r.prob ? `<div class="pr"><div class="bar"><i style="width:${r.prob.p}%"></i></div><b>%${r.prob.p}</b><span>yağış ihtimali göstergesi · güven: ${confLabel(r.prob.conf)} · ${r.prob.models} model</span></div>` : '';
-  box.innerHTML = `<h3>${dayName(r, sel)}, ${r.day} ${TR_MON[r.mon]}</h3><p class="mu">${E(KIND_TR[r.kind] || '')}. En yüksek ${f0(r.tmax)}°, en düşük ${f0(r.tmin)}°${r.snow >= 0.2 ? `, kar ${f1(r.snow)} cm` : ''}${r.rain >= 0.8 ? `, toplam yağış ${f1(r.rain)} mm` : ''}, en güçlü hamle ${f0(r.gmax)} km/sa.</p>${pr}<div class="tw"><table><thead><tr><th>Saat</th><th></th><th>°C</th><th>Yağış</th><th>Rüzgâr</th><th>Hamle</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  box.innerHTML = `<h3>${dayName(r, sel)}, ${r.day} ${TR_MON[r.mon]}</h3><p class="mu">${E(KIND_TR[r.kind] || '')}. En yüksek ${f0(r.tmax)}°, en düşük ${f0(r.tmin)}°${r.snow >= 0.2 ? `, kar ${f1(r.snow)} cm` : ''}${r.rain >= 0.8 ? `, toplam yağış ${f1(r.rain)} mm` : ''}, en güçlü hamle ${f0(r.gmax)} km/sa.</p>${pr}<details class="fc-tbl"><summary>Saatlik ayrıntı tablosu</summary><div class="tw"><table><thead><tr><th>Saat</th><th></th><th>°C</th><th>Yağış</th><th>Rüzgâr</th><th>Hamle</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
 }
+function hourKind(r, h) {
+  const pr = Number.isFinite(h.rate) ? h.rate : 0;
+  return classify({ tmin: h.t, tmax: h.t, rain: pr * 2.5, snow: (Number.isFinite(h.snow) ? h.snow : 0) * 2.5, gmax: h.g, cloud: Number.isFinite(h.cl) ? h.cl : estCloud(r) });
+}
+function defHour(r, hrs, off) {
+  const want = sel === 0 ? new Date(Date.now() + off).getUTCHours() : 14; let best = null, bd = 99;
+  for (const h of hrs) { const hh = new Date(h.ms + off).getUTCHours(), d = Math.abs(hh - want); if (d < bd) { bd = d; best = hh; } }
+  return best;
+}
+function hourStrip(r, hrs, off) {
+  if (!hrs.length) return '';
+  if (selH == null || !hrs.some(h => new Date(h.ms + off).getUTCHours() === selH)) selH = defHour(r, hrs, off);
+  return `<div class="fc-hrs" role="group" aria-label="Saat seç">${hrs.map(h => {
+    const hh = new Date(h.ms + off).getUTCHours(), pr = Number.isFinite(h.rate) ? h.rate : 0, k = hourKind(r, h);
+    return `<button type="button" class="hr${hh === selH ? ' on' : ''}" data-h="${hh}" aria-label="${pad(hh)}:00"><small>${pad(hh)}:00</small>${icon(k, 30)}<b>${f0(h.t)}°</b><em>${pr >= 0.1 ? f1(pr) + ' mm' : ''}</em></button>`;
+  }).join('')}</div>`;
+}
+function settleInfo(reg) {
+  if (!sceneMod || !cur) return { s: '', big: null };
+  const p = cur.place, region = reg || sceneMod.regionOf(p.lat, p.lon, p.name);
+  if (bgPref.settle && bgPref.settle !== 'auto') return { s: bgPref.settle, big: bgPref.settle === 'buyuksehir' ? sceneMod.bigCityOf(p.lat, p.lon) : null };
+  return sceneMod.settlementOf({ lat: p.lat, lon: p.lon, name: p.name, key: p.key || '', type: p.type || '', cc: p.cc || '' }, region);
+}
+const settleNow = reg => settleInfo(reg).s;
 function applyScene() {
   if (!scene || !cur) return; const r = cur.rows[sel]; if (!r || r.none) return;
-  const reg = sceneMod.regionOf(cur.place.lat, cur.place.lon, cur.place.name);
-  const cloudMap = { gunesli: 0.05, parcali: 0.3, cokbulutlu: 0.55, bulutlu: 0.8, kara: 1 };
-  scene.set({ region: reg, name: cur.place.name, lat: cur.place.lat, lon: cur.place.lon, code: r.kind, hour: night ? 23 : 14, cloud: cloudMap[r.kind], wind: r.wmax, gust: r.gmax, tempC: (r.tmax + r.tmin) / 2, snowCm: r.snow });
+  const p = cur.place, reg = sceneMod.regionOf(p.lat, p.lon, p.name), off = cur.tz * 3600e3;
+  const h = (r.hours || []).find(x => Number.isFinite(x.t) && new Date(x.ms + off).getUTCHours() === selH);
+  let kind = h ? hourKind(r, h) : r.kind;
+  if (bgPref.wx && bgPref.wx !== 'auto' && sceneMod.WX[bgPref.wx]) kind = bgPref.wx;
+  const hour = selH != null ? selH : 14, nm = bgPref.night || 'auto';
+  const night = nm === 'night' ? true : nm === 'day' ? false : isNightAt(p.lat, p.lon, r.key, cur.tz, hour);
+  const si = settleInfo(reg), settle = si.s, big = si.big;
+  scene.set({ kind, night, settle, big, name: p.name, lat: p.lat, lon: p.lon, cc: p.cc || '', region: reg, wind: h && Number.isFinite(h.w) ? h.w : r.wmax, gust: h && Number.isFinite(h.g) ? h.g : r.gmax, tempC: h ? h.t : (r.tmax + r.tmin) / 2, snowCm: r.snow, robot: bgPref.robot !== false });
+}
+function toggleBgPanel() {
+  const box = $('#fcBgP'), btn = $('#fcBgBtn'); if (!box) return;
+  if (!box.hidden) { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); return; }
+  const opt = (v, l, cur0) => `<option value="${E(v)}"${v === cur0 ? ' selected' : ''}>${E(l)}</option>`;
+  const wxs = sceneMod ? sceneMod.WX_KEYS.map(k => opt(k, sceneMod.WX[k].n, bgPref.wx || 'auto')).join('') : '';
+  const sts = sceneMod ? Object.entries(sceneMod.SETTLEMENTS).map(([k, l]) => opt(k, l, bgPref.settle || 'auto')).join('') : '';
+  box.innerHTML = `<label>Hava<select id="bgWx">${opt('auto', 'Otomatik (tahmine göre)', bgPref.wx || 'auto')}${wxs}</select></label><label>Yer<select id="bgSt">${opt('auto', 'Otomatik (konuma göre)', bgPref.settle || 'auto')}${sts}</select></label><label class="ck"><input type="checkbox" id="bgRb"${bgPref.robot !== false ? ' checked' : ''}> Robot</label><small>Seçimler bu cihazda saklanır. Otomatiğe dönmek için ilk seçeneği seç.</small>`;
+  box.hidden = false; btn.setAttribute('aria-expanded', 'true');
+  const chg = () => { bgPref.wx = $('#bgWx').value; bgPref.settle = $('#bgSt').value; bgPref.robot = $('#bgRb').checked; saveBg(); applyScene(); const st = settleNow(), n = $('.fc-head .nm p span'); if (n && sceneMod) n.textContent = sceneMod.SETTLEMENTS[st] || ''; };
+  box.querySelectorAll('select,input').forEach(x => x.addEventListener('change', chg));
 }
 
 /* ---------------- gelecek sene ortalamaları ---------------- */

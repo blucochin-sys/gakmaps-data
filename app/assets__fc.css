@@ -102,3 +102,22 @@ body.fc:not(.scene-ok) .fc-shade{display:none}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
 /* İklim Nedir? gibi düz sayfalar */
 body.fc.plain{background:radial-gradient(1000px 600px at 20% -10%,#12305c 0,transparent 60%),radial-gradient(900px 500px at 90% 10%,#3a1d63 0,transparent 55%),var(--bg)}
+
+/* animasyonlu vektörel arka plan: bayraklar, saat şeridi, arka plan paneli */
+.fl{width:20px;height:15px;border-radius:2px;object-fit:cover;box-shadow:0 0 0 1px rgba(255,255,255,.25);flex:none;vertical-align:-2px;margin-right:8px}
+.fc-sug button{flex-direction:row;align-items:center}
+.fc-sug .tx{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.fc-quick button{display:inline-flex;align-items:center;gap:7px}.fc-quick .fl{margin:0}
+.fc-head h2 .fl{width:26px;height:19.5px;margin-right:10px;vertical-align:3px}
+.fc-head .tg{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.fc-bgp{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:0 2px 12px;padding:12px 14px;border-radius:16px;border:1px solid var(--bd);background:var(--gl2);backdrop-filter:blur(12px);font-size:13px}
+.fc-bgp[hidden]{display:none}
+.fc-bgp label{display:flex;flex-direction:column;gap:4px;color:var(--mu);font-weight:600;font-size:12px}
+.fc-bgp select{min-width:170px;max-width:100%;padding:7px 9px;border-radius:10px;border:1px solid var(--bd2);background:rgba(8,14,26,.85);color:inherit;font:inherit;font-size:13px}
+.fc-bgp .ck{flex-direction:row;align-items:center;gap:7px;color:inherit}
+.fc-bgp small{flex-basis:100%;color:var(--mu);font-size:12px}
+.fc-hrs{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 10px;margin:6px 0 6px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.fc-hrs .hr{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:56px;padding:7px 6px;border-radius:14px;border:1px solid var(--bd);background:rgba(255,255,255,.05);font-size:13px}
+.fc-hrs .hr small{color:var(--mu);font-size:11.5px}.fc-hrs .hr b{font-size:14px}.fc-hrs .hr em{font-style:normal;font-size:11px;color:#8fd4ff;min-height:13px}
+.fc-hrs .hr.on{border-color:var(--cy);background:rgba(45,212,255,.16)}
+.fc-tbl{margin-top:6px}.fc-tbl summary{cursor:pointer;color:var(--mu);font-size:12.5px;padding:4px 0}
