@@ -365,9 +365,8 @@ function render() {
       <div class="tp"><b>${f0(r.tmax)}°</b><span>${f0(r.tmin)}°</span></div>${p}
     </li>`;
   }).join('');
-  const st = settleNow(), stName = sceneMod && st ? (sceneMod.SETTLEMENTS[st] || '') : '';
-  const nm = bgPref.night || 'auto', nL = nm === 'auto' ? 'Gece/gündüz: otomatik' : nm === 'day' ? 'Gündüz' : 'Gece';
-  const head = `<section class="fc-head"><div class="nm"><h2>${flag(c.place.cc)}${E(c.place.name)}</h2><p>${[E(c.place.sub || ''), stName ? `<span title="Arka plandaki yer türü">${E(stName)}</span>` : ''].filter(Boolean).join(' \u00b7 ')}</p></div><div class="tg"><button type="button" id="fcNight" title="Gece / gündüz: otomatik, gündüz, gece">${nL}</button><button type="button" id="fcBgBtn" aria-expanded="false">Arka plan</button></div></section><div class="fc-bgp" id="fcBgP" hidden></div><div id="fcHrs"></div>`;
+    const nm = bgPref.night || 'auto', nL = nm === 'auto' ? 'Gece/gündüz: otomatik' : nm === 'day' ? 'Gündüz' : 'Gece';
+  const head = `<section class="fc-head"><div class="nm"><h2>${flag(c.place.cc)}${E(c.place.name)}</h2><p>${E(c.place.sub || '')}</p></div><div class="tg"><button type="button" id="fcNight" title="Gece / gündüz: otomatik, gündüz, gece">${nL}</button><button type="button" id="fcBgBtn" aria-expanded="false">Arka plan</button></div></section><div class="fc-bgp" id="fcBgP" hidden></div><div id="fcHrs"></div>`;
   const lockCard = locked ? `<div class="fc-lock"><b>16-30. günler Premium'a özel</b><span>İlk 15 gün modelden gelir ve herkese açıktır. 16-30. günler son 10 yılın aynı tarih normallerinden hesaplanır; tahmin değildir. Premium'u bu cihazda 7 gün ücretsiz deneyebilirsin (ödeme yok).</span><button type="button" id="fcTrial">7 gün ücretsiz dene</button></div>` : '';
   root.innerHTML = head + `<ul class="fc-list" id="fcList">${list}</ul>${lockCard}
     <div id="fcDetail" class="fc-detail"></div>
@@ -419,7 +418,7 @@ function hourStrip(r, hrs, off) {
   return `<div class="fc-hrs" role="group" aria-label="Saat seç">${hrs.map(h => {
     const hh = new Date(h.ms + off).getUTCHours(), pr = Number.isFinite(h.rate) ? h.rate : 0, k = hourKind(r, h);
     return `<button type="button" class="hr${hh === selH ? ' on' : ''}" data-h="${hh}" aria-label="${pad(hh)}:00"><small>${pad(hh)}:00</small>${icon(k, 30)}<b>${f0(h.t)}°</b><em>${pr >= 0.1 ? f1(pr) + ' mm' : ''}</em></button>`;
-  }).join('')}</div>${hrs.some(h => h.ip) ? '<p class="fc-hnote">Model 3 saatte bir veri verir; aradaki saatler iki model saati arasından hesaplanır.</p>' : ''}`;
+  }).join('')}</div>`;
 }
 function settleInfo(reg) {
   if (!sceneMod || !cur) return { s: '', big: null };
@@ -474,7 +473,7 @@ function toggleBgPanel() {
   const sts = sceneMod ? Object.entries(sceneMod.SETTLEMENTS).map(([k, l]) => opt(k, l, bgPref.settle || 'auto')).join('') : '';
   box.innerHTML = `<label>Hava<select id="bgWx">${opt('auto', 'Otomatik (tahmine göre)', bgPref.wx || 'auto')}${wxs}</select></label><label>Yer<select id="bgSt">${opt('auto', 'Otomatik (konuma göre)', bgPref.settle || 'auto')}${sts}</select></label><label class="ck"><input type="checkbox" id="bgRb"${bgPref.robot !== false ? ' checked' : ''}> Robot</label><small>Seçimler bu cihazda saklanır. Otomatiğe dönmek için ilk seçeneği seç.</small>`;
   box.hidden = false; btn.setAttribute('aria-expanded', 'true');
-  const chg = () => { bgPref.wx = $('#bgWx').value; bgPref.settle = $('#bgSt').value; setRobot($('#bgRb').checked); applyScene(); const st = settleNow(), n = $('.fc-head .nm p span'); if (n && sceneMod) n.textContent = sceneMod.SETTLEMENTS[st] || ''; };
+  const chg = () => { bgPref.wx = $('#bgWx').value; bgPref.settle = $('#bgSt').value; setRobot($('#bgRb').checked); applyScene();  };
   box.querySelectorAll('select,input').forEach(x => x.addEventListener('change', chg));
 }
 
