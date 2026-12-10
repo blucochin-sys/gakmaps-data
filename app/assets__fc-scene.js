@@ -76,9 +76,15 @@ const OVERPASS = ['https://overpass.openstreetmap.fr/api/interpreter', 'https://
 /* Kapsam: nüfusu 1 milyonu aşan şehirlerin ~35 km çevresi (OSM'deki nüfus etiketine göre, çalışma anında sorulur) + pilot yerler */
 const PILOT = [['Alanya', 36.5438, 32.0], ['Bodrum', 37.0344, 27.4305], ['Göreme', 38.6431, 34.8286], ['Positano', 40.628, 14.485], ['Oia', 36.4618, 25.3753], ['Interlaken', 46.6863, 7.8632], ['Hallstatt', 47.5622, 13.6493], ['Ibiza', 38.9067, 1.4206]];
 const near = (la1, lo1, la2, lo2, km) => { const dx = (lo1 - lo2) * 111.32 * Math.cos(la1 * Math.PI / 180), dy = (la1 - la2) * 110.54; return dx * dx + dy * dy <= km * km; };
-const bCache = new Map();
+const bCache = new Map(), bReady = new Map();
+const bKeyOf = (lat, lon) => lat.toFixed(3) + ',' + lon.toFixed(3);
+function peekBuildings(lat, lon) {                        // hazır veri varsa anında ver (sahne yeniden çizilirken titreme olmasın)
+  const key = bKeyOf(lat, lon); if (bReady.has(key)) return bReady.get(key);
+  try { const s = localStorage.getItem('gm_bld2_' + key); if (s) { const j = JSON.parse(s); if (j && j.b && Date.now() - j.t < 30 * 864e5) { bReady.set(key, j.b); return j.b; } } } catch (_) { /* önemsiz */ }
+  return null;
+}
 function osmBuildings(lat, lon) {
-  const key = lat.toFixed(3) + ',' + lon.toFixed(3);
+  const key = bKeyOf(lat, lon);
   if (bCache.has(key)) return bCache.get(key);
   const job = (async () => {
     try { const s = localStorage.getItem('gm_bld2_' + key); if (s) { const j = JSON.parse(s); if (j && j.b && Date.now() - j.t < 30 * 864e5) return j.b; } } catch (_) { /* önemsiz */ }
@@ -105,8 +111,19 @@ function osmBuildings(lat, lon) {
     }
     return null;
   })();
-  bCache.set(key, job); job.then(v => { if (!v) bCache.delete(key); });
+  bCache.set(key, job); job.then(v => { if (v) bReady.set(key, v); else bCache.delete(key); });
   return job;
+}
+
+/* Bina cephesi dokusu: 4x4 pencere hücresi. Gece için ayrı "yanan pencere" haritası. */
+function windowTex(lit, rnd) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  x.fillStyle = lit ? '#000' : '#fff'; x.fillRect(0, 0, 256, 256);
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+    if (lit) { if (rnd() < 0.34) { x.fillStyle = rnd() < 0.8 ? '#ffd98a' : '#bfe3ff'; x.fillRect(i * 64 + 16, j * 64 + 18, 32, 28); } }
+    else { x.fillStyle = '#52627a'; x.fillRect(i * 64 + 16, j * 64 + 18, 32, 28); x.fillStyle = 'rgba(255,255,255,0.22)'; x.fillRect(i * 64 + 16, j * 64 + 18, 32, 5); }
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
 export class FcScene {
@@ -126,7 +143,7 @@ export class FcScene {
   clear() { for (const o of [...this.world.children]) { this.world.remove(o); o.traverse(c => { if (c.geometry) c.geometry.dispose(); if (c.material) { (Array.isArray(c.material) ? c.material : [c.material]).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); } }); } this.fx = {}; this.anim = []; }
   /* opts: { region, name, code, hour (0-24), cloud (0-1), rainMm, snowCm, wind (km/sa), gust (km/sa), tempC } */
   set(o) {
-    this.clear(); this._tok = this._tok || 0;
+    this.clear(); this._tok = (this._tok || 0) + 1;
     const region = o.region || 'temperate', T = TERRAIN[region] || TERRAIN.temperate, [skyKey, rain, snow, thunder] = weatherKind(o.code), S = SKY[skyKey];
     const night = (o.hour != null) && (o.hour < 6.2 || o.hour > 19.8), dusk = (o.hour != null) && ((o.hour >= 5.2 && o.hour <= 7) || (o.hour >= 18 && o.hour <= 20.2));
     const rnd = rng(hash((o.name || region) + region)); this.rnd = rnd;
@@ -139,7 +156,13 @@ export class FcScene {
     this.hemi.intensity = night ? 0.25 : 0.55 + 0.7 * (1 - S.gray * 0.7); this.hemi.color.set(night ? '#4a5a88' : '#cfe3ff');
     this.sunL.intensity = night ? 0.1 : 2.4 * S.sun + 0.15; this.sunL.color.set(dusk ? '#ffb27a' : '#fff4d8');
     this.sunL.position.set(night ? -30 : 35, night ? 50 : dusk ? 20 : 70, 60);
-    this.terrain(T, region, night, snow || (o.tempC != null && o.tempC < -1 && (o.snowCm || 0) > 0.1 || T.snowline === -99), o); this.city(T, region, night, rnd, o); this.realCity(T, region, night, rnd, o, ++this._tok); if (region === 'izmir' || region === 'istanbul' || region === 'ankara') this.landmark(region, night, this.cam.aspect > 1.15 ? 17 : 0);
+    this._real = null; this._rc = region === 'istanbul' ? [0, -52] : [-10, -46];
+    if (o.lat != null && o.lon != null) { const pk = peekBuildings(o.lat, o.lon); if (pk && pk.length) this._real = pk; }
+    const snowy = snow || (o.tempC != null && o.tempC < -1 && (o.snowCm || 0) > 0.1 || T.snowline === -99);
+    this.terrain(T, region, night, snowy, o);
+    if (this._real) { try { this.buildReal(this._real, T, region, night, rnd, o, snowy); } catch (e) { this._real = null; this.city(T, region, night, rnd, o); } }
+    else { this.city(T, region, night, rnd, o); this.realCity(o, this._tok); }
+    if (!this._real && (region === 'izmir' || region === 'istanbul' || region === 'ankara')) this.landmark(region, night, this.cam.aspect > 1.15 ? 17 : 0);
     this.clouds(S, night, rnd, o.cloud != null ? o.cloud : S.cl, o.wind || 0);
     if (S.sun > 0.3 && !night) this.sunDisc(dusk);
     if (night) this.stars(rnd, S.cl);
@@ -163,22 +186,23 @@ export class FcScene {
   terrain(T, region, night, snowy, o) {
     const N = 120, size = 400, geo = new THREE.PlaneGeometry(size, size, N, N); geo.rotateX(-Math.PI / 2);
     const p = geo.attributes.position, col = new Float32Array(p.count * 3), base = new THREE.Color(T.grass), snow = new THREE.Color('#f2f6fb'), rock = new THREE.Color('#7a746a'), sand = new THREE.Color('#d9c58f');
-    const seaZ = T.sea === 1 ? 60 : T.sea === 2 ? 0 : -9999;       // deniz: z büyükse (kameraya yakın) ya da boğaz (şerit)
+    const real = !!this._real, TS = real ? 0 : T.sea, rc = this._rc;       // gerçek şehirde sahte deniz yok (deniz uydu görüntüsünde)
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i); let h = this.height(T, x, z);
-      if (T.sea === 1) h = h - 5 * smooth(20, 90, z) - 6 * smooth(40, 120, z) + (z > 70 ? -3 : 0);
-      if (T.sea === 2) { const ch = Math.exp(-Math.pow((x * 0.6 + z * 0.8 + 5) / 14, 2)); h -= ch * 18; }
+      if (TS === 1) h = h - 5 * smooth(20, 90, z) - 6 * smooth(40, 120, z) + (z > 70 ? -3 : 0);
+      if (TS === 2) { const ch = Math.exp(-Math.pow((x * 0.6 + z * 0.8 + 5) / 14, 2)); h -= ch * 18; }
+      if (real) { const wz = z - 60, dx = Math.max(Math.abs(x - rc[0]) - 75, 0), dz = Math.max(rc[1] - 60 - wz, wz - (rc[1] + 30), 0), w = 1 - smooth(0, 14, Math.hypot(dx, dz)); h = h * (1 - w) + 1.2 * w; }
       p.setY(i, h);
       const c = base.clone(); const ht = h;
       if (T.mtn && ht > T.mtn * 0.55) c.lerp(rock, clamp((ht - T.mtn * 0.55) / (T.mtn * 0.3), 0, 1));
       if (snowy || (T.snowline != null && ht > T.snowline + (T.mtn || 0) * 0.3)) c.lerp(snow, snowy ? 0.92 : clamp((ht - T.snowline - T.mtn * 0.3) / 6, 0, 1));
-      if (ht < 0.4 && (T.sea)) c.lerp(sand, 0.8);
+      if (ht < 0.4 && TS) c.lerp(sand, 0.8);
       const k = 0.92 + 0.08 * Math.sin(x * 0.7) * Math.cos(z * 0.6); c.multiplyScalar(k * (night ? 0.28 : 1));
       col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 })); mesh.position.set(0, -4, -60); this.world.add(mesh); this.ground = mesh; this.T = T;
-    if (T.sea) {
+    if (TS) {
       const sg = new THREE.PlaneGeometry(size, size, 60, 60); sg.rotateX(-Math.PI / 2);
       const sm = new THREE.MeshStandardMaterial({ color: night ? '#0b1a33' : '#2d6fa6', roughness: 0.25, metalness: 0.35, transparent: true, opacity: 0.93 });
       const sea = new THREE.Mesh(sg, sm); sea.position.set(0, -4.2 - 0.8, -60); this.world.add(sea); this.fx.sea = sea; this.fx.seaBase = sg.attributes.position.array.slice();
@@ -191,8 +215,9 @@ export class FcScene {
       const I1 = new THREE.InstancedMesh(g1, m1, nT), I2 = new THREE.InstancedMesh(g2, m2, nT), mt = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), pos = new THREE.Vector3(); let n = 0;
       for (let i = 0; i < nT * 3 && n < nT; i++) {
         const x = (rnd() - 0.5) * 300, z = -150 + rnd() * 190; let h = this.height(T, x, z + 60);
-        if (T.sea === 1) h = h - 5 * smooth(20, 90, z + 60) - 6 * smooth(40, 120, z + 60);
-        if (T.sea === 2) { const ch = Math.exp(-Math.pow((x * 0.6 + (z + 60) * 0.8 + 5) / 14, 2)); h -= ch * 18; if (ch > 0.15) continue; }
+        if (real && Math.abs(x - rc[0]) < 80 && z > rc[1] - 65 && z < rc[1] + 35) continue;
+        if (TS === 1) h = h - 5 * smooth(20, 90, z + 60) - 6 * smooth(40, 120, z + 60);
+        if (TS === 2) { const ch = Math.exp(-Math.pow((x * 0.6 + (z + 60) * 0.8 + 5) / 14, 2)); h -= ch * 18; if (ch > 0.15) continue; }
         if (h < 0.6 || (T.snowline != null && h > T.snowline + T.mtn * 0.3)) continue;
         const sc = 0.8 + rnd() * 1.4; pos.set(x, h - 4 + 1.8 * sc, z); s.set(sc, sc, sc); mt.compose(pos, q, s); I1.setMatrixAt(n, mt);
         pos.set(x, h - 4 + 0.4 * sc, z); mt.compose(pos, q, s); I2.setMatrixAt(n, mt); n++;
@@ -220,47 +245,71 @@ export class FcScene {
     I.count = k; this.world.add(I); this.fx.fake = [I];
     if (win.length) { const wg = new THREE.PlaneGeometry(0.34, 0.34), wm = new THREE.MeshBasicMaterial({ color: '#ffd98a' }), W = new THREE.InstancedMesh(wg, wm, win.length); win.forEach((a, i) => { mt.makeTranslation(a[0], a[1], a[2]); W.setMatrixAt(i, mt); }); this.world.add(W); this.fx.fake.push(W); }
   }
-  /* Gerçek şehir: seçilen yerin çevresindeki OpenStreetMap binalarını yükselterek çizer; olmazsa kutu şehir kalır. 1 sahne birimi ≈ 5 m. */
-  realCity(T, region, night, rnd, o, tok) {
+  /* Gerçek şehir: veri gelince sahne yeniden kurulur (yalnız 1M+ şehirler ve pilot yerler). 1 sahne birimi ≈ 5 m. */
+  realCity(o, tok) {
     if (o.lat == null || o.lon == null) return;
-    osmBuildings(o.lat, o.lon).then(list => { if (tok === this._tok && list && list.length) this.buildReal(list, T, region, night, rnd); }).catch(() => {});
+    osmBuildings(o.lat, o.lon).then(list => { if (tok === this._tok && list && list.length) this.set(o); }).catch(() => {});
   }
-  buildReal(list, T, region, night, rnd) {
-    const U = 5, cx = region === 'istanbul' ? 0 : -10, cz = region === 'istanbul' ? -52 : -46, items = [];
+  buildReal(list, T, region, night, rnd, o, snowy) {
+    const U = 5, [cx, cz] = this._rc, L = 1.2, items = [];
     for (const b of list) {
-      let pts = b.p.map(a => [cx + a[0] / U, cz - a[1] / U]); const f = pts[0], l = pts[pts.length - 1];
+      const pts = b.p.map(a => [cx + a[0] / U, cz - a[1] / U]); const f = pts[0], l = pts[pts.length - 1];
       if (f[0] === l[0] && f[1] === l[1]) pts.pop(); if (pts.length < 3) continue;
       let mx = 0, mz = 0; for (const a of pts) { mx += a[0]; mz += a[1]; } mx /= pts.length; mz /= pts.length;
-      if (mz > -16 || Math.abs(mx - cx) > 72) continue;                      // kameraya çok yakın / çok yanda olanları alma
+      if (mz > cz + 30 || mz < cz - 60 || Math.abs(mx - cx) > 75) continue;
       items.push({ pts, mx, mz, h: b.h, d: (mx - cx) * (mx - cx) + (mz - cz) * (mz - cz) });
     }
-    if (!items.length) return;
     items.sort((a, c) => a.d - c.d); items.length = Math.min(items.length, 750);
-    const pos = [], col = [], win = [], cc = new THREE.Color(), V2 = THREE.Vector2;
+    const pos = [], col = [], uv = [], cc = new THREE.Color(), V2 = THREE.Vector2, base = L - 4 - 0.3, FL = 2.56, BAY = 2.4;
+    const tri = (a, b, c, r, g, bl) => { pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); for (let k = 0; k < 3; k++) { col.push(r, g, bl); uv.push(0.03, 0.03); } };
     for (const it of items) {
-      let gy = this.height(T, it.mx, it.mz + 60);
-      if (T.sea === 1) gy -= 5 * smooth(20, 90, it.mz + 60) + 6 * smooth(40, 120, it.mz + 60);
-      if (T.sea === 2) { const ch = Math.exp(-Math.pow((it.mx * 0.6 + (it.mz + 60) * 0.8 + 5) / 14, 2)); if (ch > 0.12) continue; gy -= ch * 18; }
-      gy = Math.max(gy, 0.7);
-      const mh = it.h > 0 ? it.h : 6 + rnd() * 5, hh = clamp(mh / U, 0.9, 40), base = gy - 4 - 1.2, top = gy - 4 + hh, pts = it.pts, n = pts.length;
-      cc.setHSL(0.08 + rnd() * 0.06, 0.08 + rnd() * 0.12, night ? 0.1 + rnd() * 0.06 : 0.62 + rnd() * 0.22);
-      const wr = cc.r, wg = cc.g, wb = cc.b, rr = night ? wr * 0.7 : wr * 0.78, rg = night ? wg * 0.7 : wg * 0.78, rb = night ? wb * 0.7 : wb * 0.78;
+      const mh = it.h > 0 ? it.h : 6 + rnd() * 5, hh = clamp(mh / U, 0.9, 40), top = L - 4 + hh, pts = it.pts, n = pts.length;
+      const night_k = night ? 0.45 : 1; cc.setHSL(0.07 + rnd() * 0.07, 0.1 + rnd() * 0.14, night ? 0.1 + rnd() * 0.06 : 0.66 + rnd() * 0.22);
+      const wr = cc.r, wg = cc.g, wb = cc.b; let acc = 0;
       for (let i = 0; i < n; i++) {
-        const a = pts[i], c = pts[(i + 1) % n];
+        const a = pts[i], c = pts[(i + 1) % n], len = Math.hypot(c[0] - a[0], c[1] - a[1]), u0 = acc / BAY, u1 = (acc + len) / BAY, v1 = (top - base) / FL; acc += len;
         pos.push(a[0], base, a[1], c[0], base, c[1], c[0], top, c[1], a[0], base, a[1], c[0], top, c[1], a[0], top, a[1]);
-        for (let k = 0; k < 6; k++) col.push(wr, wg, wb);
+        uv.push(u0, 0, u1, 0, u1, v1, u0, 0, u1, v1, u0, v1); for (let k = 0; k < 6; k++) col.push(wr, wg, wb);
       }
-      let tri = []; try { tri = THREE.ShapeUtils.triangulateShape(pts.map(a => new V2(a[0], a[1])), []); } catch (_) { tri = []; }
-      for (const t of tri) { for (const k of t) pos.push(pts[k][0], top, pts[k][1]), col.push(rr, rg, rb); }
-      if (night) { const m = rnd() < 0.7 ? 1 + Math.floor(rnd() * 3) : 0; for (let w = 0; w < m; w++) { const i = Math.floor(rnd() * n), a = pts[i], c = pts[(i + 1) % n], u = 0.2 + rnd() * 0.6; win.push(a[0] + (c[0] - a[0]) * u, base + 1.4 + rnd() * Math.max(0.2, hh - 1.4), a[1] + (c[1] - a[1]) * u); } }
+      if (n === 4 && mh <= 16) {                                                     // küçük binalar: kiremit çatı (köşeli yarım kırma)
+        let q = pts; if (Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) < Math.hypot(q[2][0] - q[1][0], q[2][1] - q[1][1])) q = [q[1], q[2], q[3], q[0]];
+        const m1 = [(q[1][0] + q[2][0]) / 2, (q[1][1] + q[2][1]) / 2], m3 = [(q[3][0] + q[0][0]) / 2, (q[3][1] + q[0][1]) / 2], dist = Math.hypot(m3[0] - m1[0], m3[1] - m1[1]) || 1, sh = Math.hypot(q[2][0] - q[1][0], q[2][1] - q[1][1]), t = Math.min(0.45, sh * 0.5 / dist), rh = clamp(sh * 0.4, 0.5, 1.6);
+        const R1 = [m1[0] + (m3[0] - m1[0]) * t, top + rh, m1[1] + (m3[1] - m1[1]) * t], R3 = [m3[0] + (m1[0] - m3[0]) * t, top + rh, m3[1] + (m1[1] - m3[1]) * t], C = i => [q[i][0], top, q[i][1]];
+        cc.setHSL(0.03 + rnd() * 0.03, 0.5, night ? 0.09 : 0.34 + rnd() * 0.1); const r = cc.r, g = cc.g, b = cc.b;
+        tri(C(0), C(1), R1, r, g, b); tri(C(0), R1, R3, r, g, b); tri(C(2), C(3), R3, r, g, b); tri(C(2), R3, R1, r, g, b); tri(C(1), C(2), R1, r, g, b); tri(C(3), C(0), R3, r, g, b);
+      } else {                                                                       // düz çatı
+        let idx = []; try { idx = THREE.ShapeUtils.triangulateShape(pts.map(a => new V2(a[0], a[1])), []); } catch (_) { idx = []; }
+        const rk = night ? 0.7 : 0.8; for (const t3 of idx) tri([pts[t3[0]][0], top, pts[t3[0]][1]], [pts[t3[1]][0], top, pts[t3[1]][1]], [pts[t3[2]][0], top, pts[t3[2]][1]], wr * rk, wg * rk, wb * rk);
+      }
     }
-    if (!pos.length) return;
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3)); g.computeVertexNormals();
-    const M = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })); this.world.add(M);
-    if (win.length) { const wg2 = new THREE.BufferGeometry(); wg2.setAttribute('position', new THREE.BufferAttribute(new Float32Array(win), 3)); this.world.add(new THREE.Points(wg2, new THREE.PointsMaterial({ color: '#ffd98a', size: 0.45, sizeAttenuation: true }))); }
-    for (const o of (this.fx.fake || [])) { this.world.remove(o); if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); } this.fx.fake = null;
+    if (pos.length) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2)); g.computeVertexNormals();
+      const tx = windowTex(false, rnd), mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: tx, roughness: 0.85, side: THREE.DoubleSide });
+      if (night) { mat.emissiveMap = windowTex(true, rnd); mat.emissive = new THREE.Color('#ffffff'); mat.emissiveIntensity = 1.1; }
+      this.world.add(new THREE.Mesh(g, mat));
+    }
+    this.satPatch(o, cx, cz, L, night, snowy, this._tok);
   }
-
+  /* Zemin: uydu görüntüsü (Esri World Imagery) şehir alanına kaplanır, kenarları yumuşak solar. Görüntü gelmezse düz zemin kalır. */
+  satPatch(o, cx, cz, L, night, snowy, tok) {
+    const U = 5, x0 = cx - 75, x1 = cx + 75, z0 = cz - 60, z1 = cz + 30, kx = 111320 * Math.cos(o.lat * Math.PI / 180), ky = 110540;
+    const lonW = o.lon + (x0 - cx) * U / kx, lonE = o.lon + (x1 - cx) * U / kx, latN = o.lat + (cz - z0) * U / ky, latS = o.lat + (cz - z1) * U / ky;
+    const Z = 17, N = Math.pow(2, Z) * 256, mx = lo => (lo + 180) / 360 * N, my = la => (1 - Math.log(Math.tan(la * Math.PI / 180) + 1 / Math.cos(la * Math.PI / 180)) / Math.PI) / 2 * N;
+    const px0 = mx(lonW), px1 = mx(lonE), py0 = my(latN), py1 = my(latS), W = 1280, sc = W / (px1 - px0), H = Math.round((py1 - py0) * sc);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d'), jobs = [];
+    for (let ty = Math.floor(py0 / 256); ty <= Math.floor(py1 / 256); ty++) for (let tx = Math.floor(px0 / 256); tx <= Math.floor(px1 / 256); tx++) {
+      jobs.push(new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { try { ctx.drawImage(im, (tx * 256 - px0) * sc, (ty * 256 - py0) * sc, 256 * sc + 1, 256 * sc + 1); res(1); } catch (_) { res(0); } }; im.onerror = () => res(0); im.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${Z}/${ty}/${tx}`; }));
+    }
+    Promise.all(jobs).then(r => {
+      if (tok !== this._tok || !r.some(v => v)) return;
+      if (snowy) { ctx.fillStyle = 'rgba(240,245,252,0.78)'; ctx.fillRect(0, 0, W, H); }
+      ctx.globalCompositeOperation = 'destination-in'; ctx.save(); ctx.scale(1, H / W); const gr = ctx.createRadialGradient(W / 2, W / 2, W * 0.34, W / 2, W / 2, W * 0.5); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, W); ctx.restore();
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 1, color: night ? '#3b4663' : '#ffffff' }));
+      m.position.set((x0 + x1) / 2, L - 4 + 0.05, (z0 + z1) / 2); m.renderOrder = 1; this.world.add(m);
+    });
+  }
   landmark(region, night, dx = 0) {
     const g = new THREE.Group(), stone = new THREE.MeshStandardMaterial({ color: night ? '#3a3a44' : '#d8cfb8', roughness: 0.8 }), dark = new THREE.MeshStandardMaterial({ color: night ? '#22232c' : '#8b8575', roughness: 0.8 }), gold = new THREE.MeshStandardMaterial({ color: '#d4a84a', metalness: 0.6, roughness: 0.35 });
     const add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
@@ -322,7 +371,7 @@ export class FcScene {
   }
   tick() {
     const now = performance.now(), dt = Math.min((now - this.t0) / 1000, 0.05); this.t0 = now; this.t += dt; this.camT = (this.camT || 0) + dt;
-    const a = this.camT * 0.05; this.cam.position.set(Math.sin(a) * 9, 7 + Math.sin(a * 0.7) * 1.3, 24 + Math.cos(a * 0.8) * 3); this.cam.lookAt(Math.sin(a) * 4, 7, -70);
+    const a = this.camT * 0.05; if (this._real) { const [rx, rz] = this._rc; this.cam.position.set(rx + Math.sin(a) * 16, 19 + Math.sin(a * 0.7) * 1.5, rz + 62 + Math.cos(a * 0.8) * 3); this.cam.lookAt(rx + Math.sin(a) * 6, 1, rz - 12); } else { this.cam.position.set(Math.sin(a) * 9, 7 + Math.sin(a * 0.7) * 1.3, 24 + Math.cos(a * 0.8) * 3); this.cam.lookAt(Math.sin(a) * 4, 7, -70); }
     const f = this.fx || {};
     if (f.clouds) for (const c of f.clouds) { c.position.x += c.userData.v * dt * (2 + this.wind * 10); if (c.position.x > 280) c.position.x = -280; }
     if (f.sea) { const p = f.sea.geometry.attributes.position, b = f.seaBase; for (let i = 0; i < p.count; i++) p.setY(i, Math.sin(b[i * 3] * 0.12 + this.t * 1.2) * 0.35 * (0.6 + this.wind) + Math.cos(b[i * 3 + 2] * 0.1 + this.t) * 0.3 * (0.6 + this.wind)); p.needsUpdate = true; }
