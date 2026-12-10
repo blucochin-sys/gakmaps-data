@@ -154,6 +154,8 @@ a.hubcard{text-decoration:none;color:inherit}
 #playBtn{flex:none;width:34px;height:34px;border-radius:50%;background:var(--panel);border:1px solid var(--bd);
   display:flex;align-items:center;justify-content:center}
 #playBtn.on{background:var(--cy);color:#042;border-color:var(--cy)}
+#playSpd{flex:none;min-width:34px;height:26px;border-radius:13px;background:var(--panel);border:1px solid var(--bd);color:#cfe0f7;font-size:11px;font-weight:800;padding:0 7px;cursor:pointer}
+#playSpd.fast{background:#38bdf8;color:#04121f;border-color:#38bdf8}
 #track{flex:1;display:flex;gap:3px;overflow-x:auto;scrollbar-width:none}
 #track::-webkit-scrollbar{display:none}
 .tstep{flex:none;min-width:64px;text-align:center;padding:6px 4px;border-radius:9px;font-size:11px;color:var(--mu);
@@ -1033,11 +1035,12 @@ body.rtl #menuPanel img.fl{margin-right:0;margin-left:8px}
     <button id="playBtn">
       <svg id="playIcon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
     </button>
+    <button id="playSpd" type="button" title="Oynatma hızı">1x</button>
     <div id="track"></div>
   </div>
   <div id="attrib">
     <span id="attribData">Hava verisi yükleniyor…</span>
-    <span id="attribCred">GakMaps v21 · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
+    <span id="attribCred">GakMaps v22 · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
   </div>
 </div>
 
@@ -3461,6 +3464,36 @@ function glRainSupported() {
 }
 const GL_MODE_KEYS = ['rain', 'lightning', 'storm', 'snow', 'temp', 'wave', 'wind', 'gust'];
 function glModeFor(layer) { const _A = AUXL[layer]; if (_A) return _A.mode; return layer === 'radar' || layer === 'rain' ? 0 : layer === 'lightning' ? 1 : layer === 'storm' ? 2 : layer === 'snow' ? 3 : layer === 'temp' ? 4 : layer === 'wave' ? 5 : layer === 'wind' ? 6 : layer === 'gust' ? 7 : -1; }
+/* v22: deniz katmanlarında (dalga, ölü dalga, deniz suyu sıcaklığı) modelin kara hücreleri en yakın deniz değeriyle doldurulur;
+   böylece renk kıyıya kadar uzanır ve kıyı çizgisini harita maskesi (kara = gizli) keskin biçimde keser. Yalnızca GPU kopyası; tıklama değerleri etkilenmez. */
+function fillSeaCoast(src, rows, cols, wrap, passes) {
+  let cur = Float32Array.from(src);
+  const ok = v => v === v && v > -1e8;
+  for (let p = 0; p < passes; p++) {
+    const nxt = Float32Array.from(cur);
+    let ch = 0;
+    for (let r = 0; r < rows; r++) {
+      const r0 = r > 0 ? r - 1 : r, r1 = r < rows - 1 ? r + 1 : r;
+      for (let c = 0; c < cols; c++) {
+        const i = r * cols + c;
+        if (ok(cur[i])) continue;
+        let sum = 0, n = 0;
+        for (let rr = r0; rr <= r1; rr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            let cc = c + dc;
+            if (cc < 0) { if (!wrap) continue; cc = cols - 1; } else if (cc >= cols) { if (!wrap) continue; cc = 0; }
+            const v = cur[rr * cols + cc];
+            if (ok(v)) { sum += v; n++; }
+          }
+        }
+        if (n) { nxt[i] = sum / n; ch++; }
+      }
+    }
+    cur = nxt;
+    if (!ch) break;
+  }
+  return cur;
+}
 const GLForecastLayer = L.Layer.extend({
   options: { pane: 'weatherPane' },
   initialize: function (opts) { L.setOptions(this, opts || {}); },
@@ -3590,13 +3623,15 @@ const GLForecastLayer = L.Layer.extend({
       const sp = mode === 6 ? T.wind : (this._gHR ? T.gustRatio : T.gust);   // v14: 9 km varsa hamle/rüzgâr oranı yüklenir
       for (let i = 0, o = 0; i < n; i++, o += 4) { const v = sp[i]; if (v === v && v >= 0) { d[o] = v; d[o + 1] = 1; } }
     } else if (mode >= 8) {                                   // v14: ek katmanlar: r = değer - alt sınır (mod 9'da ham kod), g = geçerlilik
-      const arr = T[state.layer], sub = mode === 8 ? (LAYER_STYLE[state.layer].min || 0) : 0;
+      let arr = T[state.layer]; const sub = mode === 8 ? (LAYER_STYLE[state.layer].min || 0) : 0;
+      if (auxMaskKind() === 'sea') { try { arr = fillSeaCoast(arr, grid.rows, grid.cols, !!grid.wrapLon, Math.max(2, Math.min(6, Math.round(1 / (grid.spec.lonStep || .5))))); } catch (_) {} }
       for (let i = 0, o = 0; i < n; i++, o += 4) { const v = arr[i]; if (v === v) { d[o] = v - sub; d[o + 1] = 1; } }
     } else if (mode === 3) {                                  // toplam yeni kar (cm), karekök uzayı
       const sn = T.snowNew;
       for (let i = 0, o = 0; i < n; i++, o += 4) { const v = sn[i]; d[o] = v > 0 ? Math.sqrt(v) : 0; }
     } else if (mode === 5) {                                  // dalga (m): karekök uzayı; r = değer, g = geçerlilik (boş hücre 0)
-      const wv = T.wave;
+      let wv = T.wave;
+      try { wv = fillSeaCoast(wv, grid.rows, grid.cols, !!grid.wrapLon, Math.max(2, Math.min(6, Math.round(1 / (grid.spec.lonStep || .5))))); } catch (_) {}
       for (let i = 0, o = 0; i < n; i++, o += 4) { const v = wv[i]; if (v === v && v >= 0) { d[o] = Math.sqrt(v); d[o + 1] = 1; } }
     } else if (mode === 4) {                                  // sıcaklık °C
       const tp = T.temp;
@@ -3646,7 +3681,7 @@ const GLForecastLayer = L.Layer.extend({
   },
   _updateMask: function (world, org, size, dpr, lakes) {
     // v12: maske, görünür alanın etrafında pay bırakılarak bir kez çizilir ve GPU'ya bir kez yüklenir; kaydırmada yalnızca kaydırma değeri (uniform) değişir.
-    const zoom = this._map.getZoom(), lk = !!(lakes && LAND && hiGeoState === 2), gl = this._gl, low = !!this._zm;
+    const zoom = this._zc ? this._zc.z0 : this._map.getZoom(), lk = !!(lakes && LAND && hiGeoState === 2), gl = this._gl, low = !!this._zm;   // v22: Leaflet 1.9 zoomanim sonrası getZoom() hedef düzeye atlar; yakınlaştırma karesinde maske başlangıç düzeyinde çizilmeli
     if (low) this._qLow = true;
     const base = [zoom, LAND ? LAND.polys.length : 0, lk ? 1 : 0, low ? 'L' : 'H'].join('|'), ver = BM.ver + '|' + BM.bad, key = base + '|' + ver;
     const R = this._mr, inside = R && org.x >= R.x0 && org.y >= R.y0 && org.x + size.x <= R.x0 + R.w && org.y + size.y <= R.y0 + R.h;
@@ -3693,7 +3728,7 @@ const GLForecastLayer = L.Layer.extend({
     g.drawImage(mc, 0, 0, mc.width, mc.height, 0, 0, sw, sh);
     const d = g.getImageData(0, 0, sw, sh).data, a = new Uint8Array(sw * sh);
     for (let i = 0, j = 0; i < a.length; i++, j += 4) a[i] = (d[j + 3] > 128 && d[j] < 128) ? 1 : 0;
-    this._sea = { data: a, sw, sh, x0: R.x0, y0: R.y0, w: R.w, h: R.h, z: this._map.getZoom() };
+    this._sea = { data: a, sw, sh, x0: R.x0, y0: R.y0, w: R.w, h: R.h, z: this._zc ? this._zc.z0 : this._map.getZoom() };
   },
   /* Dalga: kara poligonunun kıyıdan ~2,5 km içeri kısmı (göller dahil) kara sayılır; kıyıdaki ince şerit altlığa bırakılır. Böylece göllerde dalga rengi çıkmaz. */
   _lakesIntoMask: function (ctx, mw, mh, ms, world, org, size, zoom, low) {
@@ -3947,22 +3982,31 @@ function buildTimelineBase() {
 function highlightTimelineStep() {
   [...document.querySelectorAll('#track .tstep')].forEach((el, i) => el.classList.toggle('on', i === state.radarIndex));
 }
+let PLAY_SPD = 1;
+try { const v = parseFloat(localStorage.getItem('gm_playspd')); if ([1, 2, 4, 8].includes(v)) PLAY_SPD = v; } catch (_) {}
+function playTick() {
+  if (state.layer === 'radar' && !state.radarUnavailable && radarFrames.length) {
+    let n = state.radarIndex + 1; if (n >= radarFrames.length) n = 0;
+    showRadarFrame(n);
+  } else {
+    if (gribLoading) return;   // önceki adımın verisi gelmeden ilerleme
+    stepForecastHours(3);
+  }
+}
+function playStart() { clearInterval(state.playTimer); state.playTimer = setInterval(playTick, Math.round(1100 / PLAY_SPD)); }   // v22: 1x, 2x, 4x, 8x
+function playSpdLabel() { const b = document.getElementById('playSpd'); if (b) { b.textContent = PLAY_SPD + 'x'; b.classList.toggle('fast', PLAY_SPD > 1); } }
+function cyclePlaySpd() {
+  PLAY_SPD = PLAY_SPD >= 8 ? 1 : PLAY_SPD * 2;
+  try { localStorage.setItem('gm_playspd', String(PLAY_SPD)); } catch (_) {}
+  playSpdLabel();
+  if (state.playing) playStart();
+}
 function togglePlay() {
   state.playing = !state.playing;
   document.getElementById('playBtn').classList.toggle('on', state.playing);
   document.getElementById('playIcon').innerHTML = state.playing
     ? '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>' : '<path d="M8 5v14l11-7z"/>';
-  if (state.playing) {
-    state.playTimer = setInterval(() => {
-      if (state.layer === 'radar' && !state.radarUnavailable && radarFrames.length) {
-        let n = state.radarIndex + 1; if (n >= radarFrames.length) n = 0;
-        showRadarFrame(n);
-      } else {
-        if (gribLoading) return;   // önceki adımın verisi gelmeden ilerleme
-        stepForecastHours(3);
-      }
-    }, 1100);
-  } else { clearInterval(state.playTimer); }
+  if (state.playing) playStart(); else clearInterval(state.playTimer);
 }
 
 /* ---------------- Katman değişimi ---------------- */
@@ -4195,6 +4239,7 @@ async function boot() {
   document.querySelectorAll('[data-layer]').forEach(b => b.onclick = () => { setLayer(b.dataset.layer); closeMenu(); });
   document.querySelectorAll('.mbtn[data-model]').forEach(b => b.onclick = () => setModel(b.dataset.model));
   document.getElementById('playBtn').onclick = togglePlay;
+  { const sb = document.getElementById('playSpd'); if (sb) { sb.onclick = cyclePlaySpd; playSpdLabel(); } }
   { const k = document.getElementById('kitosBtn'); if (k) k.onclick = () => { closeMenu(); openKitos(); }; }
   bindMenu();
   initV7();
@@ -7299,8 +7344,8 @@ const AQI_CATS = [[50, 'İyi'], [100, 'Orta'], [150, 'Hassas gruplar için sağl
 /* v19: 850 hPa sıcaklık paleti. Çok renkli bir ölçek: -40 gül pembesi, mor/mor-lacivert (donma altı), mavi, camgöbeği (0 civarı), yeşil, sarı, turuncu, kırmızı, bordo, koyu gri. Windy'nin 850 hPa ölçeğinden esinlenilmiş ama kopyası değil (renk duraklarının konumu ve tonları farklı). */
 const T850_RAMP = [[-40,238,168,205],[-36,206,104,170],[-32,138,52,128],[-28,82,18,106],[-24,120,22,142],[-20,178,34,172],[-16,214,112,224],[-12,150,104,214],[-8,70,56,178],[-5,42,58,170],[-2,62,126,238],[1,110,206,246],[4,92,214,190],[7,52,188,112],[10,40,156,66],[13,112,198,50],[16,226,224,44],[19,248,178,40],[22,244,112,38],[25,232,52,42],[28,170,24,40],[31,104,18,34],[34,64,20,38],[37,62,56,66],[41,142,138,146],[48,206,206,214]];
 const AUXL = {
-  t850: { mode: 8, f: ['t850'], isoFrom: 'z850', bg: 1, title: '850 hPa sıcaklık ve basınç', q: 'temp', st: { min: -40, max: 40 }, ramp: T850_RAMP, al: () => .84, ticks: [-30, -20, -10, 0, 10, 20, 30], fade: 'temp',
-    note: 'Renkler 850 hPa (yaklaşık 1,5 km) sıcaklığı, beyaz çizgiler aynı seviyedeki basınç yüzeyinin yüksekliğidir (dam, 3 dam aralıklı); H yüksek, L alçak merkezdir. Cephe ve hava kütlelerini gösterir.' },
+  t850: { mode: 8, f: ['t850'], isoFrom: 'msl', bg: 1, title: '850 hPa sıcaklık ve basınç', q: 'temp', st: { min: -40, max: 40 }, ramp: T850_RAMP, al: () => .84, ticks: [-30, -20, -10, 0, 10, 20, 30], fade: 'temp',
+    note: 'Renkler 850 hPa sıcaklığı; beyaz çizgiler yer seviyesi basıncı (4 hPa)' },
   pressure: { mode: 8, f: ['msl'], title: 'Deniz seviyesi basıncı', q: 'press', st: { min: 940, max: 1060 },
     ramp: [[940, 80, 20, 120], [975, 140, 60, 190], [995, 170, 150, 225], [1008, 215, 215, 235], [1013, 236, 236, 236], [1020, 200, 230, 200], [1030, 120, 200, 150], [1045, 40, 140, 110], [1060, 10, 80, 70]],
     al: () => .72, ticks: [960, 980, 1000, 1013, 1025, 1040], iso: true, bg: 1, note: 'Beyaz çizgiler 4 hPa aralıklı izobarlardır; H yüksek, L alçak basınç merkezidir.' },
@@ -7724,8 +7769,7 @@ function auxIsoUpdate() {
   if (isoKey === key) return;
   isoKey = key;
   const I = AUX.cur.iso, S = isoBlur(I.vals, I.rows, I.cols, 2);
-  if (state.layer === 't850') isoLayer.setData({ lines: isoContours(S, I.rows, I.cols, I.g, 60, 190, 3), centers: isoCenters(S, I.rows, I.cols, I.g, true), major: 15 });   // 850 hPa yüksekliği (dam)
-  else isoLayer.setData({ lines: isoContours(S, I.rows, I.cols, I.g, 900, 1090, 4), centers: isoCenters(S, I.rows, I.cols, I.g), major: 20 });
+  isoLayer.setData({ lines: isoContours(S, I.rows, I.cols, I.g, 900, 1090, 4), centers: isoCenters(S, I.rows, I.cols, I.g), major: 20 });
 }
 
 /* ================= v14: Yerlerim (Ev, Tarla, Okul, İş...), Premium, harita işaretleri, bayraklar ================= */
