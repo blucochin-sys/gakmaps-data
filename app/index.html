@@ -3301,9 +3301,10 @@ uniform vec4 uHR;          // adım (derece), satır, sütun, ölçek
 uniform float uHRBase, uSqrtT, uNeon;
 uniform int uHRon;
 out vec4 oc;
+uniform float uKB, uKC;    // v30: yeniden örnekleme çekirdeği (Mitchell B=C=1/3 yumuşak; Catmull-Rom B=0, C=.5 keskin)
 float mk(float x) {
   x = abs(x);
-  const float B = 1. / 3., C = 1. / 3.;
+  float B = uKB, C = uKC;
   if (x < 1.) return ((12. - 9. * B - 6. * C) * x * x * x + (-18. + 12. * B + 6. * C) * x * x + (6. - 2. * B)) / 6.;
   if (x < 2.) return ((-B - 6. * C) * x * x * x + (6. * B + 30. * C) * x * x + (-12. * B - 48. * C) * x + (8. * B + 24. * C)) / 6.;
   return 0.;
@@ -3587,7 +3588,7 @@ const GLForecastLayer = L.Layer.extend({
     this._prog = glMakeProgram(gl);
     gl.useProgram(this._prog);
     const U = this._u = {};
-    ['uData', 'uLut', 'uView', 'uDpr', 'uDpp', 'uLon0', 'uMy0', 'uInvSq', 'uAlpha', 'uGrid', 'uSize', 'uPatOff', 'uCell', 'uMode', 'uHRdirect', 'uMin', 'uInvR', 'uPatOff2', 'uCell2', 'uMask', 'uUseMask', 'uMaskOff', 'uMaskSz', 'uMaskK', 'uHRtex', 'uHR', 'uHRBase', 'uHRon', 'uSqrtT', 'uNeon'].forEach(n => { U[n] = gl.getUniformLocation(this._prog, n); });
+    ['uData', 'uLut', 'uView', 'uDpr', 'uDpp', 'uLon0', 'uMy0', 'uInvSq', 'uAlpha', 'uGrid', 'uSize', 'uPatOff', 'uCell', 'uMode', 'uHRdirect', 'uMin', 'uInvR', 'uPatOff2', 'uCell2', 'uMask', 'uUseMask', 'uMaskOff', 'uMaskSz', 'uMaskK', 'uHRtex', 'uHR', 'uHRBase', 'uHRon', 'uSqrtT', 'uNeon', 'uKB', 'uKC'].forEach(n => { U[n] = gl.getUniformLocation(this._prog, n); });
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(this._prog, 'aPos');
@@ -3897,6 +3898,7 @@ const GLForecastLayer = L.Layer.extend({
     const cell2 = 15;
     gl.uniform2f(U.uPatOff2, ((org.x % cell2) + cell2) % cell2, ((org.y % cell2) + cell2) % cell2); gl.uniform1f(U.uCell2, cell2);
     gl.uniform1f(U.uSqrtT, lut.sqrt ? 1 : 0); gl.uniform1f(U.uNeon, (mode === 1 || mode === 2) ? 0 : 1);
+    { const sharp = (mode === 4 || mode === 6 || mode === 7 || mode >= 8); gl.uniform1f(U.uKB, sharp ? 0 : 1 / 3); gl.uniform1f(U.uKC, sharp ? .5 : 1 / 3); }   // v30: sürekli alanlarda keskin çekirdek, yağış/şimşek/kar/dalga eskisi gibi
     if (mode === 7) hrGustEnsure();
     const hrDirect = mode === 7 && HR_OK ? hrGustCurrent(false) : null;
     const hr9 = hrDirect || (((mode === 6 || (mode === 7 && T.gustRatio)) && HR_OK) ? hrCurrent(false) : null);     // v11v: 9 km rüzgâr hız dokusu GPU'da (v14: ani rüzgâr da)
