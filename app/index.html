@@ -1333,8 +1333,9 @@ function initMap() {
     attributionControl: false,
     minZoom: 0,
     maxZoom: 19,
-    zoomSnap: 1,
+    zoomSnap: .25,                 // v30: tekerlek/izleme dörtte bir düzey adımlarla pürüzsüz yakınlaşır (düğmeler 1 düzey)
     zoomDelta: 1,
+    wheelPxPerZoomLevel: 90,
     maxBounds: [[-85, -540], [85, 540]],
     maxBoundsViscosity: 0.8,
     worldCopyJump: true,
@@ -1440,8 +1441,8 @@ function initMap() {
       className: 'base-tiles',
       maxZoom: 19,
       maxNativeZoom: source.maxNative || 19,
-      keepBuffer: 2,
-      updateWhenIdle: true,
+      keepBuffer: 4,
+      updateWhenIdle: false,
       crossOrigin: /arcgisonline\.com/.test(source.url) ? true : undefined,
       attribution: source.attribution
     });
@@ -1470,13 +1471,13 @@ function initMap() {
     });
     layer.addTo(map);
     if (source.labels) {
-      activeLabelLayer = L.tileLayer(source.labels, { pane: 'labelsPane', className: 'label-tiles', maxZoom: 19, maxNativeZoom: source.maxNative || 16, keepBuffer: 2, updateWhenIdle: true }).addTo(map);
+      activeLabelLayer = L.tileLayer(source.labels, { pane: 'labelsPane', className: 'label-tiles', maxZoom: 19, maxNativeZoom: source.maxNative || 16, keepBuffer: 4, updateWhenIdle: false }).addTo(map);
     }
     /* v11g: Esri Koyu Gri karoları z16'dan sonra "Map data not yet available" yer tutucusu döndürür.
        z17-19'da (mahalle/sokak, ~0,3 m/piksel) gerçek ayrıntılı Esri Sokak Haritası karolarına geçilir ve koyu temaya çevrilir. */
     if (index === 0) {
       const hi = L.tileLayer(ESRI + 'World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-        className: 'hi-tiles', maxZoom: 19, maxNativeZoom: 19, keepBuffer: 2, updateWhenIdle: true, crossOrigin: true,
+        className: 'hi-tiles', maxZoom: 19, maxNativeZoom: 19, keepBuffer: 4, updateWhenIdle: false, crossOrigin: true,
         attribution: 'Tiles &copy; Esri, HERE, Garmin, OpenStreetMap contributors'
       });
       hi.on('tileload', guardPlaceholder);
@@ -5161,8 +5162,7 @@ function drawWindParticles() {
   let shX = 0, shY = 0;
   if (pv) {
     if (Math.abs(pv.z - view.z) > 1e-4) {
-      const k = view.S / pv.S;
-      for (const p of windParticles) { p.x = (pv.x0 + p.x) * k - view.x0; p.y = (pv.y0 + p.y) * k - view.y0; }
+      for (const p of windParticles) seedParticle(p, w, h);    // v30: zum değişince parçacıklar ölçeklenmez, görünür alana eşit dağılımla yeniden doğar (uzaklaşınca dikdörtgende kümelenme yok)
       partFade = 0;
       if (gpu) PartGL.clear(); else ctx.clearRect(0, 0, w, h);
     } else {
