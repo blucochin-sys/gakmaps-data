@@ -74,6 +74,7 @@ FIELDS = {
     "dew":    dict(unit="°C",   scale=10,  off=1000, grid=0.5, src="ecmwf", mean=(-25, 20),    prio=56),
     "rh":     dict(unit="%",    scale=10,  off=0,    grid=0.5, src="ecmwf", mean=(40, 95),     prio=55),
     "tcc":    dict(unit="%",    scale=1,   off=0,    grid=0.5, src="ecmwf", mean=(30, 90),     prio=54),
+    "cape":   dict(unit="J/kg", scale=1,   off=0,    grid=0.5, src="ecmwf", mean=(5, 1500),    prio=57),
 }
 ATTRIB = {
     "ecmwf": "ECMWF IFS 0.25° açık veri (CC BY 4.0)",
@@ -217,13 +218,13 @@ def feels_like(t, td, ws):
 EC_WANT = {
     ("2t", "sfc", ""): "t2m", ("2d", "sfc", ""): "d2m", ("10u", "sfc", ""): "u10", ("10v", "sfc", ""): "v10",
     ("msl", "sfc", ""): "msl", ("skt", "sfc", ""): "skt", ("ptype", "sfc", ""): "ptype",
-    ("tcc", "sfc", ""): "tcc",
+    ("tcc", "sfc", ""): "tcc", ("mucape", "sfc", ""): "cape",
     ("t", "pl", "850"): "t850", ("gh", "pl", "850"): "z850", ("u", "pl", "500"): "u500", ("v", "pl", "500"): "v500",
 }
 
 
 def ec_keys_for(step):
-    k = {"t2m", "d2m", "u10", "v10", "msl", "t850", "z850", "u500", "v500", "tcc"}
+    k = {"t2m", "d2m", "u10", "v10", "msl", "t850", "z850", "u500", "v500", "tcc", "cape"}
     if step <= EC_PTYPE_MAX:
         k.add("ptype")
     if step in EC_SST_STEPS:
@@ -318,6 +319,12 @@ def ec_step_fields(msgs, step):
             log(f"  T+{step} nem: {e}")
         if step == 0:
             THUMB_EXTRA["_feels"] = (run_none_guard(t) + out["fdelta"]).astype(np.float32)
+    if "cape" in dec:                                              # v29: konvektif enerji (en kararsız CAPE, J/kg)
+        try:
+            m = dec["cape"]; m["values"] = np.clip(np.asarray(m["values"], dtype=np.float64), 0, 20000)
+            out["cape"] = to_grid(m, FIELDS["cape"]["grid"])
+        except Exception as e:
+            log(f"  T+{step} cape: {e}")
     if "tcc" in dec:                                               # v29: toplam bulut örtüsü (%)
         try:
             m = dec["tcc"]; v = np.asarray(m["values"], dtype=np.float64)
@@ -375,14 +382,14 @@ def build_ecmwf(run, sources, workers, now):
         except Exception as e:
             return None, e
 
-    res = {k: {} for k in ("msl", "t850", "z850", "shear", "fdelta", "ptype", "sst", "dew", "rh", "tcc")}
+    res = {k: {} for k in ("msl", "t850", "z850", "shear", "fdelta", "ptype", "sst", "dew", "rh", "tcc", "cape")}
     failed, t0 = [], time.time()
     for i, (s, (f, err)) in enumerate(be.prefetch(work, steps, workers, workers * 2), 1):
         if err is not None:
             failed.append(s)
             log(f"  T+{s} alınamadı: {err}")
             continue
-        for k in ("msl", "t850", "z850", "shear", "fdelta", "ptype", "dew", "rh", "tcc"):
+        for k in ("msl", "t850", "z850", "shear", "fdelta", "ptype", "dew", "rh", "tcc", "cape"):
             if k in f:
                 res[k][s] = f[k]
         if "_skt" in f and swh is not None:
@@ -646,6 +653,12 @@ TH_RAMPS = {
     "vis": [(0, 238, 242, 250), (500, 225, 230, 240), (1000, 205, 212, 224), (2000, 175, 184, 200), (4000, 140, 150, 170), (10000, 110, 120, 145)],
     "aqi": [(0, 60, 200, 90), (50, 120, 215, 70), (75, 250, 225, 60), (100, 250, 200, 60), (125, 248, 150, 50), (150, 245, 120, 50), (175, 230, 60, 60), (200, 215, 50, 70), (250, 150, 60, 150), (300, 120, 30, 80)],
 }
+TH_RAMPS.update({                                                   # v29: yeni katman önizlemeleri
+    "rh": [(0, 150, 100, 50), (30, 210, 170, 90), (50, 228, 214, 140), (65, 150, 205, 150), (80, 70, 160, 205), (92, 50, 100, 200), (100, 70, 50, 170)],
+    "tcc": [(0, 30, 40, 60), (20, 90, 100, 118), (50, 160, 166, 178), (80, 214, 218, 226), (100, 246, 247, 250)],
+    "cape": [(0, 40, 60, 150), (100, 40, 150, 200), (300, 60, 200, 120), (800, 240, 220, 60), (1500, 245, 140, 40), (2500, 225, 50, 60), (4000, 170, 40, 160)],
+    "sw1p": [(0, 40, 60, 150), (6, 40, 150, 200), (10, 90, 200, 120), (14, 240, 210, 60), (18, 230, 100, 60), (25, 160, 40, 150)],
+})
 TH_PT_COL = {1: (56, 152, 255), 3: (255, 90, 200), 5: (235, 246, 255), 6: (176, 152, 255), 7: (110, 226, 206), 8: (255, 170, 64), 11: (140, 200, 255), 12: (255, 150, 222)}
 # (anahtar -> (kaynak alan, lon0, lon1, lat0, lat1)) ; her kart 264x168 piksel
 TH_JOBS = {
@@ -662,6 +675,11 @@ TH_JOBS = {
     "feels": ("_feels", 0, 48, 28, 58),
     "fog": ("vis", -12, 36, 38, 68),
     "ptype": ("ptype", -12, 36, 38, 68),
+    "rh": ("rh", 0, 48, 28, 58),
+    "cloud": ("tcc", -30, 30, 28, 66),
+    "dew": ("dew", 0, 48, 28, 58),
+    "swellp": ("sw1p", -40, 8, 34, 64),
+    "cape": ("cape", -20, 60, -10, 40),
 }
 
 
@@ -728,7 +746,7 @@ def thumb_image(key, grids, field):
     elif key == "aqi":
         rgb = _ramp_rgb(aqi_from_pm25(np.clip(a, 0, None)), TH_RAMPS["aqi"]) * .85 + TH_BASE * .15
     else:
-        rname = {"pm": "pm25", "swell1": "swth", "swell2": "swth", "t850": "t850", "feels": "t850"}.get(key, field if field in TH_RAMPS else "swth")
+        rname = {"pm": "pm25", "swell1": "swth", "swell2": "swth", "t850": "t850", "feels": "t850", "dew": "t850"}.get(key, field if field in TH_RAMPS else "swth")
         rgb = _ramp_rgb(a, TH_RAMPS[rname]) * .88 + TH_BASE * .12
     rgb[nanm] = TH_BASE * 1.25
     return rgb
