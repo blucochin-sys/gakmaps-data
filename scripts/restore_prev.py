@@ -15,7 +15,7 @@ import zipfile
 from pathlib import Path
 
 # klasör -> mutlaka bulunması gereken dosya (yoksa klasör "eksik" sayılır)
-NEED = {"aux": "manifest.json", "gfs": "manifest.json", "icon": "manifest.json", "series": "manifest.json", "tc": "active.json"}
+NEED = {"aux": "manifest.json", "gfs": "manifest.json", "icon": "manifest.json", "series": "ecmwf/index.json", "tc": "active.json"}
 
 
 def missing(site: Path):
