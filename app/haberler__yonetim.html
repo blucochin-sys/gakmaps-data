@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>GakMedia Yönetim</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#060b16;color:#e8eef7;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:18px 14px 80px}h1{font-size:22px;margin:6px 0 14px;display:flex;align-items:center;gap:10px}h1 img{width:36px;height:36px;border-radius:9px}
+h2{font-size:16px;margin:0 0 10px}.box{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:14px;margin-bottom:14px}
+label{display:block;font-size:12.5px;color:#9db0c7;margin:10px 0 4px}input,textarea,select{width:100%;background:#0b1424;color:#e8eef7;border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:10px;font:inherit}
+textarea{min-height:260px;resize:vertical;line-height:1.55}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:180px}
+button{background:#2563eb;color:#fff;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer}button.g{background:rgba(255,255,255,.1)}button.r{background:#b91c1c}button:disabled{opacity:.5;cursor:wait}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.st{font-size:13.5px;margin-top:10px;white-space:pre-wrap}.ok{color:#5be08a}.er{color:#ff7b7b}.mu{color:#8da0b8;font-size:12.5px}
+.it{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.08)}.it:first-child{border-top:0}.it span{flex:1;min-width:0}.it b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.it small{color:#8da0b8}
+.thumb{width:120px;height:68px;object-fit:cover;border-radius:8px;background:#0b1424;margin-top:6px;display:none}.ims{font-size:13px;color:#9db0c7}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1><img src="/haberler/gakmedia-logo.png" alt="">GakMedia Yönetim</h1>
+
+<div class="box" id="tokBox">
+<h2>1. Bağlantı (bir kere)</h2>
+<div class="mu" id="tokHelp">GitHub anahtarı (token) gerekli. github.com &rarr; Settings &rarr; Developer settings &rarr; Personal access tokens &rarr; Fine-grained tokens &rarr; Generate new token. Repository access: yalnızca <b>gakmaps-data</b>. Permissions &rarr; Repository permissions &rarr; <b>Contents: Read and write</b>. Oluşan anahtarı aşağı yapıştır. Anahtar yalnızca bu tarayıcıda saklanır.</div>
+<label>GitHub anahtarı</label>
+<div class="row"><input id="tok" type="password" autocomplete="off" placeholder="github_pat_..."><button id="tokSave" style="flex:0 0 auto">Kaydet ve dene</button></div>
+<div class="st" id="tokSt"></div>
+</div>
+
+<div class="box">
+<h2 id="formTitle">2. Yeni haber</h2>
+<label>Başlık</label><input id="title" maxlength="140" placeholder="Haber başlığı">
+<div class="row"><div><label>Kategori (isteğe bağlı)</label><input id="cat" placeholder="Hava Durumu, Uyarı, Analiz..."></div><div><label>Yazar</label><input id="author"></div><div><label>Yayın zamanı (Türkiye saati)</label><input id="pub" type="datetime-local"></div></div>
+<label>Kısa özet (boş bırakırsan metinden alınır; Google'da görünür)</label><input id="desc" maxlength="220">
+<label>Kapak görseli (en az 1200 piksel genişlik önerilir)</label>
+<div class="row"><input id="coverFile" type="file" accept="image/*"><input id="coverAlt" placeholder="Görsel açıklaması (isteğe bağlı)"></div>
+<img class="thumb" id="coverThumb" alt="">
+<div class="ims" id="coverInfo"></div>
+<label>Haber metni</label>
+<div class="bar"><button class="g" id="bH">Ara başlık</button><button class="g" id="bB">Kalın</button><button class="g" id="bL">Bağlantı</button><button class="g" id="bI">Metne görsel ekle</button><input id="imgFile" type="file" accept="image/*" style="display:none"></div>
+<textarea id="body" placeholder="Paragrafları boş satırla ayır.&#10;&#10;## Ara başlık&#10;&#10;- madde&#10;- madde"></textarea>
+<div class="ims" id="imList"></div>
+<div class="bar"><button class="g" id="bPrev">Önizle</button><button id="bPub">Yayınla</button><button class="g" id="bNew">Temizle</button></div>
+<div class="st" id="st"></div>
+</div>
+
+<div class="box">
+<h2>Yayındaki haberler</h2>
+<div id="list" class="mu">Yükleniyor...</div>
+<div class="bar"><button class="g" id="bAll">Tüm sayfaları yeniden oluştur</button></div>
+<div class="mu">Yayınladıktan sonra sitede görünmesi 15-30 dakika sürebilir (GitHub Pages yayılması).</div>
+</div>
+</div>
+
+<script>
+/* GakMedia: haber sayfası üreticileri (tarayıcıda ve node'da aynı kod çalışır) */
+const GM_SITE = 'https://gakmap.online', GM_PUB = 'GakMedia';
+const gmEsc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function gmSlug(t) {
+  const m = { 'ç': 'c', 'ğ': 'g', 'ı': 'i', 'İ': 'i', 'ö': 'o', 'ş': 's', 'ü': 'u', 'Ç': 'c', 'Ğ': 'g', 'Ö': 'o', 'Ş': 's', 'Ü': 'u', 'â': 'a', 'î': 'i', 'û': 'u', 'Â': 'a', 'Î': 'i', 'Û': 'u' };
+  let s = String(t || '').replace(/[çğıİöşüÇĞÖŞÜâîûÂÎÛ]/g, c => m[c]).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  if (s.length > 80) { s = s.slice(0, 80); const i = s.lastIndexOf('-'); if (i > 30) s = s.slice(0, i); }
+  return s || 'haber';
+}
+function gmInline(t) {
+  let s = gmEsc(t);
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)/g, (m, a, u) => '<a href="' + u + '"' + (u[0] === '/' ? '' : ' rel="noopener" target="_blank"') + '>' + a + '</a>');
+  return s;
+}
+function gmImgUrl(f) { return '/haberler/gorsel/' + f; }
+function gmBody(a, imgUrl) {
+  imgUrl = imgUrl || gmImgUrl;
+  const out = [];
+  for (let blk of String(a.body || '').replace(/\r/g, '').split(/\n{2,}/)) {
+    blk = blk.trim(); if (!blk) continue;
+    let m;
+    if ((m = blk.match(/^\{\{img:(\d+)\}\}$/))) {
+      const im = (a.images || [])[+m[1] - 1];
+      if (im) out.push('<figure><img src="' + gmEsc(imgUrl(im.f)) + '" alt="' + gmEsc(im.alt || '') + '" width="' + (im.w || 1200) + '" height="' + (im.h || 675) + '" loading="lazy">' + (im.alt ? '<figcaption>' + gmEsc(im.alt) + '</figcaption>' : '') + '</figure>');
+    } else if (/^### /.test(blk)) out.push('<h3>' + gmInline(blk.slice(4)) + '</h3>');
+    else if (/^## /.test(blk)) out.push('<h2>' + gmInline(blk.slice(3)) + '</h2>');
+    else if (blk.split('\n').every(l => /^- /.test(l))) out.push('<ul>' + blk.split('\n').map(l => '<li>' + gmInline(l.slice(2)) + '</li>').join('') + '</ul>');
+    else out.push('<p>' + blk.split('\n').map(gmInline).join('<br>') + '</p>');
+  }
+  return out.join('\n');
+}
+function gmPlain(a) { return String(a.body || '').replace(/\{\{img:\d+\}\}/g, ' ').replace(/[#*\[\]()]/g, ' ').replace(/\s+/g, ' ').trim(); }
+function gmDesc(a) { const d = (a.desc || '').trim() || gmPlain(a); return d.length > 200 ? d.slice(0, 197).replace(/\s+\S*$/, '') + '...' : d; }
+function gmDate(iso) { try { return new Date(iso).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return iso; } }
+const GM_CSS = ':root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#060b16;color:#e8eef7;font:16px/1.7 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}a{color:#5eb6ff}'
+  + '.top{position:sticky;top:0;z-index:5;background:rgba(6,11,22,.92);backdrop-filter:blur(8px);border-bottom:1px solid rgba(255,255,255,.08)}.top div{max-width:1000px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px}'
+  + '.top img{width:40px;height:40px;border-radius:10px;display:block}.top b{font-size:18px;letter-spacing:.2px;color:#fff}.top a.b{color:#fff;text-decoration:none;display:flex;align-items:center;gap:10px}.top .sp{flex:1}.top a.m{font-size:13px;text-decoration:none;color:#cfe6ff;border:1px solid rgba(255,255,255,.18);padding:7px 12px;border-radius:999px}'
+  + 'main{max-width:760px;margin:0 auto;padding:26px 16px 60px}main.w{max-width:1000px}.cat{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#7cc4ff;background:rgba(56,152,255,.14);padding:3px 10px;border-radius:999px}'
+  + 'h1{font-size:clamp(26px,5vw,38px);line-height:1.2;margin:12px 0 10px}h2{font-size:24px;margin:30px 0 8px}h3{font-size:19px;margin:24px 0 6px}.meta{color:#93a3b8;font-size:14px;margin-bottom:18px}.lead{font-size:18px;color:#c9d6e6}'
+  + 'figure{margin:20px 0}figure img{width:100%;height:auto;border-radius:14px;display:block;background:#0e1626}figcaption{font-size:13px;color:#93a3b8;margin-top:6px}p,ul{margin:0 0 16px}li{margin:4px 0}'
+  + '.cta{margin:34px 0 0;padding:16px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}.cta a{background:#2563eb;color:#fff;text-decoration:none;padding:9px 16px;border-radius:10px;font-weight:600;font-size:14px}'
+  + '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px;margin-top:18px}.card{display:block;color:inherit;text-decoration:none;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:16px;overflow:hidden}.card:hover{background:rgba(255,255,255,.08)}'
+  + '.card img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#0e1626}.card div{padding:14px 16px 16px}.card h2{font-size:18px;line-height:1.3;margin:8px 0 6px}.card p{font-size:14px;color:#aebccd;margin:0 0 8px}.card time{font-size:12.5px;color:#7e8ea4}.empty{color:#93a3b8;padding:40px 0}'
+  + 'footer{max-width:1000px;margin:0 auto;padding:0 16px 40px;color:#6f7f95;font-size:13px}';
+function gmHead(title, desc, canon, extra) {
+  return '<!DOCTYPE html>\n<html lang="tr">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<title>' + gmEsc(title) + '</title>\n<meta name="description" content="' + gmEsc(desc) + '">\n<link rel="canonical" href="' + gmEsc(canon) + '">\n<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">\n<meta name="theme-color" content="#060b16">\n<link rel="icon" href="/favicon.ico" sizes="any">\n<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">\n<link rel="alternate" type="application/rss+xml" title="GakMedia" href="/haberler/rss.xml">\n' + (extra || '') + '<style>' + GM_CSS + '</style>\n</head>\n<body>\n'
+    + '<header class="top"><div><a class="b" href="/haberler/"><img src="/haberler/gakmedia-logo.png" alt="GakMedia" width="40" height="40"><b>GakMedia</b></a><span class="sp"></span><a class="m" href="/">GakMaps haritası</a></div></header>\n';
+}
+function gmUrl(a) { return GM_SITE + '/haberler/' + a.slug + '/'; }
+function gmArticle(a, opt) {
+  opt = opt || {}; const imgUrl = opt.imgUrl || gmImgUrl;
+  const url = gmUrl(a), desc = gmDesc(a), cover = a.cover ? GM_SITE + gmImgUrl(a.cover.f) : '';
+  const org = /gakmedia|merkez|editör|editor|ekibi/i.test(a.author || '');
+  const ld = { '@context': 'https://schema.org', '@type': 'NewsArticle', mainEntityOfPage: { '@type': 'WebPage', '@id': url }, headline: String(a.title).slice(0, 110), description: desc, image: cover ? [cover] : undefined, datePublished: a.pub, dateModified: a.mod || a.pub, author: [{ '@type': org ? 'Organization' : 'Person', name: a.author || 'GakMedia Haber Merkezi' }], publisher: { '@type': 'Organization', name: GM_PUB, logo: { '@type': 'ImageObject', url: GM_SITE + '/haberler/gakmedia-logo.png' } }, articleSection: a.cat || undefined, inLanguage: 'tr' };
+  const extra = '<meta property="og:type" content="article">\n<meta property="og:site_name" content="GakMedia">\n<meta property="og:title" content="' + gmEsc(a.title) + '">\n<meta property="og:description" content="' + gmEsc(desc) + '">\n<meta property="og:url" content="' + gmEsc(url) + '">\n' + (cover ? '<meta property="og:image" content="' + gmEsc(cover) + '">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="twitter:image" content="' + gmEsc(cover) + '">\n' : '') + '<meta property="article:published_time" content="' + gmEsc(a.pub) + '">\n<meta property="article:modified_time" content="' + gmEsc(a.mod || a.pub) + '">\n<script type="application/ld+json">' + JSON.stringify(ld).replace(/</g, '\\u003c') + '<\/script>\n';
+  return gmHead(a.title + ' | GakMedia', desc, url, extra)
+    + '<main>\n<article>\n' + (a.cat ? '<span class="cat">' + gmEsc(a.cat) + '</span>\n' : '') + '<h1>' + gmEsc(a.title) + '</h1>\n<div class="meta">' + gmEsc(a.author || 'GakMedia Haber Merkezi') + ' · <time datetime="' + gmEsc(a.pub) + '">' + gmEsc(gmDate(a.pub)) + '</time>' + (a.mod && a.mod !== a.pub ? ' · Güncelleme: ' + gmEsc(gmDate(a.mod)) : '') + '</div>\n'
+    + (a.cover ? '<figure><img src="' + gmEsc(imgUrl(a.cover.f)) + '" alt="' + gmEsc(a.cover.alt || a.title) + '" width="' + (a.cover.w || 1200) + '" height="' + (a.cover.h || 675) + '" fetchpriority="high">' + (a.cover.alt ? '<figcaption>' + gmEsc(a.cover.alt) + '</figcaption>' : '') + '</figure>\n' : '')
+    + gmBody(a, imgUrl) + '\n</article>\n<div class="cta"><span>Haberdeki durumu canlı haritada gör</span><a href="/">GakMaps haritasını aç</a></div>\n<p style="margin-top:22px"><a href="/haberler/">&larr; Tüm haberler</a></p>\n</main>\n<footer>&copy; GakMedia · GakMaps</footer>\n</body>\n</html>\n';
+}
+function gmSorted(list) { return list.slice().sort((x, y) => new Date(y.pub) - new Date(x.pub)); }
+function gmIndex(list) {
+  const L = gmSorted(list);
+  const cards = L.map(a => '<a class="card" href="/haberler/' + gmEsc(a.slug) + '/">' + (a.cover ? '<img src="' + gmEsc(gmImgUrl(a.cover.f)) + '" alt="' + gmEsc(a.cover.alt || a.title) + '" width="' + (a.cover.w || 1200) + '" height="' + (a.cover.h || 675) + '" loading="lazy">' : '') + '<div>' + (a.cat ? '<span class="cat">' + gmEsc(a.cat) + '</span>' : '') + '<h2>' + gmEsc(a.title) + '</h2><p>' + gmEsc(gmDesc(a)) + '</p><time datetime="' + gmEsc(a.pub) + '">' + gmEsc(gmDate(a.pub)) + '</time></div></a>').join('\n');
+  return gmHead('GakMedia: Hava Durumu Haberleri', 'GakMedia hava durumu haberleri, uyarılar ve GakMaps harita yorumları.', GM_SITE + '/haberler/', '')
+    + '<main class="w">\n<h1>GakMedia Haberler</h1>\n<p class="lead">Hava durumu haberleri, uyarılar ve harita yorumları.</p>\n' + (L.length ? '<div class="grid">\n' + cards + '\n</div>' : '<p class="empty">Henüz haber yok.</p>') + '\n</main>\n<footer>&copy; GakMedia · GakMaps</footer>\n</body>\n</html>\n';
+}
+const gmX = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function gmNewsSitemap(list, now) {
+  now = now || Date.now();
+  const L = gmSorted(list).filter(a => now - new Date(a.pub).getTime() < 48 * 3600e3);
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">\n' + L.map(a => '  <url><loc>' + gmX(gmUrl(a)) + '</loc><news:news><news:publication><news:name>' + GM_PUB + '</news:name><news:language>tr</news:language></news:publication><news:publication_date>' + gmX(a.pub) + '</news:publication_date><news:title>' + gmX(a.title) + '</news:title></news:news></url>').join('\n') + (L.length ? '\n' : '') + '</urlset>\n';
+}
+function gmSitemap(list) {
+  const L = gmSorted(list);
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>' + GM_SITE + '/haberler/</loc>' + (L[0] ? '<lastmod>' + gmX((L[0].mod || L[0].pub).slice(0, 10)) + '</lastmod>' : '') + '<changefreq>hourly</changefreq></url>\n' + L.map(a => '  <url><loc>' + gmX(gmUrl(a)) + '</loc><lastmod>' + gmX((a.mod || a.pub).slice(0, 10)) + '</lastmod></url>').join('\n') + (L.length ? '\n' : '') + '</urlset>\n';
+}
+function gmRss(list) {
+  const L = gmSorted(list).slice(0, 30);
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>GakMedia</title><link>' + GM_SITE + '/haberler/</link><description>GakMedia hava durumu haberleri</description><language>tr</language>\n' + L.map(a => '<item><title>' + gmX(a.title) + '</title><link>' + gmX(gmUrl(a)) + '</link><guid>' + gmX(gmUrl(a)) + '</guid><pubDate>' + new Date(a.pub).toUTCString() + '</pubDate><description>' + gmX(gmDesc(a)) + '</description>' + (a.cover ? '<enclosure url="' + gmX(GM_SITE + gmImgUrl(a.cover.f)) + '" type="image/jpeg" length="0"/>' : '') + '</item>').join('\n') + '\n</channel></rss>\n';
+}
+
+</script>
+<script>
+const OWNER = 'blucochin-sys', REPO = 'gakmaps-data', BR = 'main', API = 'https://api.github.com/repos/' + OWNER + '/' + REPO;
+const $ = id => document.getElementById(id);
+const P = { json: 'app/haberler__haberler.json', idx: 'app/haberler__index.html', rss: 'app/haberler__rss.xml', sm: 'app/haberler__sitemap.xml', nsm: 'app/haberler__news-sitemap.xml', art: s => 'app/haberler__' + s + '__index.html', img: f => 'app/haberler__gorsel__' + f };
+let LIST = [], cur = null, cover = null, imgs = [];
+const tok = () => { try { return localStorage.getItem('gm_tok') || ''; } catch (e) { return ''; } };
+const say = (id, m, c) => { const e = $(id); e.textContent = m; e.className = 'st ' + (c || ''); };
+async function gh(path, opt) {
+  opt = opt || {}; const r = await fetch(API + path, { method: opt.method || 'GET', headers: { 'Authorization': 'Bearer ' + tok(), 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: opt.body ? JSON.stringify(opt.body) : undefined, cache: 'no-store' });
+  const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) {}
+  if (!r.ok) { const e = new Error((j && j.message) || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+  return j;
+}
+const u8 = b64 => decodeURIComponent(escape(atob(b64.replace(/\n/g, ''))));
+async function loadList() {
+  try { const f = await gh('/contents/' + P.json + '?ref=' + BR); LIST = JSON.parse(u8(f.content) || '[]'); }
+  catch (e) { if (e.status === 404) LIST = []; else { $('list').textContent = 'Liste okunamadı: ' + e.message; return false; } }
+  renderList(); return true;
+}
+function renderList() {
+  const L = gmSorted(LIST);
+  $('list').innerHTML = L.length ? '' : 'Henüz haber yok.';
+  for (const a of L) {
+    const d = document.createElement('div'); d.className = 'it';
+    d.innerHTML = '<span><b></b><small></small></span><button class="g">Düzenle</button><button class="r">Sil</button>';
+    d.querySelector('b').textContent = a.title; d.querySelector('small').textContent = gmDate(a.pub) + ' · /haberler/' + a.slug + '/';
+    d.querySelector('.g').onclick = () => edit(a.slug); d.querySelector('.r').onclick = () => del(a.slug);
+    $('list').appendChild(d);
+  }
+}
+const toB64 = blob => new Promise(r => { const f = new FileReader(); f.onload = () => r(String(f.result).split(',')[1]); f.readAsDataURL(blob); });
+async function prep(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); let w = bmp.width, h = bmp.height; const M = 1600;
+  if (w > M) { h = Math.round(h * M / w); w = M; }
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(bmp, 0, 0, w, h);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .86));
+  return { w, h, b64: await toB64(blob), url: URL.createObjectURL(blob) };
+}
+const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+function istNow() { return new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 16); }
+function setCover(c) { cover = c; const t = $('coverThumb'); if (c) { t.src = c.url || gmImgUrl(c.f); t.style.display = 'block'; $('coverInfo').textContent = c.w + ' x ' + c.h + ' piksel' + (c.w < 1200 ? ' (Google Keşfet için 1200 piksel genişlik önerilir)' : ''); } else { t.style.display = 'none'; $('coverInfo').textContent = ''; } }
+function renderIms() { $('imList').textContent = imgs.length ? 'Metin görselleri: ' + imgs.map((m, i) => '{{img:' + (i + 1) + '}} ' + (m.alt || '')).join(' · ') : ''; }
+function resetForm() { cur = null; setCover(null); imgs = []; renderIms(); for (const k of ['title', 'cat', 'desc', 'body', 'coverAlt']) $(k).value = ''; $('pub').value = istNow(); $('author').value = (function () { try { return localStorage.getItem('gm_author'); } catch (e) { return ''; } })() || 'GakMedia Haber Merkezi'; $('formTitle').textContent = '2. Yeni haber'; $('coverFile').value = ''; }
+function edit(slug) {
+  const a = LIST.find(x => x.slug === slug); if (!a) return; cur = a;
+  $('title').value = a.title; $('cat').value = a.cat || ''; $('desc').value = a.desc || ''; $('body').value = a.body || ''; $('author').value = a.author || ''; $('pub').value = a.pub.slice(0, 16); $('coverAlt').value = a.cover ? (a.cover.alt || '') : '';
+  setCover(a.cover ? Object.assign({}, a.cover) : null); imgs = (a.images || []).map(m => Object.assign({}, m)); renderIms(); $('formTitle').textContent = 'Haberi düzenle: ' + a.title; window.scrollTo(0, 0);
+}
+$('coverFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const p = await prep(f); setCover({ f: null, w: p.w, h: p.h, b64: p.b64, url: p.url }); } catch (er) { say('st', 'Görsel okunamadı: ' + er.message, 'er'); } };
+$('bI').onclick = () => $('imgFile').click();
+$('imgFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const p = await prep(f); imgs.push({ f: null, w: p.w, h: p.h, b64: p.b64, url: p.url, alt: '' }); const t = $('body'), s = t.selectionStart || t.value.length, tag = '\n\n{{img:' + imgs.length + '}}\n\n'; t.value = t.value.slice(0, s) + tag + t.value.slice(s); renderIms(); } catch (er) { say('st', 'Görsel okunamadı: ' + er.message, 'er'); } e.target.value = ''; };
+const wrap = (a, b, ph) => { const t = $('body'), s = t.selectionStart, e = t.selectionEnd, sel = t.value.slice(s, e) || ph; t.value = t.value.slice(0, s) + a + sel + b + t.value.slice(e); t.focus(); };
+$('bH').onclick = () => wrap('\n\n## ', '\n\n', 'Ara başlık'); $('bB').onclick = () => wrap('**', '**', 'kalın'); $('bL').onclick = () => { const u = prompt('Bağlantı adresi (https://... ya da /...)', 'https://'); if (u) wrap('[', '](' + u + ')', 'bağlantı metni'); };
+function collect(prev) {
+  const title = $('title').value.trim(); if (!title) throw new Error('Başlık boş.'); if (!$('body').value.trim()) throw new Error('Haber metni boş.');
+  let slug = prev ? prev.slug : gmSlug(title); if (!prev) { let n = 2, s0 = slug; while (LIST.some(x => x.slug === slug)) slug = s0 + '-' + n++; }
+  const pub = ($('pub').value || istNow()).slice(0, 16) + ':00+03:00', nowIso = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 19) + '+03:00';
+  const a = { slug, title, desc: $('desc').value.trim(), cat: $('cat').value.trim(), author: $('author').value.trim() || 'GakMedia Haber Merkezi', pub, mod: prev ? nowIso : pub, body: $('body').value, images: [], cover: null };
+  if (cover) { const f = cover.f || (slug + '-kapak-' + rid() + '.jpg'); a.cover = { f, w: cover.w, h: cover.h, alt: $('coverAlt').value.trim() }; a._new = (a._new || []); if (!cover.f) a._new.push({ f, b64: cover.b64 }); }
+  imgs.forEach((m, i) => { const f = m.f || (slug + '-' + (i + 1) + '-' + rid() + '.jpg'); a.images.push({ f, w: m.w, h: m.h, alt: m.alt || '' }); if (!m.f) { a._new = a._new || []; a._new.push({ f, b64: m.b64 }); } });
+  return a;
+}
+$('bPrev').onclick = () => {
+  try { const a = collect(cur), map = {}; if (cover && !cover.f) map[a.cover.f] = cover.url; imgs.forEach((m, i) => { if (!m.f) map[a.images[i].f] = m.url; }); if (cover && cover.f) map[cover.f] = gmImgUrl(cover.f); imgs.forEach((m, i) => { if (m.f) map[m.f] = gmImgUrl(m.f); });
+    const html = gmArticle(a, { imgUrl: f => map[f] || gmImgUrl(f) }); window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })), '_blank'); say('st', ''); } catch (e) { say('st', e.message, 'er'); }
+};
+$('bNew').onclick = resetForm;
+async function commit(files, message) {
+  for (let t = 0; t < 3; t++) {
+    try {
+      const ref = await gh('/git/ref/heads/' + BR), head = ref.object.sha, cm = await gh('/git/commits/' + head), tree = [];
+      for (const f of files) {
+        if (f.del) { tree.push({ path: f.path, mode: '100644', type: 'blob', sha: null }); continue; }
+        const b = await gh('/git/blobs', { method: 'POST', body: f.b64 ? { content: f.b64, encoding: 'base64' } : { content: f.text, encoding: 'utf-8' } });
+        tree.push({ path: f.path, mode: '100644', type: 'blob', sha: b.sha });
+      }
+      const nt = await gh('/git/trees', { method: 'POST', body: { base_tree: cm.tree.sha, tree } });
+      const nc = await gh('/git/commits', { method: 'POST', body: { message, tree: nt.sha, parents: [head] } });
+      await gh('/git/refs/heads/' + BR, { method: 'PATCH', body: { sha: nc.sha } });
+      return nc.sha;
+    } catch (e) { if (t < 2 && (e.status === 409 || e.status === 422)) continue; throw e; }
+  }
+}
+function indexFiles(list, now) { return [{ path: P.json, text: JSON.stringify(list, null, 1) }, { path: P.idx, text: gmIndex(list) }, { path: P.rss, text: gmRss(list) }, { path: P.sm, text: gmSitemap(list) }, { path: P.nsm, text: gmNewsSitemap(list, now) }]; }
+const clean = a => { const c = Object.assign({}, a); delete c._new; return c; };
+$('bPub').onclick = async () => {
+  if (!tok()) { say('st', 'Önce 1. adımda GitHub anahtarını kaydet.', 'er'); return; }
+  $('bPub').disabled = true; say('st', 'Yayınlanıyor...');
+  try {
+    if (!(await loadList())) throw new Error('Haber listesi okunamadı.');
+    const prev = cur ? LIST.find(x => x.slug === cur.slug) : null, a = collect(prev), files = [];
+    const L = LIST.filter(x => x.slug !== a.slug).concat([clean(a)]);
+    for (const n of (a._new || [])) files.push({ path: P.img(n.f), b64: n.b64 });
+    files.push({ path: P.art(a.slug), text: gmArticle(a) });
+    if (prev) { const keep = new Set([a.cover && a.cover.f].concat(a.images.map(m => m.f))); for (const m of [prev.cover].concat(prev.images || [])) if (m && m.f && !keep.has(m.f)) files.push({ path: P.img(m.f), del: true }); }
+    files.push(...indexFiles(L));
+    try { localStorage.setItem('gm_author', a.author); } catch (e) {}
+    await commit(files, 'haber: ' + a.title.slice(0, 60));
+    say('st', 'Yayınlandı. Yayına geçişi 15-30 dakika sürebilir.\nAdres: https://gakmap.online/haberler/' + a.slug + '/', 'ok'); await loadList(); resetForm();
+  } catch (e) { say('st', 'Hata: ' + e.message + (e.status === 401 || e.status === 403 || e.status === 404 ? '\nAnahtar geçersiz ya da yetkisi yok (Contents: Read and write, gakmaps-data).' : ''), 'er'); }
+  $('bPub').disabled = false;
+};
+async function del(slug) {
+  const a = LIST.find(x => x.slug === slug); if (!a || !confirm('"' + a.title + '" silinsin mi? Geri alınamaz.')) return;
+  try { say('st', 'Siliniyor...'); await loadList(); const L = LIST.filter(x => x.slug !== slug), files = [{ path: P.art(slug), del: true }]; for (const m of [a.cover].concat(a.images || [])) if (m && m.f) files.push({ path: P.img(m.f), del: true }); files.push(...indexFiles(L)); await commit(files, 'haber silindi: ' + a.title.slice(0, 60)); say('st', 'Silindi. Sitede kalkması 15-30 dakika sürebilir.', 'ok'); await loadList(); } catch (e) { say('st', 'Hata: ' + e.message, 'er'); }
+}
+$('bAll').onclick = async () => {
+  if (!tok()) { say('st', 'Önce anahtarı kaydet.', 'er'); return; }
+  try { say('st', 'Yeniden oluşturuluyor...'); await loadList(); const files = LIST.map(a => ({ path: P.art(a.slug), text: gmArticle(a) })); files.push(...indexFiles(LIST)); await commit(files, 'haber sayfaları yeniden olusturuldu'); say('st', 'Tamam. Sitede görünmesi 15-30 dakika sürebilir.', 'ok'); } catch (e) { say('st', 'Hata: ' + e.message, 'er'); }
+};
+$('tokSave').onclick = async () => {
+  const v = $('tok').value.trim(); if (!v) return; try { localStorage.setItem('gm_tok', v); } catch (e) { say('tokSt', 'Bu tarayıcı anahtarı saklayamıyor.', 'er'); return; }
+  try { const r = await gh(''); if (!r.permissions || !r.permissions.push) throw new Error('Bu anahtarın yazma yetkisi yok.'); say('tokSt', 'Bağlantı tamam.', 'ok'); $('tok').value = ''; await loadList(); } catch (e) { say('tokSt', 'Olmadı: ' + e.message, 'er'); }
+};
+resetForm();
+if (tok()) { say('tokSt', 'Anahtar kayıtlı.', 'ok'); loadList(); } else $('list').textContent = 'Önce anahtarı kaydet.';
+</script>
+</body>
+</html>

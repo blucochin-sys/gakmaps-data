@@ -2,3 +2,5 @@ User-agent: *
 Allow: /
 
 Sitemap: https://gakmap.online/sitemap.xml
+Sitemap: https://gakmap.online/haberler/sitemap.xml
+Sitemap: https://gakmap.online/haberler/news-sitemap.xml
