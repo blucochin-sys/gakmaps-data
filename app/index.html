@@ -241,7 +241,7 @@ a.hubcard{text-decoration:none;color:inherit}
 #gkWm b{font-size:19px;font-weight:800;letter-spacing:.3px;color:transparent;background:linear-gradient(100deg,#e8f2ff 0%,#e8f2ff 38%,#2dd4ff 50%,#e8f2ff 62%,#e8f2ff 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;animation:gkWmS 5s linear infinite;text-shadow:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.65))}
 @keyframes gkWmS{from{background-position:130% 0}to{background-position:-130% 0}}
 @keyframes gkWmP{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.1);opacity:1}}
-@media(max-width:760px){#gkWm{bottom:calc(var(--bottombar-h) + 6px)}#gkWm img{width:21px;height:21px}#gkWm b{font-size:15px}}
+@media(max-width:760px){#gkWm{bottom:calc(var(--bottombar-h) + 40px)}#gkWm img{width:21px;height:21px}#gkWm b{font-size:15px}}
 @media(prefers-reduced-motion:reduce){#gkWm img,#gkWm b{animation:none}}
 /* ================= RESPONSIVE ================= */
 @media(max-width:760px){
@@ -979,6 +979,7 @@ body.rtl #menuPanel img.fl{margin-right:0;margin-left:8px}
 /* v29 */
 #loader{display:none!important}
 #bottombar{background:#060b16!important;backdrop-filter:none!important}
+@media(max-width:760px){#bottombar{background:linear-gradient(0deg,rgba(6,11,22,.9),rgba(6,11,22,.5))!important;backdrop-filter:blur(5px)!important}}   /* telefon: harita alt çubuğun arkasına uzanır */
 #mapType{position:fixed;left:14px;top:calc(var(--topbar-h) + 14px);z-index:820;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 #mapTypeBtn{display:flex;align-items:center;gap:7px;padding:8px 12px;border-radius:12px;background:#0b1220;border:1px solid var(--bd);color:var(--tx);font-size:12.5px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 #mapTypeBtn svg{width:16px;height:16px}
