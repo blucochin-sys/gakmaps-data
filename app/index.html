@@ -3802,7 +3802,7 @@ const GLForecastLayer = L.Layer.extend({
   },
   _updateMask: function (world, org, size, dpr, lakes) {
     // v12: maske, görünür alanın etrafında pay bırakılarak bir kez çizilir ve GPU'ya bir kez yüklenir; kaydırmada yalnızca kaydırma değeri (uniform) değişir.
-    const zoom = this._zc ? this._zc.z0 : this._map.getZoom(), lk = !!(lakes && LAND && hiGeoState === 2), gl = this._gl, low = !!this._zm;   // v22: Leaflet 1.9 zoomanim sonrası getZoom() hedef düzeye atlar; yakınlaştırma karesinde maske başlangıç düzeyinde çizilmeli
+    const zoom = this._zc ? this._zc.z0 : this._map.getZoom(), lk = !!(lakes && LAND && hiGeoState === 2 && zoom < 10), gl = this._gl, low = !!this._zm;   // v22: Leaflet 1.9 zoomanim sonrası getZoom() hedef düzeye atlar; yakınlaştırma karesinde maske başlangıç düzeyinde çizilmeli
     if (low) this._qLow = true;
     const base = [zoom, LAND ? LAND.polys.length : 0, lk ? 1 : 0, low ? 'L' : 'H'].join('|'), ver = BM.ver + '|' + BM.bad, key = base + '|' + ver;
     const R = this._mr, inside = R && org.x >= R.x0 && org.y >= R.y0 && org.x + size.x <= R.x0 + R.w && org.y + size.y <= R.y0 + R.h;
