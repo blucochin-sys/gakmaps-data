@@ -72,12 +72,12 @@ FIELDS = {
     "pm10":   dict(unit="µg/m³", scale=10, off=0,    grid=0.5, src="gefs",  mean=(0.5, 220),   prio=78),
     # v29: yeni katmanlar (düşük öncelik: bütçe aşılırsa önce bunlar atılır, mevcut katmanlar etkilenmez)
     "dew":    dict(unit="°C",   scale=10,  off=1000, grid=0.5, src="ecmwf", mean=(-25, 20),    prio=56),
-    "rh":     dict(unit="%",    scale=10,  off=0,    grid=0.5, src="ecmwf", mean=(40, 95),     prio=55),
-    "tcc":    dict(unit="%",    scale=1,   off=0,    grid=0.5, src="ecmwf", mean=(30, 90),     prio=54),
+    "rh":     dict(unit="%",    scale=10,  off=0,    grid=1.0, src="ecmwf", mean=(40, 95),     prio=55),
+    "tcc":    dict(unit="%",    scale=1,   off=0,    grid=1.0, src="ecmwf", mean=(30, 90),     prio=54),
     "cape":   dict(unit="J/kg", scale=1,   off=0,    grid=0.5, src="ecmwf", mean=(5, 1500),    prio=57),
     # v31: model başlangıcından itibaren toplam yağış (mm) ve toplam kar (cm, 10:1); en düşük öncelik
-    "tpacc":  dict(unit="mm",   scale=10,  off=0,    grid=0.5, src="ecmwf", mean=(0, 300),     prio=53),
-    "sfacc":  dict(unit="cm",   scale=10,  off=0,    grid=0.5, src="ecmwf", mean=(0, 100),     prio=52),
+    "tpacc":  dict(unit="mm",   scale=10,  off=0,    grid=1.0, src="ecmwf", mean=(0, 300),     prio=53),
+    "sfacc":  dict(unit="cm",   scale=10,  off=0,    grid=1.0, src="ecmwf", mean=(0, 100),     prio=52),
 }
 ATTRIB = {
     "ecmwf": "ECMWF IFS 0.25° açık veri (CC BY 4.0)",
@@ -648,6 +648,7 @@ def build_gefs(now, workers):
 # Birleştirme ve yazma
 # ---------------------------------------------------------------------------
 def finish(out, produced, now, max_mb):
+    max_mb = max(max_mb, 200.0)   # v35: düşük öncelikli alanlar (rh, tcc, tpacc, sfacc) bütçe yüzünden sessizce atılıyordu
     """produced: {alan: (run, {adım: dizi})} -> manifest. Kontrolden geçmeyen alan yazılmaz; bütçe aşılırsa düşük öncelikliler atılır."""
     entries = {}
     for key, (run, grids) in produced.items():
