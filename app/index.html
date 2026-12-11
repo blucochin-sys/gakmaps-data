@@ -1392,7 +1392,17 @@ async function initGLBase() {
       mm.on('style.load', () => { GLB.mask = mm; try { forecastLayer && forecastLayer._draw && map.hasLayer(forecastLayer) && forecastLayer._draw(); } catch (_) {} });
       mm.on('idle', () => { if (GLB.maskPend) { GLB.maskPend = false; try { forecastLayer && forecastLayer._draw && map.hasLayer(forecastLayer) && forecastLayer._draw(); } catch (_) {} } });
     } catch (e) { console.warn('glmask:', e); }
-    const sync = () => { try { const c = map.getCenter(), z = map.getZoom() - 1; for (const m of GLB.maps) { const ct = m.getContainer(), cv = m.getCanvas(); if (ct.clientWidth && (parseInt(cv.style.width) !== ct.clientWidth || parseInt(cv.style.height) !== ct.clientHeight)) m.resize(); m.jumpTo({ center: [c.lng, c.lat], zoom: z }); if (m.redraw) m.redraw(); } } catch (_) {} }; // redraw: ayni karede senkron cizim, kayma olmaz
+    const seamMask = () => {   // ±180° boylamında okyanus poligonunun kenar çizgisi görünür; o ince şeritte katmanı gizle
+      try {
+        const W = map.getSize().x, xs = [];
+        for (let k = -4; k <= 4; k++) { const x = map.latLngToContainerPoint([0, 180 + 360 * k]).x; if (x > -4 && x < W + 4) xs.push(x); }
+        const el = document.getElementById('glover'); if (!el) return;
+        let v = '';
+        if (xs.length) { const st = []; let prev = 0; for (const x of xs) { const a0 = (x - 2.5).toFixed(1), a1 = (x + 2.5).toFixed(1); st.push('#000 ' + prev + 'px ' + a0 + 'px', 'transparent ' + a0 + 'px ' + a1 + 'px'); prev = a1; } st.push('#000 ' + prev + 'px 100%'); v = 'linear-gradient(90deg,' + st.join(',') + ')'; }
+        if (el.__sm !== v) { el.__sm = v; el.style.webkitMaskImage = v; el.style.maskImage = v; }
+      } catch (_) {}
+    };
+    const sync = () => { seamMask(); try { const c = map.getCenter(), z = map.getZoom() - 1; for (const m of GLB.maps) { const ct = m.getContainer(), cv = m.getCanvas(); if (ct.clientWidth && (parseInt(cv.style.width) !== ct.clientWidth || parseInt(cv.style.height) !== ct.clientHeight)) m.resize(); m.jumpTo({ center: [c.lng, c.lat], zoom: z }); if (m.redraw) m.redraw(); } } catch (_) {} }; // redraw: ayni karede senkron cizim, kayma olmaz
     map.on('move zoom viewreset moveend zoomend', sync);
     map.on('resize', () => { for (const m of GLB.maps) m.resize(); sync(); });
     window.addEventListener('resize', () => { for (const m of GLB.maps) m.resize(); sync(); });
