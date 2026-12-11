@@ -988,6 +988,10 @@ body.rtl #menuPanel img.fl{margin-right:0;margin-left:8px}
 .mbtn.gkw{border-color:rgba(45,212,255,.45)}
 body:not(.gkw-live) .mbtn.gkw{display:none}
 .mbtn.gkw b.nw{font-size:9.5px;padding:1px 6px;border-radius:999px;background:var(--grad);color:#fff;margin-left:2px}
+
+/* v32: deniz katmanları (dalga, ölü dalga, deniz suyu sıcaklığı) açıkken uydu/altlık kontrastı */
+body.sea-layer .base-tiles { filter: brightness(.78) saturate(.82); }
+body.sea-layer .label-tiles, body.sea-layer .leaflet-marker-pane, body.sea-layer .leaflet-tooltip-pane { filter: none; }
 </style>
 </head>
 <body>
@@ -4112,6 +4116,7 @@ function togglePlay() {
 function setLayer(key) {
   try { if (AUX.man && !layerReady(key)) { toast('Bu katmanın verisi bir sonraki veri güncellemesinde gelecek.'); key = 'wind'; } } catch (_) {}
   state.layer = key;
+  try { document.body.classList.toggle('sea-layer', key === 'wave' || key === 'swell' || key === 'swell1' || key === 'swell2' || key === 'swellp' || key === 'sst'); } catch (_) {}   // v32: deniz katmanlarında altlık biraz kısılır, yazılar üstte kalır
   if (key === 'wave' && state.gset !== 'ecmwf') {                  // gerçek dalga verisi yalnızca ECMWF'de var
     setModel('ecmwf', true);
     gribNotice("Dalga verisi yalnızca ECMWF IFS modelinde var; ECMWF'ye geçildi.", 5200);
