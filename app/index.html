@@ -1362,10 +1362,22 @@ async function initGLBase() {
     const baseLayers = st.layers.filter(l => !isSym(l) && !isBnd(l));
     const bnd = st.layers.filter(isBnd);
     const coast = { id: 'gk-coast', type: 'line', source: src, 'source-layer': 'water', paint: { 'line-color': '#b4bfd0', 'line-opacity': .85, 'line-width': ['interpolate', ['linear'], ['zoom'], 0, .5, 5, .9, 10, 1.3, 16, 2] } };
-    const overLayers = [...bnd, coast, ...st.layers.filter(isSym)];
+    const dupLbl = l => /^(place_country|water_name)/.test(l.id); // ulke/okyanus adlari initGeoLabels ile cakisiyordu
+    const overLayers = [...bnd, coast, ...st.layers.filter(l => isSym(l) && !dupLbl(l))];
     const gb = mk('glbase', baseLayers), go = mk('glover', overLayers);
     GLB.maps = [gb, go];
-    const sync = () => { try { const c = map.getCenter(), z = map.getZoom() - 1; for (const m of GLB.maps) m.jumpTo({ center: [c.lng, c.lat], zoom: z }); } catch (_) {} };
+    try {   // dalga/kar/deniz katmanlari icin kara-deniz maskesi: ayni vektor kaynaktan (okyanus = siyah, kara+goller = beyaz); Mapy karolari kullanilmaz
+      const mh = document.createElement('div'); mh.id = 'glmask';
+      mh.style.cssText = 'position:absolute;left:-99999px;top:0;visibility:hidden;pointer-events:none;width:' + cont.clientWidth + 'px;height:' + cont.clientHeight + 'px';
+      cont.appendChild(mh); GLB.mh = mh;
+      const mm = new maplibregl.Map({ container: mh, style: { version: 8, sources: { [src]: st.sources[src] }, layers: [
+        { id: 'k', type: 'background', paint: { 'background-color': '#ffffff' } },
+        { id: 'd', type: 'fill', source: src, 'source-layer': 'water', filter: ['==', ['get', 'class'], 'ocean'], paint: { 'fill-color': '#000000', 'fill-antialias': true } }] },
+        center: [0, 0], zoom: 1, interactive: false, attributionControl: false, fadeDuration: 0, renderWorldCopies: true, pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5) });
+      mm.on('style.load', () => { GLB.mask = mm; try { forecastLayer && forecastLayer._draw && map.hasLayer(forecastLayer) && forecastLayer._draw(); } catch (_) {} });
+      mm.on('idle', () => { if (GLB.maskPend) { GLB.maskPend = false; try { forecastLayer && forecastLayer._draw && map.hasLayer(forecastLayer) && forecastLayer._draw(); } catch (_) {} } });
+    } catch (e) { console.warn('glmask:', e); }
+    const sync = () => { try { const c = map.getCenter(), z = map.getZoom() - 1; for (const m of GLB.maps) { m.jumpTo({ center: [c.lng, c.lat], zoom: z }); if (m.redraw) m.redraw(); } } catch (_) {} }; // redraw: ayni karede senkron cizim, kayma olmaz
     map.on('move zoom viewreset moveend zoomend', sync);
     map.on('resize', () => { for (const m of GLB.maps) m.resize(); sync(); });
     window.addEventListener('resize', () => { for (const m of GLB.maps) m.resize(); sync(); });
@@ -3858,6 +3870,24 @@ const GLForecastLayer = L.Layer.extend({
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   },
+  _updateMaskGL: function (world, org, size) {
+    const mm = GLB.mask, map = this._map, gl = this._gl; if (!mm || !map || !gl) return false;
+    try {
+      const zoom = Math.log2(world / 256), ll = map.options.crs.pointToLatLng(L.point(org.x + size.x / 2, org.y + size.y / 2), zoom), mh = GLB.mh;
+      if (mh && (mh.offsetWidth !== Math.round(size.x) || mh.offsetHeight !== Math.round(size.y))) { mh.style.width = Math.round(size.x) + 'px'; mh.style.height = Math.round(size.y) + 'px'; mm.resize(); }
+      mm.jumpTo({ center: [ll.lng, ll.lat], zoom: zoom - 1 }); mm.redraw();
+      const cv = mm.getCanvas(), mc = this._maskCanvas || (this._maskCanvas = document.createElement('canvas'));
+      if (mc.width !== cv.width || mc.height !== cv.height) { mc.width = cv.width; mc.height = cv.height; }
+      const ctx = mc.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'copy'; ctx.drawImage(cv, 0, 0); ctx.globalCompositeOperation = 'source-over';
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this._texMask);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mc);
+      this._mr = { x0: org.x, y0: org.y, w: size.x, h: size.y }; this._po = { x: org.x, y: org.y };
+      this._maskKey = ''; this._maskBase = ''; this._maskGen = (this._maskGen || 0) + 1;
+      GLB.maskPend = !mm.areTilesLoaded();
+      return true;
+    } catch (e) { return false; }
+  },
   _updateMask: function (world, org, size, dpr, lakes) {
     // v12: maske, görünür alanın etrafında pay bırakılarak bir kez çizilir ve GPU'ya bir kez yüklenir; kaydırmada yalnızca kaydırma değeri (uniform) değişir.
     const zoom = this._zc ? this._zc.z0 : this._map.getZoom(), lk = !!(lakes && LAND && hiGeoState === 2 && zoom < 10), gl = this._gl, low = !!this._zm;   // v22: Leaflet 1.9 zoomanim sonrası getZoom() hedef düzeye atlar; yakınlaştırma karesinde maske başlangıç düzeyinde çizilmeli
@@ -4018,7 +4048,8 @@ const GLForecastLayer = L.Layer.extend({
     const mkind = mode === 3 ? 'land' : mode === 5 ? 'sea' : (mode >= 8 ? auxMaskKind() : null);
     let mK = 1, mOrg = org, useMask = false;
     if (mkind) {
-      if (V && this._zc) {                                                                    // v21: yakınlaştırma karesinde maske, başlangıç zoom düzeyinde kalır; gölgelendirici ölçekler
+      if (GLB.mask && GLB.on !== undefined && !/[?&]glm=0\b/.test(location.search)) { mK = 1; mOrg = org; useMask = this._updateMaskGL(world, org, size); }
+      else if (V && this._zc) {                                                                    // v21: yakınlaştırma karesinde maske, başlangıç zoom düzeyinde kalır; gölgelendirici ölçekler
         mK = Math.pow(2, this._zc.z0 - V.z); mOrg = { x: org.x * mK, y: org.y * mK };
         useMask = this._updateMask(256 * Math.pow(2, this._zc.z0), mOrg, { x: size.x * mK, y: size.y * mK }, dpr, mkind === 'sea');
       } else useMask = this._updateMask(world, org, size, dpr, mkind === 'sea');
