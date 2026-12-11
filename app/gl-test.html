@@ -43,6 +43,7 @@ const map = new maplibregl.Map({
 map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Veri: ECMWF açık veri (CC BY 4.0)' }));
 map.touchZoomRotate.disableRotation();
 map.keyboard.disableRotation && map.keyboard.disableRotation();
+window.__map = map;                                   // test için dışarıdan erişim
 
 /* ---------- veri ---------- */
 let man = null, grid = null;                           // grid: {rows, cols, minLon, minLat, lonStep, latStep, u, v, wave}
@@ -292,7 +293,7 @@ map.on('style.load', async () => {
     const wc = map.getPaintProperty('water', 'fill-color');
     if (typeof wc === 'string') { const m = wc.match(/[\d.]+/g); if (m && m.length >= 3) baseW = [Math.max(+m[0] / 255, G + .01), Math.max(+m[1] / 255, G + .01), Math.max(+m[2] / 255, G + .01)]; }
     map.setPaintProperty('background', 'background-color', '#000000');
-    map.setPaintProperty('water', 'fill-color', '#ffffff'); map.setPaintProperty('water', 'fill-opacity', 1);
+    map.setPaintProperty('water', 'fill-color', '#ffffff'); map.setPaintProperty('water', 'fill-opacity', 1); map.setPaintProperty('water', 'fill-antialias', false);   // kaplama kenarlarındaki koyu dikiş çizgilerini önler
     const idx = st.layers.findIndex(l => l.id === 'water'), before = st.layers[idx + 1] && st.layers[idx + 1].id;
     map.addLayer(dataLayer, before); map.addLayer(recolorLayer, before);
     S.ready = true;
