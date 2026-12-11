@@ -125,7 +125,7 @@ jobs:
           echo "paket: $AID"
           test -n "$AID"
           OIDC=$(curl -sS --fail -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=github-pages" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://github.com/${{ github.repository_owner }}" \
             | python3 -c "import sys,json; print(json.load(sys.stdin)['value'])")
           gh api -X POST "repos/$REPO/pages/deployments" \
             -F artifact_id="$AID" -f pages_build_version="$GITHUB_SHA" -f oidc_token="$OIDC"
