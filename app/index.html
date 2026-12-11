@@ -2518,7 +2518,7 @@ function bmKick() {
     try { worldLines && worldLines.redraw(); } catch (_) {}
   }, 60);
 }
-const BM_MAPY_KEY = 'tQ4vKnNK_vSmuYsVRytLB1lehv9Zz5pafGEoxjrNmdA', BM_MAPY_Z = 9;   // v33: yakın zoom'da kara/deniz maskesi Mapy.com (OpenStreetMap tabanlı) karolarından
+const BM_MAPY_KEY = 'tQ4vKnNK_vSmuYsVRytLB1lehv9Zz5pafGEoxjrNmdA', BM_MAPY_Z = 8;   // v33: yakın zoom'da kara/deniz maskesi Mapy.com (OpenStreetMap tabanlı) karolarından
 function bmClassifyMapy(bmp, tz) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 256;
   const g = cv.getContext('2d', { willReadFrequently: true });
@@ -2939,7 +2939,7 @@ function layerAlpha(key, v) {
   if (key === 'temp') return .84;
   if (key === 'wind') return clamp(.88 + v / 100 * .06, .88, .94);   // v11v: daha dolgun renk (eskiden .70-.84 saydamdı, kara soluktu)
   if (key === 'gust') return clamp(.88 + v / 120 * .06, .88, .94);
-  if (key === 'wave') return v < .03 ? 0 : clamp(.55 + v / 8 * .35, .5, .92);
+  if (key === 'wave') return clamp(.55 + v / 8 * .35, .5, .92);   // v34b: 0 m dalga da en düşük renkle çizilir (Windy gibi), boşluk kalmaz
   if (key === 'snow') return v < .05 ? 0 : clamp(smooth01(.05, .6, v) * .6 + clamp(v / 12, 0, 1) * .3, 0, .93);   // v11m: toplam yeni kar (cm)
   return smooth01(.1, .22, v) * clamp(.4 + v * .5, .4, .9);                                          // storm / lightning
 }
@@ -4828,10 +4828,22 @@ function setScalePointer(value, info) {
   ptr.style.display = 'block';
   lastPointer = { key, value, info: info || null };
 }
+/* v34b: deniz/kara — GL maskesinden (Mapy/Esri karoları) örneklenir; kaba LAND poligonu körfezde yanlış 'Kara' veriyordu. true=deniz, false=kara, null=bilinmiyor */
+function maskSeaAt(lat, lon) {
+  try {
+    const L = forecastLayer, mc = L && L._maskCanvas, R = L && L._mr; if (!mc || !R || !L._map) return null;
+    const p = L._map.project([lat, lon], L._map.getZoom()), ms = mc.width / R.w, x = Math.floor((p.x - R.x0) * ms), y = Math.floor((p.y - R.y0) * ms);
+    if (x < 0 || y < 0 || x >= mc.width || y >= mc.height) return null;
+    const d = mc.getContext('2d').getImageData(x, y, 1, 1).data; if (d[3] < 128) return null; return d[0] < 128;
+  } catch (e) { return null; }
+}
 function localLayerValue(lat, lon, key) {
   try {
     if (AUXL[key]) return auxValueAt(lat, lon, key);
     if (key === 'wave') {                                                                  // değer ızgaradan, karada gösterme
+      const ms = (typeof map !== 'undefined' && map.getZoom() >= 8) ? maskSeaAt(lat, lon) : null;   // v34b: yakın zoomda maske belirler
+      if (ms === false) return null;
+      if (ms === true) return interpolateDenseValue(lat, lon, 'wave');
       const vl = pointOnLandVec(lat, lon);
       if (vl === true || (vl === null && isLandAt(lat, lon))) return null;
       return interpolateDenseValue(lat, lon, 'wave');
@@ -7564,11 +7576,11 @@ const AUXL = {
     al: () => .88, ticks: [0, 6, 12, 18, 24, 30], fade: 'wave', note: 'Deniz ve büyük göllerin (Van, Tuz, Hazar, Baykal, Büyük Göller...) yüzey sıcaklığı (günlük). Kara üzerinde gösterilmez.' },
   feels: { mode: 8, f: ['fdelta'], derive: 'feels', title: 'Hissedilen sıcaklık', q: 'temp', st: { min: -40, max: 50 }, ramp: RASTER_RAMPS.temp, al: () => .84, ticks: [-30, -20, -10, 0, 10, 20, 30, 40], fade: 'temp',
     note: 'Soğukta rüzgâr etkisi (rüzgâr üşütmesi), sıcakta nem etkisi (ısı indeksi) hesaba katılır.' },
-  swell: { mode: 8, f: ['swth'], title: 'Ölü dalga yüksekliği', q: 'wave', st: { min: 0, max: 10, sqrt: true }, mask: 'sea', ramp: RASTER_RAMPS.wave, al: v => clamp(v / .25, 0, 1) * clamp(.55 + v / 8 * .35, .5, .92), ticks: [0, .5, 1, 2, 3.5, 6, 9], fade: 'wave',
+  swell: { mode: 8, f: ['swth'], title: 'Ölü dalga yüksekliği', q: 'wave', st: { min: 0, max: 10, sqrt: true }, mask: 'sea', ramp: RASTER_RAMPS.wave, al: v => clamp(.55 + v / 8 * .35, .5, .92), ticks: [0, .5, 1, 2, 3.5, 6, 9], fade: 'wave',
     note: 'Uzak fırtınalardan gelen, yerel rüzgârla oluşmayan dalga (toplam ölü dalga).' },
-  swell1: { mode: 8, f: ['sw1h'], title: 'Ölü dalga 1', q: 'wave', st: { min: 0, max: 10, sqrt: true }, mask: 'sea', ramp: RASTER_RAMPS.wave, al: v => clamp(v / .25, 0, 1) * clamp(.55 + v / 8 * .35, .5, .92), ticks: [0, .5, 1, 2, 3.5, 6, 9], fade: 'wave',
+  swell1: { mode: 8, f: ['sw1h'], title: 'Ölü dalga 1', q: 'wave', st: { min: 0, max: 10, sqrt: true }, mask: 'sea', ramp: RASTER_RAMPS.wave, al: v => clamp(.55 + v / 8 * .35, .5, .92), ticks: [0, .5, 1, 2, 3.5, 6, 9], fade: 'wave',
     note: 'Birincil ölü dalga sistemi (en yüksek enerjili).' },
-  swell2: { mode: 8, f: ['sw2h'], title: 'Ölü dalga 2', q: 'wave', st: { min: 0, max: 10, sqrt: true }, mask: 'sea', ramp: RASTER_RAMPS.wave, al: v => clamp(v / .25, 0, 1) * clamp(.55 + v / 8 * .35, .5, .92), ticks: [0, .5, 1, 2, 3.5, 6, 9], fade: 'wave',
+  swell2: { mode: 8, f: ['sw2h'], title: 'Ölü dalga 2', q: 'wave', st: { min: 0, max: 10, sqrt: true }, mask: 'sea', ramp: RASTER_RAMPS.wave, al: v => clamp(.55 + v / 8 * .35, .5, .92), ticks: [0, .5, 1, 2, 3.5, 6, 9], fade: 'wave',
     note: 'İkincil ölü dalga sistemi.' },
   ptype: { mode: 9, f: ['ptype'], near: true, title: 'Yağış türü', q: 'code', st: { min: 0, max: 13 }, ramp: AUX_PT_RAMP, al: v => (AUX_PT[Math.round(v)] && Math.abs(v - Math.round(v)) < .46) ? .8 : 0, note: 'Model, yağışın türünü doğrudan hesaplar. Yağış olmayan yerler boş görünür.' },
   ozone: { mode: 8, f: ['ozone'], title: 'Toplam ozon', q: 'du', st: { min: 200, max: 500 },
