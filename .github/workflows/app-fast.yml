@@ -110,9 +110,22 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: https://gakmap.online/
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
-        with:
-          timeout: 1800000          # Pages işleme yavaşsa 30 dk bekle
+      # actions/deploy-pages en fazla 10 dk bekler ve sonra yayını iptal eder (paket ~570 MB, işleme ~10 dk).
+      # Burada yayın isteği doğrudan Pages API'sine gönderilir ve işlemenin bitmesi beklenmez; GitHub arka planda bitirir.
+      - name: Yayını başlat (işlemeyi beklemeden)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -e
+          AID=$(gh api "repos/$REPO/actions/runs/$GITHUB_RUN_ID/artifacts" \
+            --jq '[.artifacts[] | select(.name=="github-pages")] | last | .id')
+          echo "paket: $AID"
+          test -n "$AID"
+          OIDC=$(curl -sS --fail -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=github-pages" \
+            | python3 -c "import sys,json; print(json.load(sys.stdin)['value'])")
+          gh api -X POST "repos/$REPO/pages/deployments" \
+            -F artifact_id="$AID" -f pages_build_version="$GITHUB_SHA" -f oidc_token="$OIDC"
