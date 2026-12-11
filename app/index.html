@@ -56,7 +56,8 @@ a.hubcard{text-decoration:none;color:inherit}
 /* v35: vektör taban (MapLibre) Leaflet kamerasını aynı karede izler: altta dolgular, hava katmanının üstünde sınır/kıyı çizgileri ve yazılar */
 #glbase,#glover{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:none}
 #glbase{z-index:0}#glover{z-index:401}
-#map.glb-on #glbase,#map.glb-on #glover{display:block}
+#map.glb-on #glbase,#map.glb-on #glover,#map.glb-ov #glover{display:block}
+#map.glb-ov canvas.world-lines{display:none!important}
 #map.glb-on .base-tiles,#map.glb-on .label-tiles,#map.glb-on .hi-tiles,#map.glb-on canvas.world-lines{display:none!important}
 #glbase .maplibregl-canvas,#glover .maplibregl-canvas{outline:none}
 
@@ -1094,7 +1095,7 @@ body.sea-layer .label-tiles, body.sea-layer .leaflet-marker-pane, body.sea-layer
   </div>
   <div id="attrib">
     <span id="attribData">Hava verisi yükleniyor…</span>
-    <span id="attribCred">GakMaps v22 · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
+    <span id="attribCred">GakMaps v22 · Veri: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF açık veri</a> (CC BY 4.0), <a href="https://www.nco.ncep.noaa.gov/pmb/products/gfs/" target="_blank" rel="noopener">NOAA GFS</a>, <a href="https://opendata.dwd.de/" target="_blank" rel="noopener">DWD ICON</a> (CC BY 4.0) — değiştirilmiştir · Harita: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>, OpenMapTiles, OpenStreetMap katkıcıları · Radar: <a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a></span>
   </div>
 </div>
 
@@ -1357,7 +1358,7 @@ function ensureOfflineBase() {
    Hata olursa (WebGL/stil yok) eski Esri karoları ve çizgi katmanı olduğu gibi kalır. Kapatmak için adrese ?gl=0 ekle. */
 const GLB = { on: false, maps: [], styleUrl: 'https://tiles.openfreemap.org/styles/dark' };
 function glbApply() {
-  try { const el = map && map.getContainer(); if (!el) return; el.classList.toggle('glb-on', !!(GLB.on && (window.__baseIdx | 0) === 0)); } catch (_) {}
+  try { const el = map && map.getContainer(); if (!el) return; const bi = window.__baseIdx | 0; el.classList.toggle('glb-on', !!(GLB.on && (bi === 0 || bi === 4))); el.classList.toggle('glb-ov', !!(GLB.on && bi === 5)); try { const m = GLB.maps && GLB.maps[0]; if (m && m.getLayer('gk-hill')) m.setPaintProperty('gk-hill', 'hillshade-exaggeration', bi === 4 ? ['interpolate', ['linear'], ['zoom'], 0, .3, 3, .65, 7, .95] : ['interpolate', ['linear'], ['zoom'], 0, 0, 2, .12, 5, .45, 9, .7]); } catch (_) {} } catch (_) {}
 }
 try { const _bi = document.querySelector('#brand img'), _wi = document.getElementById('gkWmI'); if (_bi && _wi) _wi.src = _bi.src; } catch (_) {}
 async function initGLBase() {
@@ -1368,14 +1369,16 @@ async function initGLBase() {
     const st = await (await fetch(GLB.styleUrl)).json(), cont = map.getContainer();
     const src = Object.keys(st.sources).find(k => st.sources[k].type === 'vector') || 'openmaptiles';
     const isSym = l => l.type === 'symbol', isBnd = l => /^boundary/.test(l.id);
-    const mk = (id, layers) => { const h = document.createElement('div'); h.id = id; cont.insertBefore(h, id === 'glbase' ? cont.firstChild : null); cont.appendChild(h);
-      return new maplibregl.Map({ container: h, style: { version: 8, sources: st.sources, glyphs: st.glyphs, sprite: st.sprite, layers }, center: [0, 0], zoom: 1, interactive: false, attributionControl: false, fadeDuration: 0, renderWorldCopies: true, minZoom: -2, maxZoom: 24, pitchWithRotate: false, dragRotate: false }); };
+    const mk = (id, layers, extraSrc) => { const h = document.createElement('div'); h.id = id; cont.insertBefore(h, id === 'glbase' ? cont.firstChild : null); cont.appendChild(h);
+      return new maplibregl.Map({ container: h, style: { version: 8, sources: extraSrc ? { ...st.sources, ...extraSrc } : st.sources, glyphs: st.glyphs, sprite: st.sprite, layers }, center: [0, 0], zoom: 1, interactive: false, attributionControl: false, fadeDuration: 0, renderWorldCopies: true, minZoom: -2, maxZoom: 24, pitchWithRotate: false, dragRotate: false }); };
     const baseLayers = st.layers.filter(l => !isSym(l) && !isBnd(l));
-    const bnd = st.layers.filter(isBnd);
-    const coast = { id: 'gk-coast', type: 'line', source: src, 'source-layer': 'water', paint: { 'line-color': '#b4bfd0', 'line-opacity': .85, 'line-width': ['interpolate', ['linear'], ['zoom'], 0, .5, 5, .9, 10, 1.3, 16, 2] } };
+    { const wi = baseLayers.findIndex(l => l.id === 'water'); // arazi gölgesi (ücretsiz AWS Terrain Tiles, Terrarium); deniz üstüne çıkmaz
+      baseLayers.splice(wi >= 0 ? wi : baseLayers.length, 0, { id: 'gk-hill', type: 'hillshade', source: 'gkdem', paint: { 'hillshade-shadow-color': '#000000', 'hillshade-highlight-color': '#aab3c2', 'hillshade-accent-color': '#000000', 'hillshade-illumination-direction': 335, 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 0, 0, 2, .12, 5, .45, 9, .7] } }); }
+    const bnd = st.layers.filter(isBnd).map(l => { const stt = l.id === 'boundary_state'; return { ...l, paint: { ...l.paint, 'line-color': '#ffffff', 'line-opacity': stt ? .34 : .8, 'line-blur': 0, 'line-width': stt ? ['interpolate', ['linear'], ['zoom'], 3, .5, 8, .9, 14, 1.4] : ['interpolate', ['linear'], ['zoom'], 0, .7, 4, 1, 8, 1.5, 14, 2.4] } }; });
+    const coast = { id: 'gk-coast', type: 'line', source: src, 'source-layer': 'water', paint: { 'line-color': '#ffffff', 'line-opacity': .7, 'line-width': ['interpolate', ['linear'], ['zoom'], 0, .6, 5, .9, 10, 1.2, 16, 2] } };
     const dupLbl = l => /^(place_country|water_name)/.test(l.id); // ulke/okyanus adlari initGeoLabels ile cakisiyordu
     const overLayers = [...bnd, coast, ...st.layers.filter(l => isSym(l) && !dupLbl(l))];
-    const gb = mk('glbase', baseLayers), go = mk('glover', overLayers);
+    const gb = mk('glbase', baseLayers, { gkdem: { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 14, encoding: 'terrarium' } }), go = mk('glover', overLayers);
     GLB.maps = [gb, go];
     try {   // dalga/kar/deniz katmanlari icin kara-deniz maskesi: ayni vektor kaynaktan (okyanus = siyah, kara+goller = beyaz); Mapy karolari kullanilmaz
       const mh = document.createElement('div'); mh.id = 'glmask';
@@ -1393,7 +1396,7 @@ async function initGLBase() {
     map.on('resize', () => { for (const m of GLB.maps) m.resize(); sync(); });
     window.addEventListener('resize', () => { for (const m of GLB.maps) m.resize(); sync(); });
     let ready = 0;
-    const fin = () => { if (++ready < 2) return; GLB.on = true; glbApply(); sync(); };
+    const fin = () => { if (++ready < 2) return; GLB.on = true; glbApply(); try { syncRelief(); } catch (_) {} sync(); };
     gb.on('style.load', () => {
       try { gb.setPaintProperty('background', 'background-color', '#2c2f35'); } catch (_) {}
       try { gb.setPaintProperty('water', 'fill-color', '#1b2027'); gb.setPaintProperty('water', 'fill-opacity', 1); } catch (_) {}
@@ -1402,9 +1405,10 @@ async function initGLBase() {
     });
     go.on('style.load', () => {
       for (const l of overLayers) {
-        if (isSym(l)) { try { go.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:tr'], ['get', 'name']]); } catch (_) {} }
-        if (/^boundary_country/.test(l.id)) { try { go.setPaintProperty(l.id, 'line-color', '#9aa3b5'); go.setPaintProperty(l.id, 'line-opacity', .9); } catch (_) {} }
-        if (l.id === 'boundary_state') { try { go.setPaintProperty(l.id, 'line-color', '#6d7587'); go.setPaintProperty(l.id, 'line-opacity', .7); } catch (_) {} }
+        if (isSym(l)) { try { go.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:tr'], ['get', 'name']]); go.setPaintProperty(l.id, 'text-color', '#f1f5fb'); go.setPaintProperty(l.id, 'text-halo-color', 'rgba(8,12,18,.9)'); go.setPaintProperty(l.id, 'text-halo-width', 1.3); } catch (_) {} }
+        if (/^boundary_country/.test(l.id)) { try { go.setPaintProperty(l.id, 'line-color', '#ffffff'); go.setPaintProperty(l.id, 'line-opacity', .72); } catch (_) {} }
+        if (l.id === 'boundary_state') { try { go.setPaintProperty(l.id, 'line-color', '#ffffff'); go.setPaintProperty(l.id, 'line-opacity', .3); } catch (_) {} }
+        if (l.id === 'gk-coast') { try { go.setPaintProperty(l.id, 'line-opacity', .7); } catch (_) {} }
       }
       fin();
     });
@@ -1454,7 +1458,7 @@ function initMap() {
   // Do NOT use tile.openstreetmap.org as a local file:// page has no normal HTTP Referer.
   // Some OSM blocks are returned as normal images, so Leaflet's tileerror event never fires.
   // Esri's public ArcGIS tile service is the primary layer; other Esri layers are failovers.
-  const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+  const ESRI = '';   // Esri kaldırıldı
   /* v14: Esri, verisi olmayan yerlerde (açık deniz, çöl, ıssız bölge) düz gri "Map data not yet available" karosu döndürür.
      Bu yer tutucuyu tanı (neredeyse tamamı düz gri 204) ve gizle; altındaki koyu altlık görünsün. */
   const guardPlaceholder = ev => {
@@ -1466,43 +1470,13 @@ function initMap() {
       im.style.visibility = n >= 200 ? 'hidden' : '';
     } catch (_) { /* CORS yoksa dokunma */ }
   };
-  const baseSources = [
-    {
-      name: 'Esri Koyu Gri',
-      url: ESRI + 'Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-      labels: ESRI + 'Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
-      maxNative: 16,
-      attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, HERE'
-    },
-    {
-      name: 'Esri World Street Map',
-      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-      attribution: 'Tiles &copy; Esri, HERE, Garmin, OpenStreetMap contributors, and the GIS user community'
-    },
-    {
-      name: 'Esri World Topo Map',
-      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
-      attribution: 'Tiles &copy; Esri, HERE, Garmin, Intermap, increment P Corp., GEBCO, USGS, FAO, NPS, NRCAN, GeoBase, IGN, Kadaster NL, Ordnance Survey, Esri Japan, METI, Esri China (Hong Kong), (c) OpenStreetMap contributors, and the GIS User Community'
-    },
-    {
-      name: 'Esri World Imagery',
-      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      attribution: 'Imagery &copy; Esri and its imagery providers'
-    },
-    {                                                      // v29: harita türü "Kabartma" (4)
-      name: 'Kabartma', fixed: 1,
-      url: ESRI + 'Elevation/World_Hillshade_Dark/MapServer/tile/{z}/{y}/{x}',
-      labels: ESRI + 'Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
-      maxNative: 16,
-      attribution: 'Relief &copy; Esri'
-    },
-    {                                                      // v29: harita türü "Uydu" (5)
-      name: 'Uydu', fixed: 1,
-      url: ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      labels: ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-      maxNative: 18,
-      attribution: 'Imagery &copy; Esri and its imagery providers'
-    }
+  const baseSources = [   // Esri kaldırıldı: 0 ve 4 vektör (OpenFreeMap) ile çizilir, 5 = uydu (Sentinel-2 cloudless, EOX)
+    { name: 'Yedek', url: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/g/{z}/{y}/{x}.jpg', maxNative: 13, attribution: 'Sentinel-2 cloudless &copy; EOX' },
+    { name: 'Yedek', url: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/g/{z}/{y}/{x}.jpg', maxNative: 13, attribution: 'Sentinel-2 cloudless &copy; EOX' },
+    { name: 'Yedek', url: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/g/{z}/{y}/{x}.jpg', maxNative: 13, attribution: 'Sentinel-2 cloudless &copy; EOX' },
+    { name: 'Yedek', url: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/g/{z}/{y}/{x}.jpg', maxNative: 13, attribution: 'Sentinel-2 cloudless &copy; EOX' },
+    { name: 'Kabartma', fixed: 1, url: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/g/{z}/{y}/{x}.jpg', maxNative: 13, attribution: '' },
+    { name: 'Uydu', fixed: 1, url: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/g/{z}/{y}/{x}.jpg', maxNative: 13, attribution: 'Sentinel-2 cloudless &copy; <a href="https://s2maps.eu" target="_blank" rel="noopener">EOX</a> (CC BY-NC-SA 4.0)' }
   ];
   let baseSourceIndex = -1;
   let activeBaseLayer = null, activeLabelLayer = null, activeHiLayer = null;
@@ -1521,6 +1495,13 @@ function initMap() {
     if (failoverTimer) { clearTimeout(failoverTimer); failoverTimer = null; }
 
     baseSourceIndex = index;
+    if (index === 0 || index === 4) {          // vektör altlık (GL); Esri karosu yüklenmez
+      activeBaseLayer = null; window.__baseIdx = index;
+      try { syncRelief(); } catch (_) {}
+      try { glbApply(); } catch (_) {}
+      setTimeout(() => { if (!GLB.on && window.__baseIdx === index) ensureOfflineBase(); }, 12000);
+      return;
+    }
     const source = baseSources[index];
     let tileErrors = 0;
     let tileLoads = 0;
@@ -1531,10 +1512,9 @@ function initMap() {
       maxNativeZoom: source.maxNative || 19,
       keepBuffer: 4,
       updateWhenIdle: false,
-      crossOrigin: /arcgisonline\.com/.test(source.url) ? true : undefined,
+      crossOrigin: undefined,
       attribution: source.attribution
     });
-    if (/arcgisonline\.com/.test(source.url)) layer.on('tileload', guardPlaceholder);
     activeBaseLayer = layer;
     window.__baseIdx = index;
     try { syncRelief(); } catch (_) {}
@@ -1558,6 +1538,7 @@ function initMap() {
       }
     });
     layer.addTo(map);
+    try { glbApply(); } catch (_) {}
     if (source.labels) {
       activeLabelLayer = L.tileLayer(source.labels, { pane: 'labelsPane', className: 'label-tiles', maxZoom: 19, maxNativeZoom: source.maxNative || 16, keepBuffer: 4, updateWhenIdle: false }).addTo(map);
     }
@@ -1601,9 +1582,9 @@ function initMap() {
 
 /* v29: harita türü — Açık Hava (varsayılan koyu altlık), Kabartma, Uydu. Seçim bu cihazda saklanır. */
 const MAP_TYPES = {
-  acik: { idx: 0, n: 'Açık Hava', th: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/4/5/9' },
-  kabartma: { idx: 4, n: 'Kabartma', th: 'https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade_Dark/MapServer/tile/4/5/9' },
-  uydu: { idx: 5, n: 'Uydu', th: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/4/5/9' }
+  acik: { idx: 0, n: 'Açık Hava', bg: 'linear-gradient(135deg,#3a3e46,#1b2027)' },
+  kabartma: { idx: 4, n: 'Kabartma', bg: 'radial-gradient(circle at 30% 30%,#9aa3b2,#3a3f49 60%,#1b2027)' },
+  uydu: { idx: 5, n: 'Uydu', bg: "url('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/g/4/5/9.jpg') center/cover" }
 };
 function readMapType() { try { const k = localStorage.getItem('gakmaps:maptype'); if (k && MAP_TYPES[k]) return k; } catch (_) {} return 'acik'; }
 function setMapType(k) {
@@ -1619,7 +1600,7 @@ function initMapType() {
   if (document.getElementById('mapType')) return;
   const cur = readMapType(), w = document.createElement('div'); w.id = 'mapType';
   w.innerHTML = `<button id="mapTypeBtn" type="button" aria-expanded="false" title="Harita türü"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6.5v13.5L9 17.5l6 2.5 6-2.5V4l-6 2.5L9 4Z"/><path d="M9 4v13.5M15 6.5V20"/></svg><span id="mapTypeLbl">${MAP_TYPES[cur].n}</span></button>`
-    + `<div id="mapTypeList" role="group" aria-label="Harita türü">${Object.entries(MAP_TYPES).map(([k, t]) => `<button type="button" data-mt="${k}" class="${k === cur ? 'on' : ''}"><i style="background-image:url('${t.th}')"></i>${t.n}</button>`).join('')}</div>`;
+    + `<div id="mapTypeList" role="group" aria-label="Harita türü">${Object.entries(MAP_TYPES).map(([k, t]) => `<button type="button" data-mt="${k}" class="${k === cur ? 'on' : ''}"><i style="background:${t.bg}"></i>${t.n}</button>`).join('')}</div>`;
   document.body.appendChild(w);
   const btn = w.querySelector('#mapTypeBtn');
   btn.onclick = e => { e.stopPropagation(); const o = !w.classList.contains('open'); w.classList.toggle('open', o); btn.setAttribute('aria-expanded', String(o)); };
@@ -1629,14 +1610,7 @@ function initMapType() {
 /* v11: Esri World_Hillshade (beyaz = kabartma yok; deniz beyazdır) çarpma kipiyle kara üstüne işler. Yalnızca koyu altlıkta. */
 let reliefLayer = null;
 function syncRelief() {
-  if (!map) return;
-  const want = settings.relief !== false && (window.__baseIdx === 0 || window.__baseIdx == null);
-  if (want && !reliefLayer) {
-    reliefLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}',
-      { pane: 'reliefPane', className: 'relief-tiles', minZoom: 4, maxZoom: 19, maxNativeZoom: 13, opacity: .3, keepBuffer: 1, updateWhenIdle: true, attribution: 'Relief &copy; Esri' }).addTo(map);
-    reliefOpacity();
-    if (!window.__reliefBound) { window.__reliefBound = true; map.on('zoom zoomend', reliefOpacity); }
-  } else if (!want && reliefLayer) { try { map.removeLayer(reliefLayer); } catch (_) {} reliefLayer = null; }
+  try { const m = GLB && GLB.maps && GLB.maps[0]; if (m && m.getLayer && m.getLayer('gk-hill')) m.setLayoutProperty('gk-hill', 'visibility', settings.relief !== false ? 'visible' : 'none'); } catch (_) {}
 }
 /* v13: dünya ölçeğinde (z<4) arazi gölgesi yok: renk alanı Windy gibi pürüzsüz; yakınlaştıkça kabartma yavaşça gelir. */
 function reliefOpacity() { try { if (reliefLayer && map) reliefLayer.setOpacity(.3 * smooth01(4, 6.2, map.getZoom())); } catch (_) {} }
@@ -2510,7 +2484,7 @@ function dilateNaN(arr, rows, cols, passes, wrap) {
    Dalga (yalnızca deniz), yeni kar (yalnızca kara) ve çizgi katmanı haritanın KENDİ karolarındaki kıyıya göre kesilir.
    Esri Koyu Gri karosunda deniz ≈ rgb(35,34,39), kara ≈ rgb(63..71): parlaklıktan kara oranı (0..1) çıkarılır, kıyıdaki yumuşak geçiş korunur.
    Kendi çizdiğimiz kıyı poligonu yok: veri kıyısı altlığın kıyısıyla piksel piksel aynıdır. */
-const BM = { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/', cache: new Map(), cap: 180, ver: 0, bad: 0, kick: 0, inflight: 0, queue: [] };
+const BM = { url: '', cache: new Map(), cap: 180, ver: 0, bad: 0, kick: 0, inflight: 0, queue: [] };
 let PROV_LINES = null;
 function bmKey(z, x, y) { return z + '/' + x + '/' + y; }
 function bmClassify(bmp, tz) {
@@ -4061,6 +4035,7 @@ const GLForecastLayer = L.Layer.extend({
     let mK = 1, mOrg = org, useMask = false;
     if (mkind) {
       if (GLB.mask && GLB.on !== undefined && !/[?&]glm=0\b/.test(location.search)) { useMask = this._updateMaskGL(world, org, size); if (this._mStale) { mK = Math.pow(2, this._mz - Math.log2(world / 256)); mOrg = { x: org.x * mK, y: org.y * mK }; } else { mK = 1; mOrg = org; } }
+      else if (!/[?&]gl(m)?=0\b/.test(location.search)) { useMask = false; this._glWait = true; }   // vektör maske hazır değil: Esri/Mapy karosu kullanılmaz
       else if (V && this._zc) {                                                                    // v21: yakınlaştırma karesinde maske, başlangıç zoom düzeyinde kalır; gölgelendirici ölçekler
         mK = Math.pow(2, this._zc.z0 - V.z); mOrg = { x: org.x * mK, y: org.y * mK };
         useMask = this._updateMask(256 * Math.pow(2, this._zc.z0), mOrg, { x: size.x * mK, y: size.y * mK }, dpr, mkind === 'sea');
@@ -5556,7 +5531,7 @@ function renderSubsView() {
 }
 const POLICIES = [
   { t: 'Gizlilik Politikası', h: `<p>GakMaps hesap açmanızı gerektirmez ve cihazınızın konumunu otomatik olarak istemez.</p>
-    <p>Harita ve tahmin verisi için tarayıcınız ECMWF, NOAA GFS ve DWD ICON hava verisini kendi veri sitemizden (GitHub Pages) indirir; görüntülediğiniz alanın koordinatları ve saat bilgisi harita karosu (Esri) ve radar (RainViewer) servislerine gönderilir; arama kutusuna yazdığınız yer adları yer arama servisine (Photon / OpenStreetMap) iletilir. Bu servisler IP adresinizi teknik olarak görebilir.</p>
+    <p>Harita ve tahmin verisi için tarayıcınız ECMWF, NOAA GFS ve DWD ICON hava verisini kendi veri sitemizden (GitHub Pages) indirir; görüntülediğiniz alanın koordinatları ve saat bilgisi harita karosu (OpenFreeMap) ve radar (RainViewer) servislerine gönderilir; arama kutusuna yazdığınız yer adları yer arama servisine (Photon / OpenStreetMap) iletilir. Bu servisler IP adresinizi teknik olarak görebilir.</p>
     <p>Birim tercihleri, favoriler ve ayarlar yalnızca tarayıcınızda (yerel depolama) saklanır; sunucularımıza gönderilmez. Reklam veya izleme amaçlı çerez kullanmıyoruz.</p>
     <p>Kitos asistanına yazdığınız mesajlar yanıt üretmek için Ownius altyapısına ve yapay zekâ sağlayıcısına iletilir. Kitos'a kişisel veya gizli bilgi yazmamanızı öneririz.</p>` },
   { t: 'Kullanım Koşulları', h: `<p>GakMaps kişisel ve bilgilendirme amaçlı sunulur. Hizmet "olduğu gibi" verilir; kesintisiz veya hatasız çalışacağı garanti edilmez.</p>
@@ -8650,7 +8625,7 @@ function buildLayersPanel() {
     + soc('soon', '<circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/>', 'Diğerleri', 'Çok Yakında', '');
   body.appendChild(sg);
   const ft = document.createElement('div'); ft.className = 'lp-foot';
-  ft.innerHTML = `<b>Kaynaklar</b><br>Hava verisi: ECMWF IFS açık verisi (CC BY 4.0), NOAA/NCEP GFS, DWD ICON (CC BY 4.0). Radar: RainViewer. Harita altlığı: Esri, HERE, Garmin ve OpenStreetMap katkıcıları. Sınırlar: Natural Earth. Yer arama: Photon (OpenStreetMap). Katman görselleri GakMaps ekran görüntüleridir.<div class="cp">Ownius - GakMaps © 2026</div>`;
+  ft.innerHTML = `<b>Kaynaklar</b><br>Hava verisi: ECMWF IFS açık verisi (CC BY 4.0), NOAA/NCEP GFS, DWD ICON (CC BY 4.0). Radar: RainViewer. Harita altlığı: OpenFreeMap, OpenMapTiles ve OpenStreetMap katkıcıları; arazi gölgesi: Mapzen/AWS Terrain Tiles; uydu: Sentinel-2 cloudless (EOX). Sınırlar: Natural Earth. Yer arama: Photon (OpenStreetMap). Katman görselleri GakMaps ekran görüntüleridir.<div class="cp">Ownius - GakMaps © 2026</div>`;
   body.appendChild(ft);
   wrap.addEventListener('mousedown', e => { if (e.target === wrap) closeLayersPanel(); });
   wrap.querySelector('#lpClose').onclick = closeLayersPanel;
