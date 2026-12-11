@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="robots" content="noindex">
+<title>GakMaps GL test</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+html,body,#map{margin:0;height:100%;background:#000;overflow:hidden}
+#ui{position:absolute;top:10px;left:10px;z-index:5;display:flex;gap:6px;align-items:center;background:rgba(10,10,14,.78);padding:6px 8px;border-radius:8px;color:#dde;font:13px system-ui,sans-serif}
+#ui button{background:#1b2230;color:#dde;border:1px solid #33405a;border-radius:6px;padding:5px 10px;font:inherit;cursor:pointer}
+#ui button.on{background:#2e6fd6;border-color:#4a8cf0;color:#fff}
+#ui input[type=range]{width:240px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="ui">
+  <button id="bWave" class="on">Dalga</button>
+  <button id="bWind">Rüzgar</button>
+  <input id="sl" type="range" min="0" max="0" value="0">
+  <span id="tl"></span>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+(() => {
+'use strict';
+/* GakMaps GL test: MapLibre GL (OpenFreeMap vektör, dark) + tek kamera.
+   Dalga/rüzgar katmanı MapLibre'nin özel (custom) katmanıdır: aynı projeksiyon matrisini paylaşır.
+   Veri dokuları GPU'da kalır; kamera hareketinde (pan/zoom) yalnızca matris güncellenir, veri yeniden çekilmez. */
+const S = window.__gk = { fetches: 0, uploads: 0, frames: 0, layer: 'wave', step: -1, ready: false, errors: [] };
+const G = 12 / 255;                                   // kara rengi (arka plan)
+const PAL_WAVE = [[0,60,90,200],[.5,60,150,235],[1,70,200,210],[2,120,215,110],[3,240,220,60],[4.5,250,160,45],[6,235,80,45],[8,200,45,120],[10,150,50,190]];
+const PAL_WIND = [[0,95,110,190],[3,70,120,200],[8,70,160,195],[14,70,185,160],[22,90,195,100],[32,170,210,70],[42,250,215,60],[54,252,150,45],[68,240,80,60],[85,215,45,120],[110,170,50,190],[150,230,215,255]];
+const $ = id => document.getElementById(id);
+
+const map = new maplibregl.Map({
+  container: 'map', style: 'https://tiles.openfreemap.org/styles/dark',
+  center: [27.1, 38.4], zoom: 5, minZoom: 1, maxZoom: 18, maxPitch: 0, dragRotate: false,
+  attributionControl: false, fadeDuration: 0
+});
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Veri: ECMWF açık veri (CC BY 4.0)' }));
+map.touchZoomRotate.disableRotation();
+map.keyboard.disableRotation && map.keyboard.disableRotation();
+
+/* ---------- veri ---------- */
+let man = null, grid = null;                           // grid: {rows, cols, minLon, minLat, lonStep, latStep, u, v, wave}
+function b64i16(b64, count, scale) {
+  const bin = atob(b64); if (bin.length !== count * 2) throw new Error('alan boyutu');
+  const out = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    const lo = bin.charCodeAt(i * 2), hi = bin.charCodeAt(i * 2 + 1); let q = lo | (hi << 8); if (q & 0x8000) q -= 0x10000;
+    out[i] = q === -32768 ? NaN : q / scale;
+  }
+  return out;
+}
+function dilate(a, rows, cols, passes) {                // NaN kıyı hücrelerini komşu ortalamasıyla doldurur (karaya taşar; kara maskeyle kesilir)
+  for (let p = 0; p < passes; p++) {
+    const b = a.slice();
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const i = r * cols + c; if (a[i] === a[i]) continue;
+      let s = 0, n = 0;
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        const rr = r + dr, cc = c + dc; if (rr < 0 || rr >= rows || cc < 0 || cc >= cols) continue;
+        const v = a[rr * cols + cc]; if (v === v) { s += v; n++; }
+      }
+      if (n) b[i] = s / n;
+    }
+    a.set(b);
+  }
+}
+async function loadStep(idx) {
+  idx = Math.max(0, Math.min(man.steps.length - 1, idx));
+  S.fetches++;
+  const st = man.steps[idx];
+  const j = await (await fetch(st.file + '?g=' + encodeURIComponent(man.generated || ''))).json();
+  const rows = +j.rows, cols = +j.cols, n = rows * cols, sc = j.scale || {};
+  const u = b64i16(j.fields.u10, n, +sc.u10 || 10), v = b64i16(j.fields.v10, n, +sc.v10 || 10);
+  const w = j.fields.swh ? b64i16(j.fields.swh, n, +sc.swh || 100) : new Float32Array(n).fill(NaN);
+  for (let i = 0; i < n; i++) if (u[i] !== u[i] || v[i] !== v[i]) { u[i] = 0; v[i] = 0; }
+  dilate(w, rows, cols, 4);
+  grid = { rows, cols, minLon: +j.minLon, minLat: +j.minLat, lonStep: +j.lonStep, latStep: +j.latStep, u, v, wave: w, valid: j.validTime };
+  S.step = idx; S.valid = j.validTime;
+  if (uploadFn) uploadFn();
+  $('tl').textContent = new Date(j.validTime).toLocaleString('tr-TR', { weekday: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  map.triggerRepaint();
+}
+
+/* ---------- GL ---------- */
+let uploadFn = null;
+const VS = `#version 300 es
+in vec2 a_rel; uniform mat4 u_m; out vec2 v_rel;
+void main(){ v_rel = a_rel; gl_Position = u_m * vec4(a_rel, 0., 1.); }`;
+const FS = `#version 300 es
+precision highp float; precision highp sampler2D;
+in vec2 v_rel; out vec4 o;
+uniform vec2 u_c; uniform sampler2D u_wave; uniform sampler2D u_wind; uniform sampler2D u_lutW; uniform sampler2D u_lutD;
+uniform vec4 u_grid; uniform ivec2 u_dim; uniform int u_mode; uniform int u_has; uniform vec3 u_base; uniform float u_g;
+const float PI = 3.14159265358979;
+vec4 fw(ivec2 p){ return texelFetch(u_wave, p, 0); }
+vec4 fd(ivec2 p){ return texelFetch(u_wind, p, 0); }
+void main(){
+  vec2 m = u_c + v_rel;
+  float lon = mod(m.x * 360. - 180. + 180., 360.) - 180.;
+  float lat = degrees(atan(sinh(PI * (1. - 2. * m.y))));
+  vec3 F = u_base;
+  if (u_has == 1) {
+    vec2 gp = vec2((lon - u_grid.x) / u_grid.z, (lat - u_grid.y) / u_grid.w);
+    gp = clamp(gp, vec2(0.), vec2(u_dim) - 1.0001);
+    ivec2 i0 = ivec2(floor(gp)); vec2 f = gp - vec2(i0);
+    if (u_mode == 0) {
+      vec4 a = fw(i0), b = fw(i0 + ivec2(1,0)), c = fw(i0 + ivec2(0,1)), d = fw(i0 + ivec2(1,1));
+      float wa = (1.-f.x)*(1.-f.y)*a.g, wb = f.x*(1.-f.y)*b.g, wc = (1.-f.x)*f.y*c.g, wd = f.x*f.y*d.g;
+      float ws = wa + wb + wc + wd;
+      if (ws > 1e-4) {
+        float v = (a.r*wa + b.r*wb + c.r*wc + d.r*wd) / ws;
+        vec3 col = texture(u_lutW, vec2(clamp(v / 10., 0., 1.), .5)).rgb;
+        float al = clamp(.55 + v / 8. * .35, .5, .92);
+        F = mix(u_base, col, al);
+      }
+    } else {
+      vec2 a = fd(i0).rg, b = fd(i0 + ivec2(1,0)).rg, c = fd(i0 + ivec2(0,1)).rg, d = fd(i0 + ivec2(1,1)).rg;
+      vec2 uv = mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      float spd = length(uv) * 3.6;
+      vec3 col = texture(u_lutD, vec2(clamp(spd / 150., 0., 1.), .5)).rgb;
+      F = mix(vec3(u_g), col, .9);
+    }
+  }
+  o = vec4(F, 1.);
+}`;
+const PVS = `#version 300 es
+in vec2 a_rel; in float a_a; uniform mat4 u_m; out float v_a;
+void main(){ v_a = a_a; gl_Position = u_m * vec4(a_rel, 0., 1.); }`;
+const PFS = `#version 300 es
+precision mediump float; in float v_a; out vec4 o;
+void main(){ o = vec4(vec3(.9 * v_a), 1.); }`;
+const RVS = `#version 300 es
+void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
+const RFS = `#version 300 es
+precision mediump float; uniform float u_g; out vec4 o;
+void main(){ o = vec4(vec3(u_g), 1.); }`;
+
+function mkProg(gl, vs, fs) {
+  const p = gl.createProgram();
+  for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { const e = gl.getShaderInfoLog(sh); S.errors.push(e); throw new Error(e); }
+    gl.attachShader(p, sh);
+  }
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { const e = gl.getProgramInfoLog(p); S.errors.push(e); throw new Error(e); }
+  return p;
+}
+function lutTex(gl, pal, vmax) {
+  const N = 1024, d = new Uint8Array(N * 4);
+  for (let i = 0; i < N; i++) {
+    const v = i / (N - 1) * vmax; let k = 0; while (k < pal.length - 2 && v > pal[k + 1][0]) k++;
+    const a = pal[k], b = pal[k + 1], t = Math.max(0, Math.min(1, (v - a[0]) / (b[0] - a[0])));
+    for (let c = 0; c < 3; c++) d[i * 4 + c] = Math.round(a[c + 1] + (b[c + 1] - a[c + 1]) * t);
+    d[i * 4 + 3] = 255;
+  }
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, d);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+}
+const mercY = lat => { lat = Math.max(-85.0511, Math.min(85.0511, lat)); return (1 - Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) / Math.PI) / 2; };
+const mercLat = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI;
+let baseW = [.07, .09, .13];
+
+/* parçacıklar: durum doğrudan mercator uzayında (Float64), ekrana göre sabit hızda */
+const NP = 7000, px = new Float64Array(NP), py = new Float64Array(NP), age = new Float32Array(NP), life = new Float32Array(NP);
+for (let i = 0; i < NP; i++) { age[i] = 1e9; life[i] = 1; }
+function windAt(x, y) {
+  if (!grid) return null;
+  let lon = (x * 360 - 180); lon = ((lon + 180) % 360 + 360) % 360 - 180;
+  const lat = mercLat(y);
+  let gx = (lon - grid.minLon) / grid.lonStep, gy = (lat - grid.minLat) / grid.latStep;
+  gx = Math.max(0, Math.min(grid.cols - 1.0001, gx)); gy = Math.max(0, Math.min(grid.rows - 1.0001, gy));
+  const x0 = Math.floor(gx), y0 = Math.floor(gy), fx = gx - x0, fy = gy - y0, i = y0 * grid.cols + x0, C = grid.cols;
+  const u = grid.u, v = grid.v;
+  return [
+    (u[i] * (1 - fx) + u[i + 1] * fx) * (1 - fy) + (u[i + C] * (1 - fx) + u[i + C + 1] * fx) * fy,
+    (v[i] * (1 - fx) + v[i + 1] * fx) * (1 - fy) + (v[i + C] * (1 - fx) + v[i + C + 1] * fx) * fy
+  ];
+}
+
+const dataLayer = {
+  id: 'gk-data', type: 'custom', renderingMode: '2d',
+  onAdd(m, gl) {
+    this.gl = gl;
+    this.prog = mkProg(gl, VS, FS); this.pprog = mkProg(gl, PVS, PFS);
+    this.U = {}; for (const n of ['u_m','u_c','u_wave','u_wind','u_lutW','u_lutD','u_grid','u_dim','u_mode','u_has','u_base','u_g']) this.U[n] = gl.getUniformLocation(this.prog, n);
+    this.PU = gl.getUniformLocation(this.pprog, 'u_m');
+    this.vao = gl.createVertexArray(); gl.bindVertexArray(this.vao);
+    this.qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.qb); gl.bufferData(gl.ARRAY_BUFFER, 8 * 4, gl.DYNAMIC_DRAW);
+    const al = gl.getAttribLocation(this.prog, 'a_rel'); gl.enableVertexAttribArray(al); gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);
+    this.pvao = gl.createVertexArray(); gl.bindVertexArray(this.pvao);
+    this.pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.pb); gl.bufferData(gl.ARRAY_BUFFER, NP * 2 * 3 * 4, gl.DYNAMIC_DRAW);
+    const pa = gl.getAttribLocation(this.pprog, 'a_rel'), pg = gl.getAttribLocation(this.pprog, 'a_a');
+    gl.enableVertexAttribArray(pa); gl.vertexAttribPointer(pa, 2, gl.FLOAT, false, 12, 0);
+    gl.enableVertexAttribArray(pg); gl.vertexAttribPointer(pg, 1, gl.FLOAT, false, 12, 8);
+    gl.bindVertexArray(null);
+    this.tW = gl.createTexture(); this.tD = gl.createTexture();
+    this.lW = lutTex(gl, PAL_WAVE, 10); this.lD = lutTex(gl, PAL_WIND, 150);
+    this.pdata = new Float32Array(NP * 2 * 3);
+    this.has = 0;
+    uploadFn = () => {
+      const g = grid, n = g.rows * g.cols, wv = new Float32Array(n * 2), uv = new Float32Array(n * 2);
+      for (let i = 0; i < n; i++) { const w = g.wave[i]; wv[i * 2] = w === w ? w : 0; wv[i * 2 + 1] = w === w ? 1 : 0; uv[i * 2] = g.u[i]; uv[i * 2 + 1] = g.v[i]; }
+      for (const [t, d] of [[this.tW, wv], [this.tD, uv]]) {
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, g.cols, g.rows, 0, gl.RG, gl.FLOAT, d);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      }
+      this.has = 1; S.uploads++;
+    };
+    if (grid) uploadFn();
+  },
+  render(gl, matrix) {
+    S.frames++;
+    const cv = map.getCanvas(), W = cv.clientWidth, H = cv.clientHeight;
+    const a = map.unproject([-8, -8]), b = map.unproject([W + 8, H + 8]), cen = map.getCenter();
+    const x0 = (a.lng + 180) / 360, x1 = (b.lng + 180) / 360;
+    const y0 = Math.max(0, mercY(a.lat)), y1 = Math.min(1, mercY(b.lat));
+    const cx = (cen.lng + 180) / 360, cy = mercY(cen.lat);
+    const M = matrix, mm = new Float32Array(M.length);
+    for (let i = 0; i < 12; i++) mm[i] = M[i];
+    mm[12] = M[0] * cx + M[4] * cy + M[12]; mm[13] = M[1] * cx + M[5] * cy + M[13]; mm[14] = M[2] * cx + M[6] * cy + M[14]; mm[15] = M[3] * cx + M[7] * cy + M[15];
+    const wind = S.layer === 'wind';
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.STENCIL_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD);
+    /* 1) veri dolgusu: dalga -> yalnızca su (dst=beyaz), rüzgar -> her yer */
+    gl.useProgram(this.prog);
+    if (wind) gl.blendFunc(gl.ONE, gl.ZERO); else gl.blendFunc(gl.DST_COLOR, gl.ZERO);
+    gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.qb);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array([x0 - cx, y0 - cy, x1 - cx, y0 - cy, x0 - cx, y1 - cy, x1 - cx, y1 - cy]));
+    const U = this.U;
+    gl.uniformMatrix4fv(U.u_m, false, mm); gl.uniform2f(U.u_c, cx, cy);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tW); gl.uniform1i(U.u_wave, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.tD); gl.uniform1i(U.u_wind, 1);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.lW); gl.uniform1i(U.u_lutW, 2);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.lD); gl.uniform1i(U.u_lutD, 3);
+    if (grid) { gl.uniform4f(U.u_grid, grid.minLon, grid.minLat, grid.lonStep, grid.latStep); gl.uniform2i(U.u_dim, grid.cols, grid.rows); }
+    gl.uniform1i(U.u_mode, wind ? 1 : 0); gl.uniform1i(U.u_has, this.has); gl.uniform3f(U.u_base, baseW[0], baseW[1], baseW[2]); gl.uniform1f(U.u_g, G);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    /* 2) parçacıklar (CPU konumu, aynı matris). Dalga modunda yalnızca su üstünde parlar (dst çarpımı). */
+    if (grid && this.has) {
+      const worldPx = 512 * Math.pow(2, map.getZoom()), now = performance.now(), dtf = Math.min(3, (now - (this.t0 || now)) / 16.7); this.t0 = now;
+      const pw = (x1 - x0) * .05, ph = (y1 - y0) * .05, d = this.pdata; let k = 0;
+      for (let i = 0; i < NP; i++) {
+        age[i] += dtf;
+        let w = age[i] < life[i] ? windAt(px[i], py[i]) : null;
+        if (!w || px[i] < x0 - pw || px[i] > x1 + pw || py[i] < y0 - ph || py[i] > y1 + ph) {
+          px[i] = x0 + Math.random() * (x1 - x0); py[i] = y0 + Math.random() * (y1 - y0); age[i] = 0; life[i] = 50 + Math.random() * 90; w = windAt(px[i], py[i]);
+        }
+        const sp = Math.hypot(w[0], w[1]) || 1e-6, kpx = .11 * dtf;
+        px[i] += w[0] * kpx / worldPx; py[i] -= w[1] * kpx / worldPx;
+        const len = Math.min(11, 2 + sp * .5) / worldPx, ux = w[0] / sp, uy = -w[1] / sp;
+        const al = Math.min(1, age[i] / 10) * Math.min(1, (life[i] - age[i]) / 10) * .8;
+        d[k++] = px[i] - cx; d[k++] = py[i] - cy; d[k++] = al;
+        d[k++] = px[i] - ux * len - cx; d[k++] = py[i] - uy * len - cy; d[k++] = al * .2;
+      }
+      gl.useProgram(this.pprog); gl.uniformMatrix4fv(this.PU, false, mm);
+      gl.blendFunc(gl.DST_COLOR, gl.ONE);
+      if (wind) gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+      gl.bindVertexArray(this.pvao); gl.bindBuffer(gl.ARRAY_BUFFER, this.pb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d);
+      gl.drawArrays(gl.LINES, 0, NP * 2);
+      map.triggerRepaint();
+    }
+    gl.bindVertexArray(null); gl.disable(gl.BLEND);
+  }
+};
+const recolorLayer = {
+  id: 'gk-recolor', type: 'custom', renderingMode: '2d',
+  onAdd(m, gl) { this.gl = gl; this.prog = mkProg(gl, RVS, RFS); this.ug = gl.getUniformLocation(this.prog, 'u_g'); this.vao = gl.createVertexArray(); },
+  render(gl) {                                         // kara = siyah kalmıştı; arka plan grisine yükselt (MAX), su/veri renkleri zaten daha parlak
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.STENCIL_TEST); gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(this.prog); gl.uniform1f(this.ug, G); gl.bindVertexArray(this.vao); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null); gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND);
+  }
+};
+
+/* ---------- stil ---------- */
+map.on('style.load', async () => {
+  try {
+    const st = map.getStyle();
+    for (const l of st.layers) {                       // Türkçe etiket önceliği
+      if (l.type === 'symbol' && l.layout && l.layout['text-field'] != null) map.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:tr'], ['get', 'name']]);
+    }
+    const wc = map.getPaintProperty('water', 'fill-color');
+    if (typeof wc === 'string') { const m = wc.match(/[\d.]+/g); if (m && m.length >= 3) baseW = [Math.max(+m[0] / 255, G + .01), Math.max(+m[1] / 255, G + .01), Math.max(+m[2] / 255, G + .01)]; }
+    map.setPaintProperty('background', 'background-color', '#000000');
+    map.setPaintProperty('water', 'fill-color', '#ffffff'); map.setPaintProperty('water', 'fill-opacity', 1);
+    const idx = st.layers.findIndex(l => l.id === 'water'), before = st.layers[idx + 1] && st.layers[idx + 1].id;
+    map.addLayer(dataLayer, before); map.addLayer(recolorLayer, before);
+    S.ready = true;
+  } catch (e) { S.errors.push(String(e)); console.error(e); }
+});
+
+/* ---------- arayüz ---------- */
+function setLayer(k) { S.layer = k; $('bWave').classList.toggle('on', k === 'wave'); $('bWind').classList.toggle('on', k === 'wind'); map.triggerRepaint(); }
+$('bWave').onclick = () => setLayer('wave'); $('bWind').onclick = () => setLayer('wind');
+(async () => {
+  try {
+    man = await (await fetch('manifest.json', { cache: 'no-cache' })).json();
+    const sl = $('sl'); sl.max = man.steps.length - 1;
+    const now = Date.now(); let best = 0, bd = 1e18;
+    man.steps.forEach((s, i) => { const d = Math.abs(new Date(s.valid).getTime() - now); if (d < bd) { bd = d; best = i; } });
+    sl.value = best; sl.onchange = () => loadStep(+sl.value);   // veri yalnızca zaman değişince yeniden çekilir
+    await loadStep(best);
+  } catch (e) { S.errors.push(String(e)); console.error(e); }
+})();
+})();
+</script>
+</body>
+</html>
