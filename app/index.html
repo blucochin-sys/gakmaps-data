@@ -8116,6 +8116,17 @@ function premiumStartTrial() {
   settings.premiumUntil = Date.now() + PREM_TRIAL_DAYS * 864e5; saveSettings();
   return true;
 }
+/* Hediye: 20:00'dan (TSİ) itibaren siteye giren herkese 7 gün Premium (cihaz başına bir kez) */
+const PREM_GIFT = { id: 'g1', from: Date.parse('2026-12-11T20:00:00+03:00'), days: 7 };
+function premiumGift() {
+  try {
+    if (Date.now() < PREM_GIFT.from || settings.premiumGift === PREM_GIFT.id) return;
+    const t = Date.now() + PREM_GIFT.days * 864e5;
+    settings.premiumGift = PREM_GIFT.id; if (t > (+settings.premiumUntil || 0)) settings.premiumUntil = t; saveSettings();
+    setTimeout(() => { try { toast('Premium ' + PREM_GIFT.days + ' gün hediye edildi.', 4200); } catch (_) {} }, 2500);
+  } catch (_) {}
+}
+premiumGift(); setInterval(premiumGift, 60000);
 const PREM_BADGE = '<span class="prbadge">PREMIUM</span>';
 function safeImg(u) { return typeof u === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u) && u.length < 260000 ? u : ''; }
 
