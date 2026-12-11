@@ -1368,11 +1368,12 @@ async function initGLBase() {
     if (/[?&]gl=0\b/.test(location.search)) return;
     const t0 = Date.now(); while (!window.maplibregl && Date.now() - t0 < 8000) await new Promise(r => setTimeout(r, 100));
     if (!window.maplibregl || !map) return;
+    try { glRainSupported(); } catch (_) {}   // WebGL2 denemesi, MapLibre bağlamları açılmadan önce (telefonlarda bağlam sınırı)
     const st = await (await fetch(GLB.styleUrl)).json(), cont = map.getContainer();
     const src = Object.keys(st.sources).find(k => st.sources[k].type === 'vector') || 'openmaptiles';
     const isSym = l => l.type === 'symbol', isBnd = l => /^boundary/.test(l.id);
     const mk = (id, layers, extraSrc) => { const h = document.createElement('div'); h.id = id; cont.insertBefore(h, id === 'glbase' ? cont.firstChild : null); cont.appendChild(h);
-      return new maplibregl.Map({ container: h, style: { version: 8, sources: extraSrc ? { ...st.sources, ...extraSrc } : st.sources, glyphs: st.glyphs, sprite: st.sprite, layers }, center: [0, 0], zoom: 1, interactive: false, attributionControl: false, fadeDuration: 0, renderWorldCopies: true, minZoom: -2, maxZoom: 24, pitchWithRotate: false, dragRotate: false }); };
+      return new maplibregl.Map({ container: h, style: { version: 8, sources: extraSrc ? { ...st.sources, ...extraSrc } : st.sources, glyphs: st.glyphs, sprite: st.sprite, layers }, center: [0, 0], zoom: 1, interactive: false, attributionControl: false, fadeDuration: 0, renderWorldCopies: true, minZoom: -2, maxZoom: 24, pitchWithRotate: false, dragRotate: false, pixelRatio: Math.min(window.devicePixelRatio || 1, 2) }); };
     const baseLayers = st.layers.filter(l => !isSym(l) && !isBnd(l));
     { const wi = baseLayers.findIndex(l => l.id === 'water'); // arazi gölgesi (ücretsiz AWS Terrain Tiles, Terrarium); deniz üstüne çıkmaz
       baseLayers.splice(wi >= 0 ? wi : baseLayers.length, 0, { id: 'gk-hill', type: 'hillshade', source: 'gkdem', paint: { 'hillshade-shadow-color': '#000000', 'hillshade-highlight-color': '#aab3c2', 'hillshade-accent-color': '#000000', 'hillshade-illumination-direction': 335, 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 0, 0, 2, .12, 5, .45, 9, .85, 12, 1] } }); }
@@ -1389,7 +1390,7 @@ async function initGLBase() {
       const mm = new maplibregl.Map({ container: mh, style: { version: 8, sources: { [src]: st.sources[src] }, layers: [
         { id: 'k', type: 'background', paint: { 'background-color': '#ffffff' } },
         { id: 'd', type: 'fill', source: src, 'source-layer': 'water', filter: ['==', ['get', 'class'], 'ocean'], paint: { 'fill-color': '#000000', 'fill-antialias': true } }] },
-        center: [0, 0], zoom: 1, interactive: false, attributionControl: false, fadeDuration: 0, renderWorldCopies: true, pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5) });
+        center: [0, 0], zoom: 1, interactive: false, attributionControl: false, fadeDuration: 0, renderWorldCopies: true, pixelRatio: Math.min(window.devicePixelRatio || 1, (window.innerWidth <= 760 ? 1 : 1.5)) });
       mm.on('style.load', () => { GLB.mask = mm; try { forecastLayer && forecastLayer._draw && map.hasLayer(forecastLayer) && forecastLayer._draw(); } catch (_) {} });
       mm.on('idle', () => { if (GLB.maskPend) { GLB.maskPend = false; try { forecastLayer && forecastLayer._draw && map.hasLayer(forecastLayer) && forecastLayer._draw(); } catch (_) {} } });
     } catch (e) { console.warn('glmask:', e); }
@@ -3633,21 +3634,24 @@ function glMakeProgram(gl) {
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'link');
   return p;
 }
+let glWhy = '', glProbeTries = 0, glLostN = 0;
 function glRainSupported() {
   if (glProbeState !== null) return glProbeState;
-  glProbeState = false;
+  if (/[?&]gl=0\b/.test(location.search)) { glWhy = 'kapalı'; return (glProbeState = false); }
   try {
-    if (/[?&]gl=0\b/.test(location.search)) return false;
     const c = document.createElement('canvas'); c.width = c.height = 4;
-    const gl = c.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false });
-    if (!gl) return false;
+    const gl = c.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false }) || c.getContext('webgl2');
+    if (!gl) {            // telefonlarda çok sayıda bağlam açıkken geçici olarak null dönebilir: hemen "yok" deme, birkaç kez yeniden dene
+      glWhy = 'WebGL2 bağlamı açılamadı'; if (++glProbeTries >= 4) glProbeState = false;
+      return glProbeState === false ? false : false;
+    }
     glMakeProgram(gl);
     const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 2, 2, 0, gl.RGBA, gl.FLOAT, new Float32Array(16));
-    if (gl.getError() !== gl.NO_ERROR) return false;
-    glProbeState = true;
+    if (gl.getError() !== gl.NO_ERROR) { glWhy = 'RGBA32F doku yok'; return (glProbeState = false); }
+    glProbeState = true; glWhy = '';
     gl.getExtension('WEBGL_lose_context')?.loseContext();
-  } catch (e) { console.warn('WebGL yağış katmanı kullanılamıyor, CPU çizimine dönülüyor:', e); glProbeState = false; }
+  } catch (e) { glWhy = 'shader: ' + String((e && e.message) || e).slice(0, 60); console.warn('WebGL katmanı kullanılamıyor:', e); if (++glProbeTries >= 3) glProbeState = false; return false; }
   return glProbeState;
 }
 const GL_MODE_KEYS = ['rain', 'lightning', 'storm', 'snow', 'temp', 'wave', 'wind', 'gust'];
@@ -3691,7 +3695,7 @@ const GLForecastLayer = L.Layer.extend({
     c.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none';
     map.getPane(this.options.pane).appendChild(c);
     const gl = this._gl = c.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false, preserveDrawingBuffer: false });
-    this._lostFn = ev => { ev.preventDefault(); glProbeState = false; try { renderMarkers(); } catch (_) {} };
+    this._lostFn = ev => { ev.preventDefault(); glLostN++; glWhy = 'bağlam kaybedildi'; glProbeState = glLostN > 3 ? false : null; setTimeout(() => { try { renderMarkers(); } catch (_) {} }, glLostN > 3 ? 0 : 600); };
     c.addEventListener('webglcontextlost', this._lostFn);
     this._prog = glMakeProgram(gl);
     gl.useProgram(this._prog);
@@ -4088,7 +4092,7 @@ function renderMarkersBase() {
   const needsSurface = state.layer !== 'radar' || state.radarUnavailable;
   if (needsSurface) {
     const wantGL = glModeFor(state.layer) >= 0 && glRainSupported();     // v11m: yağış, şimşek, fırtına, yeni kar ve sıcaklık GPU'da (WebGL2), diğerleri karo
-    if (AUXL[state.layer] && !wantGL) { try { if (forecastLayer && map.hasLayer(forecastLayer)) map.removeLayer(forecastLayer); } catch (_) {} auxStatus('Bu katman için WebGL2 gerekiyor; bu cihazda kullanılamıyor.', true); updateWindParticles(); updateLegend(); return; }
+    if (AUXL[state.layer] && !wantGL) { try { if (forecastLayer && map.hasLayer(forecastLayer)) map.removeLayer(forecastLayer); } catch (_) {} auxStatus('Bu katman için WebGL2 gerekiyor; bu cihazda kullanılamıyor.' + (glWhy ? ' (' + glWhy + ')' : ''), true); if (glProbeState === null) setTimeout(() => { try { renderMarkersBase(); } catch (_) {} }, 1500); updateWindParticles(); updateLegend(); return; }
     if (forecastLayer && forecastLayerGL !== wantGL) { try { if (map.hasLayer(forecastLayer)) map.removeLayer(forecastLayer); } catch (_) {} forecastLayer = null; }
     if (!forecastLayer) {
       forecastLayerGL = wantGL;
@@ -4099,7 +4103,7 @@ function renderMarkersBase() {
     try { if (!map.hasLayer(forecastLayer)) forecastLayer.addTo(map); else forecastLayer.redraw(); }
     catch (err) {
       console.warn('Yağış katmanı çizilemedi, CPU çizimine dönülüyor:', err);
-      if (forecastLayerGL) { glProbeState = false; try { map.removeLayer(forecastLayer); } catch (_) {} forecastLayer = null; renderMarkersBase(); return; }
+      if (forecastLayerGL) { glWhy = 'çizim hatası: ' + String((err && err.message) || err).slice(0, 50); glLostN++; glProbeState = glLostN > 3 ? false : null; try { map.removeLayer(forecastLayer); } catch (_) {} forecastLayer = null; if (glLostN <= 3) setTimeout(() => { try { renderMarkersBase(); } catch (_) {} }, 600); else renderMarkersBase(); return; }
     }
     ensureDenseWeatherGrid();                  // seçili modelin geçerli adımı (önbellekten ya da ağdan)
     if (AUXL[state.layer]) auxPrepare();       // v14: ek katman verisi (zaman değişince yeniden)
