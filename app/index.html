@@ -1355,7 +1355,7 @@ async function initGLBase() {
     const t0 = Date.now(); while (!window.maplibregl && Date.now() - t0 < 8000) await new Promise(r => setTimeout(r, 100));
     if (!window.maplibregl || !map) return;
     const st = await (await fetch(GLB.styleUrl)).json(), cont = map.getContainer();
-    const src = Object.keys(st.sources)[0];
+    const src = Object.keys(st.sources).find(k => st.sources[k].type === 'vector') || 'openmaptiles';
     const isSym = l => l.type === 'symbol', isBnd = l => /^boundary/.test(l.id);
     const mk = (id, layers) => { const h = document.createElement('div'); h.id = id; cont.insertBefore(h, id === 'glbase' ? cont.firstChild : null); cont.appendChild(h);
       return new maplibregl.Map({ container: h, style: { version: 8, sources: st.sources, glyphs: st.glyphs, sprite: st.sprite, layers }, center: [0, 0], zoom: 1, interactive: false, attributionControl: false, fadeDuration: 0, renderWorldCopies: true, minZoom: -2, maxZoom: 24, pitchWithRotate: false, dragRotate: false }); };
