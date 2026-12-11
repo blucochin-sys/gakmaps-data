@@ -2518,6 +2518,31 @@ function bmKick() {
     try { worldLines && worldLines.redraw(); } catch (_) {}
   }, 60);
 }
+const BM_MAPY_KEY = 'tQ4vKnNK_vSmuYsVRytLB1lehv9Zz5pafGEoxjrNmdA', BM_MAPY_Z = 9;   // v33: yakın zoom'da kara/deniz maskesi Mapy.com (OpenStreetMap tabanlı) karolarından
+function bmClassifyMapy(bmp, tz) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  g.drawImage(bmp, 0, 0, 256, 256);
+  const im = g.getImageData(0, 0, 256, 256), d = im.data, L = new Uint8Array(65536);
+  for (let i = 0, k = 0; i < d.length; i += 4, k++) {
+    const dr = d[i] - 154, dg = d[i + 1] - 191, db = d[i + 2] - 221, dist = Math.sqrt(dr * dr + dg * dg + db * db);   // su rengi (154,191,221); kıyıda yumuşak geçiş
+    L[k] = dist <= 14 ? 0 : dist >= 40 ? 255 : Math.round((dist - 14) * 9.8);
+  }
+  const O = bmClose(bmOpen3(L), tz);
+  for (let i = 0, k = 0; i < d.length; i += 4, k++) { d[i + 3] = O[k]; d[i] = d[i + 1] = d[i + 2] = 255; }
+  g.putImageData(im, 0, 0);
+  return cv;
+}
+const bmFetchEsri = bmFetch;
+bmFetch = function (e) {
+  if (e.z < BM_MAPY_Z || BM.mapyOff) return bmFetchEsri(e);
+  return fetch('https://api.mapy.cz/v1/maptiles/basic/256/' + e.z + '/' + e.x + '/' + e.y + '?apikey=' + BM_MAPY_KEY, { mode: 'cors' })
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+    .then(b => createImageBitmap(b))
+    .then(bmp => { e.cv = bmClassifyMapy(bmp, e.z); e.st = 1; BM.ver++; try { bmp.close && bmp.close(); } catch (_) {} bmKick(); })
+    .catch(() => { BM.mapyFail = (BM.mapyFail || 0) + 1; if (BM.mapyFail > 8 && !BM.mapyOk) BM.mapyOff = true; return bmFetchEsri(e); });
+};
+
 /* Görünür alanı (dünya pikseli org, boyut w×h, zoom) karolardan ctx'e çizer: kara = beyaz, alfa = kara oranı. Henüz inmeyen karo için üst düzey karo büyütülür. */
 function bmDraw(ctx, orgX, orgY, w, h, zoom, ms, rects, prop, opt) {
   const tz = clamp(Math.round(zoom), 0, 16), n = Math.pow(2, tz), ts = 256 * Math.pow(2, zoom - tz);
