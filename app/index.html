@@ -3876,6 +3876,7 @@ const GLForecastLayer = L.Layer.extend({
       const zoom = Math.log2(world / 256), ll = map.options.crs.pointToLatLng(L.point(org.x + size.x / 2, org.y + size.y / 2), zoom), mh = GLB.mh;
       if (mh && (mh.offsetWidth !== Math.round(size.x) || mh.offsetHeight !== Math.round(size.y))) { mh.style.width = Math.round(size.x) + 'px'; mh.style.height = Math.round(size.y) + 'px'; mm.resize(); }
       mm.jumpTo({ center: [ll.lng, ll.lat], zoom: zoom - 1 }); mm.redraw();
+      if (!mm.areTilesLoaded() && this._mz != null && this._mr) { GLB.maskPend = true; this._mStale = true; return true; }   // karolar inene kadar son TAM maske kullanilir (yarim inmis karo = yanlis kara/deniz)
       const cv = mm.getCanvas(), mc = this._maskCanvas || (this._maskCanvas = document.createElement('canvas'));
       if (mc.width !== cv.width || mc.height !== cv.height) { mc.width = cv.width; mc.height = cv.height; }
       const ctx = mc.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'copy'; ctx.drawImage(cv, 0, 0); ctx.globalCompositeOperation = 'source-over';
@@ -3883,7 +3884,7 @@ const GLForecastLayer = L.Layer.extend({
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mc);
       this._mr = { x0: org.x, y0: org.y, w: size.x, h: size.y }; this._po = { x: org.x, y: org.y };
-      this._maskKey = ''; this._maskBase = ''; this._maskGen = (this._maskGen || 0) + 1;
+      this._maskKey = ''; this._maskBase = ''; this._maskGen = (this._maskGen || 0) + 1; this._mz = zoom; this._mStale = false;
       GLB.maskPend = !mm.areTilesLoaded();
       return true;
     } catch (e) { return false; }
@@ -4048,7 +4049,7 @@ const GLForecastLayer = L.Layer.extend({
     const mkind = mode === 3 ? 'land' : mode === 5 ? 'sea' : (mode >= 8 ? auxMaskKind() : null);
     let mK = 1, mOrg = org, useMask = false;
     if (mkind) {
-      if (GLB.mask && GLB.on !== undefined && !/[?&]glm=0\b/.test(location.search)) { mK = 1; mOrg = org; useMask = this._updateMaskGL(world, org, size); }
+      if (GLB.mask && GLB.on !== undefined && !/[?&]glm=0\b/.test(location.search)) { useMask = this._updateMaskGL(world, org, size); if (this._mStale) { mK = Math.pow(2, this._mz - Math.log2(world / 256)); mOrg = { x: org.x * mK, y: org.y * mK }; } else { mK = 1; mOrg = org; } }
       else if (V && this._zc) {                                                                    // v21: yakınlaştırma karesinde maske, başlangıç zoom düzeyinde kalır; gölgelendirici ölçekler
         mK = Math.pow(2, this._zc.z0 - V.z); mOrg = { x: org.x * mK, y: org.y * mK };
         useMask = this._updateMask(256 * Math.pow(2, this._zc.z0), mOrg, { x: size.x * mK, y: size.y * mK }, dpr, mkind === 'sea');
