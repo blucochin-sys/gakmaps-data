@@ -236,12 +236,12 @@ a.hubcard{text-decoration:none;color:inherit}
 
 
 /* v35: GakMaps filigrani (Windy gibi, ortada, yer kaplamaz, animasyonlu) */
-#gkWm{position:fixed;left:50%;bottom:calc(var(--bottombar-h) + 10px);transform:translateX(-50%);z-index:660;pointer-events:none;display:flex;align-items:center;gap:7px;opacity:.82;user-select:none}
+#gkWm{position:fixed;left:14px;bottom:calc(var(--bottombar-h) + 70px);transform:none;z-index:660;pointer-events:none;display:flex;align-items:center;gap:7px;opacity:.82;user-select:none}
 #gkWm img{width:26px;height:26px;display:block;animation:gkWmP 4.5s ease-in-out infinite;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
 #gkWm b{font-size:19px;font-weight:800;letter-spacing:.3px;color:transparent;background:linear-gradient(100deg,#e8f2ff 0%,#e8f2ff 38%,#2dd4ff 50%,#e8f2ff 62%,#e8f2ff 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;animation:gkWmS 5s linear infinite;text-shadow:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.65))}
 @keyframes gkWmS{from{background-position:130% 0}to{background-position:-130% 0}}
 @keyframes gkWmP{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.1);opacity:1}}
-@media(max-width:760px){#gkWm{bottom:calc(var(--bottombar-h) + 40px)}#gkWm img{width:21px;height:21px}#gkWm b{font-size:15px}}
+@media(max-width:760px){#gkWm{left:12px;transform:none;bottom:calc(var(--bottombar-h) + 104px)}#gkWm img{width:21px;height:21px}#gkWm b{font-size:15px}}
 @media(prefers-reduced-motion:reduce){#gkWm img,#gkWm b{animation:none}}
 /* ================= RESPONSIVE ================= */
 @media(max-width:760px){
@@ -3388,7 +3388,9 @@ in vec2 aPos;
 void main() { gl_Position = vec4(aPos, 0., 1.); }`;
 function glFragSrc() {
   return `#version 300 es
-precision highp float; precision highp int; precision highp sampler2D;
+precision highp float;
+precision highp int;
+precision highp sampler2D;
 uniform sampler2D uData, uLut;
 uniform vec2 uView;        // tuval boyutu (CSS px)
 uniform float uDpr, uDpp;  // cihaz oranı, piksel başına derece
@@ -3457,10 +3459,10 @@ vec4 coarseSample(float lonOff, float mY) {
   float fx = x - float(c0), fy = y - float(r0);
   int cm = c0 > 0 ? c0 - 1 : (wrap ? cols - 2 : 0);
   int cp = c0 + 2 < cols ? c0 + 2 : (wrap ? 1 : cols - 1);
-  int cc[4] = int[4](cm, c0, c0 + 1, cp);
-  int rr[4] = int[4](max(r0 - 1, 0), r0, r0 + 1, min(r0 + 2, rows - 1));
-  float wx[4] = float[4](mk(1. + fx), mk(fx), mk(1. - fx), mk(2. - fx));
-  float wy[4] = float[4](mk(1. + fy), mk(fy), mk(1. - fy), mk(2. - fy));
+  ivec4 cc = ivec4(cm, c0, c0 + 1, cp);
+  ivec4 rr = ivec4(max(r0 - 1, 0), r0, r0 + 1, min(r0 + 2, rows - 1));
+  vec4 wx = vec4(mk(1. + fx), mk(fx), mk(1. - fx), mk(2. - fx));
+  vec4 wy = vec4(mk(1. + fy), mk(fy), mk(1. - fy), mk(2. - fy));
   vec4 acc = vec4(0.);
   for (int j = 0; j < 4; j++) {
     vec4 row = vec4(0.);
@@ -3485,9 +3487,9 @@ vec4 ptypeSample(float lonOff, float mY) {          // v16: kategori alanında b
   int c0 = min(cols - 2, int(floor(x))), r0 = min(rows - 2, int(floor(y)));
   float fx = smoothstep(.15, .85, x - float(c0)), fy = smoothstep(.15, .85, y - float(r0));
   vec4 t00 = texelFetch(uData, ivec2(c0, r0), 0);
-  float v[4];
+  vec4 v;
   v[0] = t00.r; v[1] = texelFetch(uData, ivec2(c0 + 1, r0), 0).r; v[2] = texelFetch(uData, ivec2(c0, r0 + 1), 0).r; v[3] = texelFetch(uData, ivec2(c0 + 1, r0 + 1), 0).r;
-  float w[4] = float[4]((1. - fx) * (1. - fy), fx * (1. - fy), (1. - fx) * fy, fx * fy);
+  vec4 w = vec4((1. - fx) * (1. - fy), fx * (1. - fy), (1. - fx) * fy, fx * fy);
   float best = -1., bv = 0., pw = 0.;
   for (int j = 0; j < 4; j++) if (v[j] > .5) pw += w[j];
   for (int i = 0; i < 4; i++) { if (v[i] < .5) continue; float sm = 0.; for (int j = 0; j < 4; j++) if (abs(v[i] - v[j]) < .5) sm += w[j]; if (sm > best + .0001) { best = sm; bv = v[i]; } }
@@ -3509,8 +3511,8 @@ vec4 hrSample(float lonOff, float mY) {
     int cols = int(colsF), rows = int(rowsF);
     int c0 = int(floor(xx)), r0 = int(floor(yy));
     float fx = xx - float(c0), fy = yy - float(r0);
-    float wx[4] = float[4](mk(1. + fx), mk(fx), mk(1. - fx), mk(2. - fx));
-    float wy[4] = float[4](mk(1. + fy), mk(fy), mk(1. - fy), mk(2. - fy));
+    vec4 wx = vec4(mk(1. + fx), mk(fx), mk(1. - fx), mk(2. - fx));
+    vec4 wy = vec4(mk(1. + fy), mk(fy), mk(1. - fy), mk(2. - fy));
     float acc = 0.;
     for (int j = 0; j < 4; j++) {
       int r = clamp(r0 + j - 1, 0, rows - 1);
@@ -3545,10 +3547,10 @@ void main() {
   float fx = x - float(c0), fy = y - float(r0);
   int cm = c0 > 0 ? c0 - 1 : (wrap ? cols - 2 : 0);
   int cp = c0 + 2 < cols ? c0 + 2 : (wrap ? 1 : cols - 1);
-  int cc[4] = int[4](cm, c0, c0 + 1, cp);
-  int rr[4] = int[4](max(r0 - 1, 0), r0, r0 + 1, min(r0 + 2, rows - 1));
-  float wx[4] = float[4](mk(1. + fx), mk(fx), mk(1. - fx), mk(2. - fx));
-  float wy[4] = float[4](mk(1. + fy), mk(fy), mk(1. - fy), mk(2. - fy));
+  ivec4 cc = ivec4(cm, c0, c0 + 1, cp);
+  ivec4 rr = ivec4(max(r0 - 1, 0), r0, r0 + 1, min(r0 + 2, rows - 1));
+  vec4 wx = vec4(mk(1. + fx), mk(fx), mk(1. - fx), mk(2. - fx));
+  vec4 wy = vec4(mk(1. + fy), mk(fy), mk(1. - fy), mk(2. - fy));
   for (int j = 0; j < 4; j++) {
     vec4 row = vec4(0.);
     for (int i = 0; i < 4; i++) row += wx[i] * texelFetch(uData, ivec2(cc[i], rr[j]), 0);
