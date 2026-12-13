@@ -7188,6 +7188,8 @@ function renderHomeV12() {
     ${item('help', 'help', 'Yardım ve İpuçları', 'Nasıl kullanılır')}
     ${item('fullscreen', 'expand', 'Tam Ekran', 'Haritayı tam ekran aç / kapat')}
     ${item('events', 'bolt', 'Hava Olayları', 'Yağış türleri ve nadir olaylar')}
+    ${item('privacy', 'list', 'Gizlilik Politikası', 'Verilerin nasıl kullanıldığı')}
+    ${item('terms', 'list', 'Kullanım Şartları', 'Hizmet koşulları')}
     </div>`;
   try { buildQuickTiles(); } catch (e) { console.warn('Hızlı katmanlar:', e?.message || e); }
 }
@@ -7312,6 +7314,8 @@ function handleMenuAct(act, el) {
     case 'kitos': closeMenu(); openKitos(); break;
     case 'layerspanel': closeMenu(); openLayersPanel(); break;
     case 'events': closeMenu(); openEventsPage(); break;
+    case 'privacy': closeMenu(); window.open('/gizlilik/', '_blank', 'noopener'); break;
+    case 'terms': closeMenu(); window.open('/sartlar/', '_blank', 'noopener'); break;
     case 'forum': window.open('https://www.gakweather.online/forum', '_blank', 'noopener'); break;
     case 'cmode': settings.countryMode = el.dataset.m === 'manual' ? 'manual' : 'direct'; saveSettings(); renderCountriesView(); break;
     case 'country': goCountry(+el.dataset.i); break;
