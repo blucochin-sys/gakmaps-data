@@ -3065,8 +3065,8 @@ function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
 const RASTER_RAMPS = {
   temp: [[-40,255,255,255],[-35,238,236,252],[-30,208,204,246],[-25,150,152,240],[-20,96,128,238],[-10,60,160,245],[0,80,205,235],[6,60,205,170],[12,110,205,100],[17,190,215,70],[21,245,205,50],[25,255,150,35],[29,250,105,30],[33,238,70,40],[38,210,40,55],[44,160,25,70],[50,110,20,80]],
   rain: [[.1,64,108,236],[.6,44,140,255],[1,40,165,246],[2,30,204,214],[3,66,216,216],[4.5,140,240,230],[6,90,196,150],[7.5,30,148,52],[9,130,190,52],[12,250,226,48],[15,246,150,44],[19.5,228,44,44],[24,194,46,126],[28,152,52,206],[32,214,170,238],[38,255,255,255],[45,255,255,255],[50,255,255,255]],
-  wind: [[0,44,56,156],[3,48,80,184],[8,45,124,214],[16,40,176,176],[26,60,196,96],[36,140,208,60],[46,244,206,50],[58,255,140,40],[72,238,60,90],[90,200,50,190],[115,140,70,230],[150,225,210,255]],
-  gust: [[0,44,56,156],[3,48,80,184],[8,45,124,214],[16,40,176,176],[26,60,196,96],[36,140,208,60],[46,244,206,50],[58,255,140,40],[72,238,60,90],[90,200,50,190],[115,140,70,230],[150,225,210,255]],
+  wind: [[0,34,52,96],[3,36,76,120],[8,34,106,122],[16,32,124,84],[26,58,142,62],[36,128,150,52],[46,196,150,52],[58,206,112,42],[72,176,70,54],[90,140,56,100],[115,104,72,150],[150,196,188,222]],
+  gust: [[0,34,52,96],[3,36,76,120],[8,34,106,122],[16,32,124,84],[26,58,142,62],[36,128,150,52],[46,196,150,52],[58,206,112,42],[72,176,70,54],[90,140,56,100],[115,104,72,150],[150,196,188,222]],
   storm: [[.12,48,95,190],[.28,28,175,225],[.45,35,200,130],[.62,240,224,54],[.8,255,134,35],[1,236,38,51]],
   lightning: [[.12,70,60,150],[.3,120,90,220],[.5,200,120,255],[.7,255,200,60],[1,255,255,200]],
   wave: [[0,40,70,170],[.5,38,145,255],[1,32,210,185],[2,200,228,60],[3,250,190,48],[4,255,145,28],[5.5,246,96,32],[7,238,47,38],[9,166,48,200]],
@@ -4035,7 +4035,7 @@ const GLForecastLayer = L.Layer.extend({
     const cell2 = 15;
     gl.uniform2f(U.uPatOff2, ((org.x % cell2) + cell2) % cell2, ((org.y % cell2) + cell2) % cell2); gl.uniform1f(U.uCell2, cell2);
     gl.uniform1f(U.uSqrtT, lut.sqrt ? 1 : 0); gl.uniform1f(U.uNeon, (mode === 1 || mode === 2) ? 0 : 1);
-    { const sharp = mode === 8; gl.uniform1f(U.uKB, sharp ? 0 : 1 / 3); gl.uniform1f(U.uKC, sharp ? .5 : 1 / 3); }   // v35: ek katmanlar (toplam kar/yağış vb.) keskin Catmull-Rom + taşma sınırı   // v30: keskin çekirdek geri alındı (9 km rüzgâr dokusundaki benek gürültüsünü ortaya çıkarıyordu); Mitchell   // v30: sürekli alanlarda keskin çekirdek, yağış/şimşek/kar/dalga eskisi gibi
+    { const sharp = mode === 8, wsh = mode === 6 || mode === 7; gl.uniform1f(U.uKB, sharp ? 0 : wsh ? .16 : 1 / 3); gl.uniform1f(U.uKC, sharp ? .5 : wsh ? .42 : 1 / 3); }   // v35: ek katmanlar (toplam kar/yağış vb.) keskin Catmull-Rom + taşma sınırı   // v30: keskin çekirdek geri alındı (9 km rüzgâr dokusundaki benek gürültüsünü ortaya çıkarıyordu); Mitchell   // v30: sürekli alanlarda keskin çekirdek, yağış/şimşek/kar/dalga eskisi gibi
     if (mode === 7) hrGustEnsure();
     const hrDirect = mode === 7 && HR_OK ? hrGustCurrent(false) : null;
     const hr9 = hrDirect || (((mode === 6 || (mode === 7 && T.gustRatio)) && HR_OK) ? hrCurrent(false) : null);     // v11v: 9 km rüzgâr hız dokusu GPU'da (v14: ani rüzgâr da)
@@ -4154,8 +4154,8 @@ function updateLegendClassic() {
     radar: { icon: 'radar', t: 'Yağış Şiddeti', g: 'linear-gradient(90deg,#1e3a5f,#22c55e,#eab308,#f97316,#dc2626)', a: 'Hafif', b: 'Şiddetli' },
     temp: { icon: 'temp', t: 'Sıcaklık (°C)', g: 'linear-gradient(90deg,#7dd3fc,#34d399,#fde047,#fb923c,#f87171)', a: '-10°', b: '35°' },
     rain: { icon: 'rain', t: 'Yağış (mm)', g: 'linear-gradient(90deg,#0b1b32,#3b82f6,#8b5cf6)', a: '0', b: '50+' },
-    wind: { icon: 'wind', t: 'Rüzgâr (km/h)', g: 'linear-gradient(90deg,#34d399,#fde047,#fb923c,#f87171)', a: '0', b: '100+' },
-    gust: { icon: 'gust', t: 'Ani Rüzgâr (km/h)', g: 'linear-gradient(90deg,#34d399,#fde047,#fb923c,#f87171)', a: '0', b: '120+' }
+    wind: { icon: 'wind', t: 'Rüzgâr (km/h)', g: 'linear-gradient(90deg,#22345f,#226a7a,#207c54,#3a8e3e,#80963a,#c49634,#ce702a,#b04636,#8c3864)', a: '0', b: '100+' },
+    gust: { icon: 'gust', t: 'Ani Rüzgâr (km/h)', g: 'linear-gradient(90deg,#22345f,#226a7a,#207c54,#3a8e3e,#80963a,#c49634,#ce702a,#b04636,#8c3864)', a: '0', b: '120+' }
   };
   const d = defs[L_] || defs.radar;
   if (L_ !== 'radar' && RASTER_RAMPS[L_]) {
@@ -7184,7 +7184,6 @@ function renderHomeV12() {
     ${item('subs', 'crown', 'GakPremium', 'Planını yükselt')}
     ${item('notify', 'bell', 'Bildirim Al', 'Yağış yaklaşınca haber ver')}
     ${item('palette', 'palette', 'Renk Palet Ayarları', 'Katman renklerini düzenle')}
-    ${item('sources', 'list', 'Veri Kaynakları', 'Her verinin nereden geldiği')}
     ${item('help', 'help', 'Yardım ve İpuçları', 'Nasıl kullanılır')}
     ${item('fullscreen', 'expand', 'Tam Ekran', 'Haritayı tam ekran aç / kapat')}
     ${item('events', 'bolt', 'Hava Olayları', 'Yağış türleri ve nadir olaylar')}
@@ -7508,8 +7507,7 @@ function renderNotifyView() {
     ${chipRow('notify-lead', [1, 3, 6, 12], c.lead, v => v + ' saat')}
     <div class="msecT">İzlenen yerler</div>
     <div class="nlist">${favs.length ? favs.slice(0, 8).map(f => `<b>${esc(f.n)}</b>`).join(', ') + (favs.length > 8 ? ` ve ${favs.length - 8} konum daha` : '') : 'İşaretli yer ya da favori yok. Menü, Yerlerim bölümünden bir yer ekle.'}</div>
-    <div class="btnrow"><button class="pbtn2" data-act="notify-test">Deneme bildirimi gönder</button></div>
-    <div class="mnote">Radar verisi RainViewer'dan, model verisi kendi ECMWF hattımızdan alınır. Radar yakın zaman içindeki hareketten, model ise saatlik tahminden gelir; ikisi de uyarı niteliği taşımaz, resmî uyarılar için ulusal meteoroloji servisine bak.</div>`;
+    <div class="btnrow"><button class="pbtn2" data-act="notify-test">Deneme bildirimi gönder</button></div>`;
 }
 const tgHtml = on => `<span class="tg${on ? ' on' : ''}"></span>`;
 async function notifyMaster(on) {
@@ -8365,7 +8363,7 @@ function gpRender() {
 function openGakPremium() {
   if (!document.getElementById('gpCss')) {
     const st = document.createElement('style'); st.id = 'gpCss';
-    st.textContent = '#gpBox{position:fixed;inset:0;z-index:5000;background:rgba(4,8,16,.82);display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto}#gpBox .gpIn{position:relative;width:min(1100px,100%);max-height:100%;overflow:auto;background:#0d141f;border:1px solid #223048;border-radius:22px;padding:22px 22px 26px;color:#e8f2ff}#gpBox .gpH{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}#gpBox .gpH img{width:36px;height:36px}#gpBox .gpH h2{margin:0;font-size:26px;flex:1;min-width:200px}#gpBox .gpPer{display:flex;background:#16202f;border-radius:999px;padding:3px}#gpBox .gpPer button{border:0;background:none;color:#9fb0c6;padding:7px 16px;border-radius:999px;font-weight:700;cursor:pointer}#gpBox .gpPer button.on{background:#e8f2ff;color:#0b1424}#gpBox .gpX{position:absolute;right:14px;top:12px;border:0;background:none;color:#9fb0c6;font-size:26px;cursor:pointer}#gpBox .gpP{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}#gpBox .gpC{background:#131c2a;border:1px solid #223048;border-radius:18px;padding:20px}#gpBox .gpC.hot{border-color:#2dd4ff}#gpBox .gpN{font-weight:800;font-size:18px;display:flex;align-items:center;gap:8px}#gpBox .gpT{font-size:11px;font-weight:700;color:#2dd4ff;background:#0e2a3a;padding:3px 8px;border-radius:999px}#gpBox .gpOld{margin-top:14px;color:#7e8ea6;text-decoration:line-through;font-size:16px}#gpBox .gpPr{font-size:38px;font-weight:800;line-height:1.1}#gpBox .gpPr small{font-size:15px;color:#9fb0c6;font-weight:600;margin-left:3px}#gpBox .gpOff{color:#6ee7a0;font-size:13px;font-weight:700;margin:4px 0 14px}#gpBox .gpB{width:100%;border:0;border-radius:999px;background:#e8f2ff;color:#0b1424;font-weight:800;padding:12px;cursor:pointer;font-size:15px}#gpBox ul{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:9px;font-size:14px;color:#c7d6ea}#gpBox li:before{content:"✓ ";color:#2dd4ff;font-weight:800}#gpBox .gpS{margin-top:14px;color:#6ee7a0;font-weight:700}@media(max-width:820px){#gpBox .gpP{grid-template-columns:1fr}}';
+    st.textContent = '#gpBox{position:fixed;inset:0;z-index:5000;background:rgba(4,8,16,.82);display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto}#gpBox .gpIn{position:relative;width:min(1560px,96vw);max-height:96vh;overflow:auto;background:#0d141f;border:1px solid #223048;border-radius:24px;padding:34px 38px 40px;color:#e8f2ff;user-select:none;-webkit-user-select:none}#gpBox .gpH{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}#gpBox .gpH img{width:36px;height:36px}#gpBox .gpH h2{margin:0;font-size:26px;flex:1;min-width:200px}#gpBox .gpPer{display:flex;background:#16202f;border-radius:999px;padding:3px}#gpBox .gpPer button{border:0;background:none;color:#9fb0c6;padding:7px 16px;border-radius:999px;font-weight:700;cursor:pointer}#gpBox .gpPer button.on{background:#e8f2ff;color:#0b1424}#gpBox .gpX{position:absolute;right:14px;top:12px;border:0;background:none;color:#9fb0c6;font-size:26px;cursor:pointer}#gpBox .gpP{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}#gpBox .gpC{background:#131c2a;border:1px solid #223048;border-radius:20px;padding:30px 28px 32px;font-size:16.5px}#gpBox .gpC.hot{border-color:#2dd4ff}#gpBox .gpN{font-weight:800;font-size:18px;display:flex;align-items:center;gap:8px}#gpBox .gpT{font-size:11px;font-weight:700;color:#2dd4ff;background:#0e2a3a;padding:3px 8px;border-radius:999px}#gpBox .gpOld{margin-top:14px;color:#7e8ea6;text-decoration:line-through;font-size:16px}#gpBox .gpPr{font-size:48px;font-weight:800;line-height:1.1}#gpBox .gpPr small{font-size:15px;color:#9fb0c6;font-weight:600;margin-left:3px}#gpBox .gpOff{color:#6ee7a0;font-size:13px;font-weight:700;margin:4px 0 14px}#gpBox .gpB{width:100%;border:0;border-radius:999px;background:#e8f2ff;color:#0b1424;font-weight:800;padding:12px;cursor:pointer;font-size:15px}#gpBox ul{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:9px;font-size:14px;color:#c7d6ea}#gpBox li:before{content:"✓ ";color:#2dd4ff;font-weight:800}#gpBox .gpS{margin-top:14px;color:#6ee7a0;font-weight:700}@media(max-width:820px){#gpBox .gpP{grid-template-columns:1fr}}';
     document.head.appendChild(st);
   }
   let box = document.getElementById('gpBox'); if (box) box.remove();
@@ -9062,17 +9060,16 @@ function render(){ const box=document.getElementById('glBox'); if(!box) return;
   box.querySelector('#glX').onclick=close; box.querySelector('#glOut').onclick=async()=>{ await loadSb(acct); await sb.auth.signOut(); user=null; btnLabel(); close(); }; return; }
  box.innerHTML='<button class="x" id="glX">×</button><div class="hd"><img src="'+logoSrc()+'" alt="">GakMaps</div>'+
  '<div class="tabs"><button id="tIn" class="'+(mode==='in'?'on':'')+'">Giriş Yap</button><button id="tUp" class="'+(mode==='up'?'on':'')+'">Hesap Oluştur</button></div>'+
- '<button class="b" id="glG">'+G+' Google ile '+(mode==='in'?'Giriş Yap':'Kayıt Ol')+'</button><div class="or">veya e-postayla</div><div class="tabs"><button id="aG" class="'+(acct==='gak'?'on':'')+'">GakMaps hesabı</button><button id="aO" class="'+(acct==='own'?'on':'')+'">Ownius hesabı</button></div>'+
+ '<p style="margin:0 0 10px;color:#cfd8e6;font-size:13px">'+(acct==='own'?'Ownius hesabınla':'GakMaps hesabınla')+'</p>'+
  '<input id="glE" type="email" placeholder="E-posta" autocomplete="email"><input id="glP" type="password" placeholder="Şifre" autocomplete="'+(mode==='in'?'current-password':'new-password')+'">'+
  '<button class="b p" id="glGo">'+(acct==='own'?'Ownius ile ':'GakMaps ile ')+(mode==='in'?'Giriş Yap':'Hesap Oluştur')+'</button><div class="msg" id="glMsg"></div>'+
- '<button class="lnk" id="glHelp">Giriş yapamıyorum</button><div id="glHelpBox" style="display:none"><button class="b" id="hF">Şifremi Unuttum</button><button class="b" id="hR">Kayıt Olamıyorum</button><button class="b" id="hO">Başka Bir Sebep</button></div>';
+ '<div class="or">veya</div>'+
+ '<button class="b" id="glG">'+G+' Google ile '+(mode==='in'?'Giriş Yap':'Kayıt Ol')+'</button>'+
+ '<button class="b" id="glO">'+(acct==='own'?'GakMaps hesabına dön':'Ownius ile '+(mode==='in'?'Giriş Yap':'Kayıt Ol'))+'</button>'+
+ '<a class="lnk" id="glHelp" href="/giris-yardim/" target="_blank" rel="noopener" style="display:inline-block">Giriş yapamıyorum</a>';
  const q=id=>box.querySelector('#'+id);
- q('aG').onclick=()=>{acct='gak';render();}; q('aO').onclick=()=>{acct='own';render();};
  q('glX').onclick=close; q('tIn').onclick=()=>{mode='in';render();}; q('tUp').onclick=()=>{mode='up';render();};
- q('glHelp').onclick=()=>{ const h=q('glHelpBox'); h.style.display=h.style.display==='none'?'block':'none'; };
- q('hO').onclick=()=>{ location.href='mailto:iletisim@gakweather.online?subject=GakMaps%20giri%C5%9F%20sorunu'; };
- q('hR').onclick=()=>{ mode='up'; render(); msg('Hesap Oluştur sekmesinden e-posta ve şifreyle kayıt ol. Olmazsa Başka Bir Sebep ile yaz.',true); };
- q('hF').onclick=async()=>{ const e=q('glE').value.trim(); if(!e){ msg('Önce e-posta adresini yaz.'); return; } try{ await loadSb(); const r=await sb.auth.resetPasswordForEmail(e,{redirectTo:location.origin+'/'}); msg(r.error?r.error.message:'Şifre sıfırlama bağlantısı e-postana gönderildi.',!r.error); }catch(x){ msg(x.message); } };
+ q('glO').onclick=()=>{ acct=(acct==='own'?'gak':'own'); render(); };
  q('glG').onclick=async()=>{ try{ await loadSb('gak'); const r=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/'}}); if(r.error) msg(r.error.message); }catch(x){ msg(x.message); } };
  q('glGo').onclick=async()=>{ const e=q('glE').value.trim(), p=q('glP').value; if(!e||!p){ msg('E-posta ve şifre gerekli.'); return; } msg('Bekleyin…',true);
   try{ await loadSb(); if(mode==='in'){ const r=await sb.auth.signInWithPassword({email:e,password:p}); if(r.error){ msg(r.error.message); return; } user=r.data.user; btnLabel(); render(); }

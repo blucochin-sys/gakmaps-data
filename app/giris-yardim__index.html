@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Giriş Yardımı | GakMaps</title><meta name="description" content="GakMaps giriş yardımı: şifre sıfırlama ve destek."><link rel="canonical" href="https://gakmap.online/giris-yardim/">
+<style>body{margin:0;background:#0b1424;color:#e8eef9;font:16px/1.65 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 20px 60px}header{display:flex;align-items:center;gap:10px;margin-bottom:22px}
+header a{color:#fff;text-decoration:none;font-weight:800;font-size:22px}h1{font-size:30px;margin:6px 0 4px}h2{font-size:19px;margin:28px 0 6px;color:#fff}
+p,li{color:#cfd8e6}a{color:#8fb8ff}small{color:#8b98ad}nav{margin-top:34px;display:flex;gap:16px;flex-wrap:wrap}.b{display:block;width:100%;box-sizing:border-box;margin:10px 0;padding:13px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);color:#fff;font:700 15px system-ui;cursor:pointer;text-align:center;text-decoration:none}.b:hover{background:rgba(255,255,255,.14)}input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;font-size:15px;margin:6px 0}#m{min-height:20px;font-size:14px}.box{display:none;margin:6px 0 18px}</style></head><body><main>
+<header><a href="/">GakMaps</a></header>
+<h1>Giriş yapamıyorum</h1><p>Sorununu seç.</p>
+<button class="b" id="bF">Şifremi Unuttum</button>
+<div class="box" id="fF"><p>GakMaps hesabının e-posta adresini yaz. Şifre sıfırlama bağlantısını e-postana gönderelim.</p><input id="em" type="email" placeholder="E-posta"><button class="b" id="go">Bağlantıyı Gönder</button><div id="m"></div></div>
+<button class="b" id="bR">Kayıt Olamıyorum</button>
+<div class="box" id="fR"><p>Haritadaki Giriş Yap düğmesinden "Hesap Oluştur" sekmesini seç, e-posta ve en az 6 karakterlik şifre yaz. Onay e-postası gelmiyorsa spam klasörüne bak. Yine gelmezse aşağıdaki "Başka Bir Sebep" ile bize yaz.</p></div>
+<a class="b" href="mailto:iletisim@gakweather.online?subject=GakMaps%20giri%C5%9F%20sorunu">Başka Bir Sebep</a>
+<script>
+var U='https://fooomakmkcyunxhhrdus.supabase.co',K='sb_publishable_NEdom2JneMddDeDJcerOpA_GQUeGkwd';
+function t(i){var e=document.getElementById(i);e.style.display=e.style.display==='block'?'none':'block'}
+document.getElementById('bF').onclick=function(){t('fF')};document.getElementById('bR').onclick=function(){t('fR')};
+document.getElementById('go').onclick=function(){var e=document.getElementById('em').value.trim(),m=document.getElementById('m');if(!e){m.textContent='E-posta yaz.';return}m.textContent='Gönderiliyor…';
+fetch(U+'/auth/v1/recover',{method:'POST',headers:{'apikey':K,'Content-Type':'application/json'},body:JSON.stringify({email:e})}).then(function(r){return r.ok?r.json().catch(function(){return{}}):r.json().then(function(j){throw new Error(j.msg||j.error_description||'Hata')})}).then(function(){m.textContent='İstek alındı. E-posta gelmezse spam klasörüne bak.'}).catch(function(x){m.textContent=x.message})};
+</script>
+<nav><a href="/">Haritaya dön</a><a href="/gizlilik/">Gizlilik Politikası</a><a href="/sartlar/">Kullanım Şartları</a></nav>
+<p><small>GakMaps, gakmap.online. İletişim: <a href="mailto:iletisim@gakweather.online">iletisim@gakweather.online</a></small></p></main></body></html>
