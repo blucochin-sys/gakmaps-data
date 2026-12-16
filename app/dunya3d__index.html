@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D Dünya - GakMaps</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.0.1/dist/maplibre-gl.css">
+<style>html,body,#m{margin:0;height:100%;background:#05080e}a.b{position:fixed;left:14px;top:14px;z-index:5;background:rgba(13,20,31,.85);color:#e8f2ff;border:1px solid #223048;border-radius:999px;padding:9px 16px;font:700 14px system-ui;text-decoration:none}</style>
+</head><body><a class="b" href="/">GakMaps</a><div id="m"></div>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.0.1/dist/maplibre-gl.js"></script>
+<script>
+(async()=>{
+const st=await (await fetch('https://tiles.openfreemap.org/styles/dark')).json();
+const map=new maplibregl.Map({container:'m',style:st,center:[35,39],zoom:1.6,pitch:0,attributionControl:{compact:true}});
+map.on('style.load',()=>{ try{ map.setProjection({type:'globe'}); }catch(e){} try{ map.setSky&&map.setSky({'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,5,1,7,0]}); }catch(e){} });
+let spin=true,last=0; const tick=t=>{ if(spin&&map.getZoom()<4.5){ const c=map.getCenter(); c.lng+= (t-last>0&&t-last<100?(t-last):16)*0.004; map.setCenter(c);} last=t; requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+['mousedown','touchstart','wheel'].forEach(e=>map.getCanvas().addEventListener(e,()=>{spin=false;},{passive:true}));
+})();
+</script></body></html>

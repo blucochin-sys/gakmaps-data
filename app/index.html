@@ -236,12 +236,12 @@ a.hubcard{text-decoration:none;color:inherit}
 
 
 /* v35: GakMaps filigrani (Windy gibi, ortada, yer kaplamaz, animasyonlu) */
-#gkWm{position:fixed;left:14px;bottom:calc(var(--bottombar-h) + 70px);transform:none;z-index:660;pointer-events:none;display:flex;align-items:center;gap:7px;opacity:.82;user-select:none}
+#gkWm{position:fixed;left:14px;top:calc(var(--topbar-h) + 12px);transform:none;z-index:660;pointer-events:none;display:flex;align-items:center;gap:7px;opacity:.82;user-select:none}
 #gkWm img{width:26px;height:26px;display:block;animation:gkWmP 4.5s ease-in-out infinite;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
 #gkWm b{font-size:19px;font-weight:800;letter-spacing:.3px;color:transparent;background:linear-gradient(100deg,#e8f2ff 0%,#e8f2ff 38%,#2dd4ff 50%,#e8f2ff 62%,#e8f2ff 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;animation:gkWmS 5s linear infinite;text-shadow:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.65))}
 @keyframes gkWmS{from{background-position:130% 0}to{background-position:-130% 0}}
 @keyframes gkWmP{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.1);opacity:1}}
-@media(max-width:760px){#gkWm{left:12px;transform:none;bottom:calc(var(--bottombar-h) + 104px)}#gkWm img{width:21px;height:21px}#gkWm b{font-size:15px}}
+@media(max-width:760px){#gkWm{left:12px;transform:none;top:calc(var(--topbar-h) + 8px)}#gkWm img{width:21px;height:21px}#gkWm b{font-size:15px}}
 @media(prefers-reduced-motion:reduce){#gkWm img,#gkWm b{animation:none}}
 /* ================= RESPONSIVE ================= */
 @media(max-width:760px){
@@ -1379,8 +1379,9 @@ async function initGLBase() {
       baseLayers.splice(wi >= 0 ? wi : baseLayers.length, 0, { id: 'gk-hill', type: 'hillshade', source: 'gkdem', paint: { 'hillshade-shadow-color': '#000000', 'hillshade-highlight-color': '#aab3c2', 'hillshade-accent-color': '#000000', 'hillshade-illumination-direction': 335, 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 0, 0, 2, .12, 5, .45, 9, .85, 12, 1] } }); }
     const bnd = st.layers.filter(isBnd).map(l => { const stt = l.id === 'boundary_state'; return { ...l, filter: ['all', l.filter, ['!=', ['get', 'maritime'], 1]], paint: { ...l.paint, 'line-color': '#ffffff', 'line-opacity': stt ? .34 : .8, 'line-blur': 0, 'line-width': stt ? ['interpolate', ['linear'], ['zoom'], 3, .5, 8, .9, 14, 1.4] : ['interpolate', ['linear'], ['zoom'], 0, .7, 4, 1, 8, 1.5, 14, 2.4] } }; });
     const coast = { id: 'gk-coast', type: 'line', source: src, 'source-layer': 'water', paint: { 'line-color': '#ffffff', 'line-opacity': .7, 'line-width': ['interpolate', ['linear'], ['zoom'], 0, .6, 5, .9, 10, 1.2, 16, 2] } };
-    const dupLbl = l => /^(place_country|water_name)/.test(l.id); // ulke/okyanus adlari initGeoLabels ile cakisiyordu
-    const overLayers = [...bnd, coast, ...st.layers.filter(l => isSym(l) && !dupLbl(l))];
+    const dupLbl = l => /^(place_country|water_name|place_state|road_oneway)/.test(l.id);
+    const LBLZ = { place_other: 9, place_suburb: 11, place_village: 9, place_town: 7, place_city: 4.5, place_city_large: 3, highway_name_other: 13, highway_name_motorway: 11 }; // ulke/okyanus adlari initGeoLabels ile cakisiyordu
+    const overLayers = [...bnd, coast, ...st.layers.filter(l => isSym(l) && !dupLbl(l)).map(l => LBLZ[l.id] != null ? { ...l, minzoom: Math.max(l.minzoom || 0, LBLZ[l.id]) } : l)];
     const gb = mk('glbase', baseLayers, { gkdem: { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 14, encoding: 'terrarium' } }), go = mk('glover', overLayers);
     GLB.maps = [gb, go];
     try {   // dalga/kar/deniz katmanlari icin kara-deniz maskesi: ayni vektor kaynaktan (okyanus = siyah, kara+goller = beyaz); Mapy karolari kullanilmaz
@@ -1418,7 +1419,7 @@ async function initGLBase() {
     });
     go.on('style.load', () => {
       for (const l of overLayers) {
-        if (isSym(l)) { try { go.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:tr'], ['get', 'name']]); go.setPaintProperty(l.id, 'text-color', '#f1f5fb'); go.setPaintProperty(l.id, 'text-halo-color', 'rgba(8,12,18,.9)'); go.setPaintProperty(l.id, 'text-halo-width', 1.3); } catch (_) {} }
+        if (isSym(l)) { try { go.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:tr'], ['get', 'name']]); go.setPaintProperty(l.id, 'text-color', '#f1f5fb'); go.setPaintProperty(l.id, 'text-halo-color', 'rgba(8,12,18,.9)'); go.setPaintProperty(l.id, 'text-halo-width', 1.3); go.setLayoutProperty(l.id, 'text-padding', 14); } catch (_) {} }
         if (/^boundary_country/.test(l.id)) { try { go.setPaintProperty(l.id, 'line-color', '#ffffff'); go.setPaintProperty(l.id, 'line-opacity', .72); } catch (_) {} }
         if (l.id === 'boundary_state') { try { go.setPaintProperty(l.id, 'line-color', '#ffffff'); go.setPaintProperty(l.id, 'line-opacity', .3); } catch (_) {} }
         if (l.id === 'gk-coast') { try { go.setPaintProperty(l.id, 'line-opacity', .7); } catch (_) {} }
@@ -4035,7 +4036,7 @@ const GLForecastLayer = L.Layer.extend({
     const cell2 = 15;
     gl.uniform2f(U.uPatOff2, ((org.x % cell2) + cell2) % cell2, ((org.y % cell2) + cell2) % cell2); gl.uniform1f(U.uCell2, cell2);
     gl.uniform1f(U.uSqrtT, lut.sqrt ? 1 : 0); gl.uniform1f(U.uNeon, (mode === 1 || mode === 2) ? 0 : 1);
-    { const sharp = mode === 8, wsh = mode === 6 || mode === 7; gl.uniform1f(U.uKB, sharp ? 0 : wsh ? .16 : 1 / 3); gl.uniform1f(U.uKC, sharp ? .5 : wsh ? .42 : 1 / 3); }   // v35: ek katmanlar (toplam kar/yağış vb.) keskin Catmull-Rom + taşma sınırı   // v30: keskin çekirdek geri alındı (9 km rüzgâr dokusundaki benek gürültüsünü ortaya çıkarıyordu); Mitchell   // v30: sürekli alanlarda keskin çekirdek, yağış/şimşek/kar/dalga eskisi gibi
+    { const sharp = mode === 8 || mode === 0 || mode === 3, wsh = mode === 6 || mode === 7; gl.uniform1f(U.uKB, sharp ? 0 : wsh ? .16 : 1 / 3); gl.uniform1f(U.uKC, sharp ? .5 : wsh ? .42 : 1 / 3); }   // v35: ek katmanlar (toplam kar/yağış vb.) keskin Catmull-Rom + taşma sınırı   // v30: keskin çekirdek geri alındı (9 km rüzgâr dokusundaki benek gürültüsünü ortaya çıkarıyordu); Mitchell   // v30: sürekli alanlarda keskin çekirdek, yağış/şimşek/kar/dalga eskisi gibi
     if (mode === 7) hrGustEnsure();
     const hrDirect = mode === 7 && HR_OK ? hrGustCurrent(false) : null;
     const hr9 = hrDirect || (((mode === 6 || (mode === 7 && T.gustRatio)) && HR_OK) ? hrCurrent(false) : null);     // v11v: 9 km rüzgâr hız dokusu GPU'da (v14: ani rüzgâr da)
@@ -7187,6 +7188,9 @@ function renderHomeV12() {
     ${item('help', 'help', 'Yardım ve İpuçları', 'Nasıl kullanılır')}
     ${item('fullscreen', 'expand', 'Tam Ekran', 'Haritayı tam ekran aç / kapat')}
     ${item('events', 'bolt', 'Hava Olayları', 'Yağış türleri ve nadir olaylar')}
+    ${item('radar2', 'rain', 'Radar', 'Canlı yağış, şimşek, kar ve kasırgalar')}
+    ${item('world3d', 'globe', '3D Dünya', 'Dönen küre üzerinde canlı harita')}
+    ${item('shot', 'expand', 'Çıktı Al', 'Haritanın görüntüsünü PNG olarak indir (Premium Plus)')}
     ${item('privacy', 'list', 'Gizlilik Politikası', 'Verilerin nasıl kullanıldığı')}
     ${item('terms', 'list', 'Kullanım Şartları', 'Hizmet koşulları')}
     </div>`;
@@ -7313,6 +7317,9 @@ function handleMenuAct(act, el) {
     case 'kitos': closeMenu(); openKitos(); break;
     case 'layerspanel': closeMenu(); openLayersPanel(); break;
     case 'events': closeMenu(); openEventsPage(); break;
+    case 'radar2': closeMenu(); try { setLayer('radar'); } catch (_) {} try { TC.on = true; tcDraw(); } catch (_) {} break;
+    case 'world3d': closeMenu(); window.open('/dunya3d/', '_blank', 'noopener'); break;
+    case 'shot': closeMenu(); gkShot(); break;
     case 'privacy': closeMenu(); window.open('/gizlilik/', '_blank', 'noopener'); break;
     case 'terms': closeMenu(); window.open('/sartlar/', '_blank', 'noopener'); break;
     case 'forum': window.open('https://www.gakweather.online/forum', '_blank', 'noopener'); break;
@@ -8117,6 +8124,19 @@ let PLACE_PICK = null, PLACE_IMG_I = -1, placeLayer = null;
 
 /* ---------- Premium (yalnızca bu cihazda tutulan deneme; ödeme altyapısı henüz yok) ---------- */
 const PREM_TRIAL_DAYS = 7;
+function gkShot() {
+  try {
+    const pl = (settings.premiumUntil || 0) > Date.now() ? 1 : 0; if (!pl) { toast('Çıktı Al, Premium Plus özelliğidir.', 3200); try { openGakPremium(); } catch (_) {} return; }
+    const root = document.getElementById('map'), R = root.getBoundingClientRect(), cv = document.createElement('canvas'), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(R.width * dpr); cv.height = Math.round(R.height * dpr); const c = cv.getContext('2d'); c.fillStyle = '#1b2027'; c.fillRect(0, 0, cv.width, cv.height);
+    const list = [...document.querySelectorAll('#glbase canvas, #map canvas, #glover canvas')];
+    for (const k of list) { try { const r = k.getBoundingClientRect(); if (r.width > 4) c.drawImage(k, (r.left - R.left) * dpr, (r.top - R.top) * dpr, r.width * dpr, r.height * dpr); } catch (_) {} }
+    c.font = '700 ' + Math.round(16 * dpr) + 'px system-ui'; c.fillStyle = 'rgba(255,255,255,.85)'; c.fillText('GakMaps', 14 * dpr, 26 * dpr);
+    cv.toBlob(b => { if (!b) return toast('Görüntü alınamadı.', 3000); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'gakmaps-' + Date.now() + '.png'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800); }, 'image/png');
+  } catch (e) { toast('Görüntü alınamadı.', 3000); }
+}
+async function gkSyncPremium() { try { if (!window.gkAuth) return; const p = await gkAuth.premium(); if (p && p.until) { const t = Date.parse(p.until); if (t > (+settings.premiumUntil || 0)) { settings.premiumUntil = t; try { saveSettings && saveSettings(); } catch (_) {} } } } catch (_) {} }
+setTimeout(gkSyncPremium, 2500);
 function premiumActive() { return (+settings.premiumUntil || 0) > Date.now(); }
 function premiumTrialAvailable() { return !settings.premiumUntil; }
 function premiumLeftDays() { return Math.max(0, Math.ceil(((+settings.premiumUntil || 0) - Date.now()) / 864e5)); }
@@ -8358,7 +8378,17 @@ function gpRender() {
   }).join('');
   box.querySelectorAll('.gpPer button').forEach(b => b.classList.toggle('on', b.dataset.per === gpPer));
   box.querySelector('.gpS').textContent = act ? `Premium etkin: ${premiumLeftDays()} gün kaldı` : '';
-  box.querySelectorAll('[data-gp]').forEach(b => b.onclick = () => toast('Ödeme yakında etkinleşecek.', 3200));
+  box.querySelectorAll('[data-gp]').forEach(b => b.onclick = async () => {
+    if (!window.gkAuth) return toast('Giriş sistemi yükleniyor, tekrar dene.', 3000);
+    b.disabled = true;
+    try {
+      const tk = await gkAuth.token();
+      if (!tk) { toast('Önce GakMaps hesabınla giriş yap.', 3200); gkAuth.open(); return; }
+      const r = await fetch(gkAuth.fn, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tk, 'apikey': gkAuth.key }, body: JSON.stringify({ plan: b.dataset.gp, donem: gpPer === 'm' ? 'aylik' : 'yillik' }) });
+      const d = await r.json().catch(() => ({}));
+      if (d && d.url) location.href = d.url; else toast((d && d.hata) || 'Ödeme sayfası açılamadı.', 3600);
+    } catch (e) { toast('Bağlantı hatası, tekrar dene.', 3200); } finally { b.disabled = false; }
+  });
 }
 function openGakPremium() {
   if (!document.getElementById('gpCss')) {
@@ -9079,6 +9109,10 @@ function open(){ css(); close(); const bg=document.createElement('div'); bg.id='
 function init(){ css(); const bar=document.getElementById('topbar'); if(!bar||document.getElementById('gkLogin')) return; const b=document.createElement('button'); b.id='gkLogin'; b.type='button'; b.textContent='Giriş Yap / Hesap Oluştur'; b.onclick=open; bar.appendChild(b);
  if(/[?&#](code|access_token)=/.test(location.href)||localStorage.getItem('gk-auth-gak')||localStorage.getItem('gk-auth-own')){ findUser().then(btnLabel); } }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
+window.gkAuth={open:open,
+ token:async function(){ try{ await loadSb('gak'); const r=await CL.gak.auth.getSession(); return r.data&&r.data.session?r.data.session.access_token:null; }catch(e){ return null; } },
+ premium:async function(){ try{ await loadSb('gak'); const r=await CL.gak.auth.getSession(); if(!r.data||!r.data.session) return null; const q=await CL.gak.from('gakmaps_premium').select('plan,period,until').eq('user_id',r.data.session.user.id).maybeSingle(); return q.data||null; }catch(e){ return null; } },
+ fn:CF.gak[0]+'/functions/v1/gm-odeme', key:CF.gak[1]};
 })();
 </script>
 
