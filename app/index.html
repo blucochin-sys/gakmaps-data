@@ -3633,7 +3633,7 @@ void main() {
     float cov = clamp(.5 - d * uDpr, 0., 1.);
     vec3 tint = ty == 4 ? vec3(1., .87, .97) : ty == 5 ? vec3(1., .95, .75) : ty == 6 ? vec3(.79, 1., .96) : vec3(1.);
     float gate = smoothstep(.12, .45, col.a);
-    float ch = clamp(.5 - (d - 1.35) * uDpr, 0., 1.);                // v35: simgenin etrafında koyu halka (beyaz zeminde de okunur)
+    float ch = clamp(.5 - (d - (ty == 3 ? .8 : 1.35)) * uDpr, 0., 1.);                // v35: simgenin etrafında koyu halka (beyaz zeminde de okunur)
     float ph = ch * gate * .86;
     base = base * (1. - ph) + vec3(.012, .03, .085) * ph;
     a = a * (1. - ph) + ph;
