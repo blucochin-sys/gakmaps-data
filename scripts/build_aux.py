@@ -76,8 +76,8 @@ FIELDS = {
     "tcc":    dict(unit="%",    scale=1,   off=0,    grid=1.0, src="ecmwf", mean=(30, 90),     prio=54),
     "cape":   dict(unit="J/kg", scale=1,   off=0,    grid=0.5, src="ecmwf", mean=(5, 1500),    prio=57),
     # v31: model başlangıcından itibaren toplam yağış (mm) ve toplam kar (cm, 10:1); en düşük öncelik
-    "tpacc":  dict(unit="mm",   scale=10,  off=0,    grid=0.5, src="ecmwf", mean=(0, 300),     prio=53),
-    "sfacc":  dict(unit="cm",   scale=10,  off=0,    grid=0.5, src="ecmwf", mean=(0, 100),     prio=52),
+    "tpacc":  dict(unit="mm",   scale=10,  off=0,    grid=0.25, src="ecmwf", mean=(0, 300),     prio=53),
+    "sfacc":  dict(unit="cm",   scale=10,  off=0,    grid=0.25, src="ecmwf", mean=(0, 100),     prio=52),
 }
 ATTRIB = {
     "ecmwf": "ECMWF IFS 0.25° açık veri (CC BY 4.0)",
@@ -648,7 +648,7 @@ def build_gefs(now, workers):
 # Birleştirme ve yazma
 # ---------------------------------------------------------------------------
 def finish(out, produced, now, max_mb):
-    max_mb = max(max_mb, 260.0)   # v35: düşük öncelikli alanlar (rh, tcc, tpacc, sfacc) bütçe yüzünden sessizce atılıyordu
+    max_mb = max(max_mb, 330.0)   # v35: düşük öncelikli alanlar (rh, tcc, tpacc, sfacc) bütçe yüzünden sessizce atılıyordu
     """produced: {alan: (run, {adım: dizi})} -> manifest. Kontrolden geçmeyen alan yazılmaz; bütçe aşılırsa düşük öncelikliler atılır."""
     entries = {}
     for key, (run, grids) in produced.items():
