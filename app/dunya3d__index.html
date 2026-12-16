@@ -9,10 +9,11 @@ html,body,#m{margin:0;height:100%;background:#03060b;overflow:hidden;font-family
 #bar{position:fixed;z-index:5;right:14px;top:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:70vw}
 #bar button{background:rgba(13,20,31,.86);color:#9fb0c8;border:1px solid #223048;border-radius:999px;padding:9px 16px;font:700 14px system-ui;cursor:pointer}
 #bar button.on{background:#e8f2ff;color:#0d141f;border-color:#e8f2ff}
-.cy{width:46px;height:46px;margin:-23px 0 0 -23px;cursor:pointer}
-.cy svg{width:100%;height:100%;animation:cyr 3.2s linear infinite;filter:drop-shadow(0 0 6px rgba(255,255,255,.55))}
-.cy.cw svg{animation-direction:reverse}
-@keyframes cyr{to{transform:rotate(360deg)}}
+.cy{width:60px;height:60px;cursor:pointer}
+.cy .fl{width:100%;height:100%;will-change:transform}
+.cy.cw .fl{transform:scaleX(-1)}
+.cy img{width:100%;height:100%;display:block;animation:cyr 9s linear infinite;will-change:transform;filter:drop-shadow(0 0 5px rgba(120,170,255,.45))}
+@keyframes cyr{from{transform:rotate(0)}to{transform:rotate(-360deg)}}
 </style></head><body>
 <a class="b" id="back" href="/">GakMaps</a>
 <div id="bar"><button data-k="rad" class="on">Radar</button><button data-k="lig" class="on">Şimşek</button><button data-k="cyc" class="on">Kasırga</button><button data-k="spin" class="on">Dönüş</button></div>
@@ -21,7 +22,7 @@ html,body,#m{margin:0;height:100%;background:#03060b;overflow:hidden;font-family
 <script>
 (async()=>{
 const st=await (await fetch('https://tiles.openfreemap.org/styles/dark')).json();
-const map=new maplibregl.Map({container:'m',style:st,center:[35,39],zoom:1.7,attributionControl:{compact:true},maxPitch:70});
+const map=new maplibregl.Map({container:'m',style:st,center:[35,39],zoom:1.7,attributionControl:{compact:true},maxPitch:70,pixelRatio:Math.min(window.devicePixelRatio||1,1.5),fadeDuration:0});
 const on={rad:true,lig:true,cyc:true,spin:true};
 let spinTimer=0,last=0;
 const tick=t=>{ if(on.spin&&map.getZoom()<4.2){ const c=map.getCenter(); c.lng+=Math.min(60,t-last)*0.004; map.setCenter(c);} last=t; requestAnimationFrame(tick); };
@@ -35,13 +36,19 @@ if(mod==='radar'){ on.spin=false; map.setZoom(2.6); sync(); }
 await new Promise(r=>map.loaded()?r():map.once('load',r));
 try{ map.setProjection({type:'globe'}); }catch(e){}
 try{ map.setSky({'sky-color':'#04070d','horizon-color':'#0b1a2e','fog-color':'#0b1a2e','sky-horizon-blend':.6,'horizon-fog-blend':.5,'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,5,1,7,0]}); }catch(e){}
-// --- radar (RainViewer, ucretsiz) ---
-let frames=[],fi=0,host='';
-async function loadRadar(){ try{ const d=await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json(); host=d.host; frames=(d.radar.past||[]).concat(d.radar.nowcast||[]); fi=frames.length-1; }catch(e){} }
-const rurl=p=>host+p+'/256/{z}/{x}/{y}/2/1_1.png';
+// --- radar (RainViewer, ucretsiz): kareler onceden yuklenir, katman gorunurlugu degisir (titreme yok) ---
+let frames=[],host='',cur=-1,rt=0;
+const rurl=p=>host+p+'/256/{z}/{x}/{y}/2/0_1.png';
+async function loadRadar(){ try{ const d=await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json(); host=d.host; const f=(d.radar.past||[]).slice(-6); if(!f.length) return;
+  if(!frames.length||frames[frames.length-1].path!==f[f.length-1].path){
+   frames.forEach((_,i)=>{ try{ map.removeLayer('rv'+i); map.removeSource('rv'+i); }catch(e){} });
+   frames=f; cur=-1;
+   frames.forEach((fr,i)=>{ map.addSource('rv'+i,{type:'raster',tiles:[rurl(fr.path)],tileSize:256,maxzoom:7}); map.addLayer({id:'rv'+i,type:'raster',source:'rv'+i,paint:{'raster-opacity':0.001,'raster-fade-duration':0,'raster-resampling':'linear'}},map.getLayer('lg')?'lg':undefined); });
+   show(frames.length-1);
+  } }catch(e){} }
+function show(i){ if(i===cur) return; frames.forEach((_,k)=>{ try{ map.setPaintProperty('rv'+k,'raster-opacity',k===i&&on.rad?.88:0.001); }catch(e){} }); cur=i; }
 await loadRadar();
-if(frames.length){ map.addSource('rv',{type:'raster',tiles:[rurl(frames[fi].path)],tileSize:256,maxzoom:7}); map.addLayer({id:'rv',type:'raster',source:'rv',paint:{'raster-opacity':.85,'raster-fade-duration':0}}); }
-setInterval(()=>{ if(!on.rad||!frames.length) return; fi=(fi+1)%frames.length; try{ map.getSource('rv').setTiles([rurl(frames[fi].path)]); }catch(e){} },700);
+rt=setInterval(()=>{ if(!on.rad||!frames.length) return; show((cur+1)%frames.length); },900);
 setInterval(loadRadar,300000);
 // --- simsek (Blitzortung canli) ---
 map.addSource('lg',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
@@ -53,15 +60,22 @@ function connect(){ const hs=['ws1','ws3','ws8']; const ws=new WebSocket('wss://
  ws.onclose=()=>setTimeout(connect,4000); ws.onerror=()=>{ try{ws.close()}catch(e){} }; }
 connect();
 setInterval(()=>{ const n=Date.now(); strikes=strikes.filter(s=>n-s.t<90000).slice(-2500); const src=map.getSource('lg'); if(src) src.setData({type:'FeatureCollection',features:on.lig?strikes.map(s=>({type:'Feature',properties:{age:(n-s.t)/1000},geometry:{type:'Point',coordinates:[s.lon,s.lat]}})):[]}); },1000);
-// --- kasirgalar (GakMaps verisi) ---
+// --- kasirgalar (GakMaps verisi): bulut seklinde, donen ---
+function cycloneSprite(){ const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d'); const C=128; let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ const puff=(x,y,r,a,col)=>{ const q=g.createRadialGradient(x,y,0,x,y,r); q.addColorStop(0,'rgba('+col+','+a+')'); q.addColorStop(.55,'rgba('+col+','+a*.55+')'); q.addColorStop(1,'rgba('+col+',0)'); g.fillStyle=q; g.beginPath(); g.arc(x,y,r,0,7); g.fill(); };
+ for(let arm=0;arm<5;arm++){ for(let k=0;k<70;k++){ const t=k/69, r=16+t*108, th=arm*Math.PI*2/5+t*3.3+(rnd()-.5)*.18; const x=C+Math.cos(th)*r, y=C+Math.sin(th)*r; puff(x+2,y+3,9+t*15+rnd()*5,.16*(1-t*.5),'120,140,175'); puff(x,y,8+t*14+rnd()*5,.5*(1-t*.65),'255,255,255'); } }
+ for(let k=0;k<60;k++){ const th=rnd()*6.283, r=rnd()*34; puff(C+Math.cos(th)*r,C+Math.sin(th)*r,14+rnd()*10,.55,'255,255,255'); }
+ const e=g.createRadialGradient(C,C,0,C,C,14); e.addColorStop(0,'rgba(8,16,30,.95)'); e.addColorStop(.7,'rgba(20,34,56,.7)'); e.addColorStop(1,'rgba(20,34,56,0)'); g.fillStyle=e; g.beginPath(); g.arc(C,C,14,0,7); g.fill();
+ return c.toDataURL('image/png'); }
+const SPR=cycloneSprite();
 let marks=[];
 async function loadCy(){ try{ const j=await (await fetch('/tc/active.json',{cache:'no-cache'})).json(); marks.forEach(m=>m.remove()); marks=[];
  for(const s of (j.storms||[])){ const el=document.createElement('div'); el.className='cy'+(s.lat<0?' cw':''); el.title=(s.name||'')+(s.kmh?' · '+s.kmh+' km/sa':'');
-  el.innerHTML='<svg viewBox="0 0 100 100"><g fill="none" stroke="#fff" stroke-linecap="round"><path d="M50 50c0-9 14-9 14 2s-18 18-26 4S44 20 64 22s30 26 14 44" stroke-width="7" opacity=".95"/><path d="M50 50c0 9-14 9-14-2s18-18 26-4S56 80 36 78 6 52 22 34" stroke-width="7" opacity=".95"/></g><circle cx="50" cy="50" r="5" fill="#08111d"/></svg>';
-  const sz=Math.min(80,40+(s.cat||0)*8); el.style.width=el.style.height=sz+'px'; el.style.margin=(-sz/2)+'px 0 0 '+(-sz/2)+'px';
+  el.innerHTML='<div class="fl"><img alt="" src="'+SPR+'"></div>';
+  const sz=Math.min(120,64+(s.cat||0)*12); el.style.width=el.style.height=sz+'px';
   marks.push(new maplibregl.Marker({element:el}).setLngLat([s.lon,s.lat]).addTo(map)); } apply(); }catch(e){} }
 await loadCy(); setInterval(loadCy,900000);
-function apply(){ try{ if(map.getLayer('rv')) map.setLayoutProperty('rv','visibility',on.rad?'visible':'none'); }catch(e){} marks.forEach(m=>m.getElement().style.display=on.cyc?'':'none'); }
+function apply(){ try{ const k=cur; cur=-2; if(frames.length) show(k<0?frames.length-1:k); }catch(e){} marks.forEach(m=>m.getElement().style.display=on.cyc?'':'none'); }
 apply();
 })();
 </script></body></html>
