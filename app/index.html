@@ -356,8 +356,9 @@ body.radarbar{--bottombar-h:104px}
 .gm-pin .pn-dot{position:absolute;left:-7px;top:-7px;width:14px;height:14px;border-radius:50%;background:#ffd23f;border:3px solid #080d1a;box-shadow:0 0 0 2px #fff,0 1px 5px rgba(0,0,0,.8)}
 .gm-pin .pn-line{position:absolute;left:-2px;top:-56px;width:4px;height:54px;background:#080d1a;box-shadow:0 0 0 1.5px #ffd23f,0 0 0 2.5px rgba(0,0,0,.9)}
 .gm-pin-wrap .pn-line,.gm-pin-wrap .pn-dot{display:none}
-.gm-pin .pn-box{position:absolute;left:-1px;bottom:55px;min-width:92px;max-width:190px;padding:6px 28px 6px 10px;border-radius:0 9px 9px 9px;background:#080d1a;color:#fff;border:1px solid #5d7396;box-shadow:0 0 0 1px #000,0 5px 16px rgba(0,0,0,.65);pointer-events:auto;white-space:nowrap;line-height:1.25;-webkit-font-smoothing:antialiased}
-#pinTop{position:absolute;left:0;top:0;right:0;bottom:0;z-index:2147;pointer-events:none;overflow:visible}
+.gm-pin .pn-box{position:absolute;left:-1px;bottom:55px;min-width:128px;max-width:210px;padding:6px 56px 6px 10px;border-radius:0 9px 9px 9px;background:#080d1a;color:#fff;border:1px solid #5d7396;box-shadow:0 0 0 1px #000,0 5px 16px rgba(0,0,0,.65);pointer-events:auto;white-space:nowrap;line-height:1.25;-webkit-font-smoothing:antialiased}
+#pinTop{position:fixed;left:0;top:0;right:0;bottom:0;z-index:760;pointer-events:none;overflow:visible}
+.gm-pin .pn-7d{position:absolute;right:30px;top:5px;height:21px;padding:0 7px;border:0;border-radius:11px;background:#fff;color:#080d1a;font:800 11px system-ui,sans-serif;cursor:pointer}
 #pinTop .gm-pin{position:absolute;pointer-events:none}
 #pinTop .pn-box{pointer-events:auto}
 .gm-pin-wrap .pn-box{display:none}
@@ -3520,7 +3521,7 @@ vec4 hrSample(float lonOff, float mY) {
   float v;
   if (cpp >= 1.) {
     vec2 uv = vec2((xx + .5) / colsF, (yy + .5) / rowsF);
-    v = textureLod(uHRtex, uv, max(0., log2(cpp) + .25)).r;     // uzaklaşınca GPU mip: piksel ayak izine uygun ortalama, taneleşme olmaz
+    v = textureLod(uHRtex, uv, max(0., log2(cpp) + 1.15)).r;     // uzaklaşınca GPU mip: piksel ayak izine uygun ortalama, taneleşme olmaz
   } else {
     int cols = int(colsF), rows = int(rowsF);
     int c0 = int(floor(xx)), r0 = int(floor(yy));
@@ -3624,7 +3625,7 @@ void main() {
   }
   vec4 col = texture(uLut, vec2((t * 1023. + .5) / 1024., .5));
   if (col.a < .004) { oc = vec4(0.); return; }
-  if (uMode == 6 || uMode == 7) col.rgb = min(col.rgb * 1.15 + .02, vec3(1.));
+  if (uMode == 6 || uMode == 7) col.rgb = min(col.rgb * 1.07 + .012, vec3(1.));
   if (uNeon > .5) {
     float lum = dot(col.rgb, vec3(.2126, .7152, .0722));
     float mx = max(col.r, max(col.g, col.b)), mn = min(col.r, min(col.g, col.b));
@@ -4061,7 +4062,7 @@ const GLForecastLayer = L.Layer.extend({
     const cell2 = 15;
     gl.uniform2f(U.uPatOff2, ((org.x % cell2) + cell2) % cell2, ((org.y % cell2) + cell2) % cell2); gl.uniform1f(U.uCell2, cell2);
     gl.uniform1f(U.uSqrtT, lut.sqrt ? 1 : 0); gl.uniform1f(U.uNeon, (mode === 1 || mode === 2) ? 0 : 1);
-    { const sharp = mode === 0 || mode === 3, wsh = mode === 6 || mode === 7; gl.uniform1f(U.uKB, sharp ? 0 : wsh ? .16 : 1 / 3); gl.uniform1f(U.uKC, sharp ? .5 : wsh ? .42 : 1 / 3); }   // v35: ek katmanlar (toplam kar/yağış vb.) keskin Catmull-Rom + taşma sınırı   // v30: keskin çekirdek geri alındı (9 km rüzgâr dokusundaki benek gürültüsünü ortaya çıkarıyordu); Mitchell   // v30: sürekli alanlarda keskin çekirdek, yağış/şimşek/kar/dalga eskisi gibi
+    { const sharp = mode === 0 || mode === 3, wsh = mode === 6 || mode === 7; gl.uniform1f(U.uKB, sharp ? 0 : 1 / 3); gl.uniform1f(U.uKC, sharp ? .5 : 1 / 3); }   // v35: ek katmanlar (toplam kar/yağış vb.) keskin Catmull-Rom + taşma sınırı   // v30: keskin çekirdek geri alındı (9 km rüzgâr dokusundaki benek gürültüsünü ortaya çıkarıyordu); Mitchell   // v30: sürekli alanlarda keskin çekirdek, yağış/şimşek/kar/dalga eskisi gibi
     if (mode === 7) hrGustEnsure();
     const hrDirect = mode === 7 && HR_OK ? hrGustCurrent(false) : null;
     const hr9 = hrDirect || (((mode === 6 || (mode === 7 && T.gustRatio)) && HR_OK) ? hrCurrent(false) : null);     // v11v: 9 km rüzgâr hız dokusu GPU'da (v14: ani rüzgâr da)
@@ -5082,13 +5083,13 @@ async function updateScalePointer(latlng, pick) {
 let pickPin = null;
 function pinTopEl() {
   let e = document.getElementById('pinTop');
-  if (!e) { const host = map && map.getContainer ? map.getContainer() : document.getElementById('map'); if (!host) return null; e = document.createElement('div'); e.id = 'pinTop'; host.appendChild(e); }
+  if (!e) { e = document.createElement('div'); e.id = 'pinTop'; document.body.appendChild(e); }
   return e;
 }
 function pinTopPlace() {
   const e = document.getElementById('pinTop'), w = e && e.firstElementChild;
   if (!w || !pickPin || !map) return;
-  try { const cp = map.latLngToContainerPoint(pickPin.latlng); w.style.left = cp.x.toFixed(1) + 'px'; w.style.top = cp.y.toFixed(1) + 'px'; } catch (_) {}
+  try { const cp = map.latLngToContainerPoint(pickPin.latlng), R = map.getContainer().getBoundingClientRect(); w.style.left = (R.left + cp.x).toFixed(1) + 'px'; w.style.top = (R.top + cp.y).toFixed(1) + 'px'; } catch (_) {}
 }
 function pinTopClear() { const e = document.getElementById('pinTop'); if (e) e.innerHTML = ''; }
 function pickClose() { if (pickPin) { try { map.removeLayer(pickPin.marker); } catch (_) {} pickPin = null; } pinTopClear(); }
@@ -5129,7 +5130,7 @@ function pickInfo(ll) {
   return null;
 }
 function pickHtml(i, cls) {
-  return `<div class="gm-pin${cls || ''}"><i class="pn-line"></i><i class="pn-dot"></i><div class="pn-box"><button class="pn-x" type="button" aria-label="Kapat" title="Kapat">×</button>`
+  return `<div class="gm-pin${cls || ''}"><i class="pn-line"></i><i class="pn-dot"></i><div class="pn-box"><button class="pn-7d" type="button" title="7 günlük tahmin">7D</button><button class="pn-x" type="button" aria-label="Kapat" title="Kapat">×</button>`
     + `<div class="pn-t">${esc(i.title)}</div><div class="pn-v">${esc(i.value)}</div>${i.s1 ? `<div class="pn-s">${esc(i.s1)}</div>` : ''}${i.s2 ? `<div class="pn-s pn-d">${esc(i.s2)}</div>` : ''}</div></div>`;
 }
 function pickRender() {
@@ -5154,6 +5155,8 @@ function pickRender() {
     const w = top.firstElementChild, box = top.querySelector('.pn-box'), x = top.querySelector('.pn-x');
     if (box) { L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box); }
     if (x) L.DomEvent.on(x, 'click', ev => { L.DomEvent.stop(ev); pickClose(); });
+    const b7 = top.querySelector('.pn-7d');
+    if (b7) L.DomEvent.on(b7, 'click', ev => { L.DomEvent.stop(ev); try { const ll = pickPin.latlng; selectCity({ n: 'İşaretli nokta', lat: ll.lat, lon: normLon(ll.lng) }); openMenu(); menuShow('weather'); } catch (e) { console.warn(e); } });
     pinTopPlace();
   }
 }
@@ -8393,6 +8396,7 @@ const TC_WORLD = [['Londra',51.51,-0.13],['Paris',48.86,2.35],['Berlin',52.52,13
 let tcEl = null, tcTimer = 0;
 function tcAll() { try { return TC_WORLD.slice(0, 34).concat(CITIES.map(c => [c.n, c.lat, c.lon]), TC_WORLD.slice(34)); } catch (_) { return TC_WORLD; } }
 function tcRender() {
+  try { if (tcEl) tcEl.style.display = 'none'; return; } catch (_) {}
   try {
     if (!map) return;
     const host = map.getContainer();
