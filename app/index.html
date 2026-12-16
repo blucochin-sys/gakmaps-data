@@ -4031,7 +4031,7 @@ const GLForecastLayer = L.Layer.extend({
     const xBase = (((lon0 - grid.minLon) % 360) + 360) % 360, cell = 22;
     gl.uniform2f(U.uView, size.x, size.y); gl.uniform1f(U.uDpr, dpr); gl.uniform1f(U.uDpp, dpp);
     gl.uniform1f(U.uLon0, lon0); gl.uniform1f(U.uMy0, my0); gl.uniform1f(U.uInvSq, 1 / Math.sqrt(lut.range)); gl.uniform1f(U.uAlpha, 1);
-    gl.uniform1i(U.uMode, mode); gl.uniform1f(U.uRK, mode === 0 && state.layer === 'rain' ? 3 : 1); gl.uniform1f(U.uMin, mode >= 8 ? 0 : lut.min); gl.uniform1f(U.uInvR, 1 / lut.range);
+    gl.uniform1i(U.uMode, mode); gl.uniform1f(U.uRK, 1); gl.uniform1f(U.uMin, mode >= 8 ? 0 : lut.min); gl.uniform1f(U.uInvR, 1 / lut.range);
     gl.uniform4f(U.uGrid, lonStep, latStep, merc ? grid.minM : grid.minLat, xBase);
     gl.uniform3i(U.uSize, grid.cols, grid.rows, (wrap ? 1 : 0) | (merc ? 2 : 0));
     gl.uniform2f(U.uPatOff, ((org.x % cell) + cell) % cell, ((org.y % cell) + cell) % cell);
@@ -4157,7 +4157,7 @@ function updateLegendClassic() {
   const defs = {
     radar: { icon: 'radar', t: 'Yağış Şiddeti', g: 'linear-gradient(90deg,#1e3a5f,#22c55e,#eab308,#f97316,#dc2626)', a: 'Hafif', b: 'Şiddetli' },
     temp: { icon: 'temp', t: 'Sıcaklık (°C)', g: 'linear-gradient(90deg,#7dd3fc,#34d399,#fde047,#fb923c,#f87171)', a: '-10°', b: '35°' },
-    rain: { icon: 'rain', t: 'Yağış (mm / 3 sa)', g: 'linear-gradient(90deg,#0b1b32,#3b82f6,#8b5cf6)', a: '0', b: '50+' },
+    rain: { icon: 'rain', t: 'Yağış (mm)', g: 'linear-gradient(90deg,#0b1b32,#3b82f6,#8b5cf6)', a: '0', b: '50+' },
     wind: { icon: 'wind', t: 'Rüzgâr (km/h)', g: 'linear-gradient(90deg,#22345f,#226a7a,#207c54,#3a8e3e,#80963a,#c49634,#ce702a,#b04636,#8c3864)', a: '0', b: '100+' },
     gust: { icon: 'gust', t: 'Ani Rüzgâr (km/h)', g: 'linear-gradient(90deg,#22345f,#226a7a,#207c54,#3a8e3e,#80963a,#c49634,#ce702a,#b04636,#8c3864)', a: '0', b: '120+' }
   };
@@ -4917,7 +4917,7 @@ function setScalePointer(value, info) {
   const key = scaleLayerKey(), ptr = $('scalePtr'), lab = $('scaleVal');
   if (!key || !ptr || !lab) return;
   if (value == null || !Number.isFinite(value)) { ptr.style.display = 'none'; if (key === 'rain') markActivePType(null); return; }
-  const RK = key === 'rain' && state.layer === 'rain' ? 3 : 1, q = quantityOf(key), pos = clamp(layerNorm(key, value * RK) * 100, 0, 100);
+  const RK = 1, q = quantityOf(key), pos = clamp(layerNorm(key, value * RK) * 100, 0, 100);
   ptr.style.left = `${pos}%`;
   ptr.classList.toggle('edgeL', pos < 24); ptr.classList.toggle('edgeR', pos > 76);
   if (key === 'rain') {
@@ -4989,7 +4989,7 @@ function pickInfo(ll) {
     if (key === 'rain') {
       const info = localPrecipInfo(lat, lon), p = PTYPES[info ? info.type : 'none'];
       const tt = info && Number.isFinite(info.t) ? ` · ${formatUnitValue('temp', info.t, settings.temp, false)}°` : '';
-      return { title: LAYER_TITLE.rain, value: v == null ? '–' : precipText(v, info, state.layer === 'rain' ? 3 : 1), s1: p.label + tt, s2: when };
+      return { title: LAYER_TITLE.rain, value: v == null ? '–' : precipText(v, info, 1), s1: p.label + tt, s2: when };
     }
     if (key === 'wave' && v == null) return { title: LAYER_TITLE.wave, value: 'Kara', s1: '', s2: when };
     if (AUXL[key]) {
