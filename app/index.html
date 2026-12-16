@@ -1374,7 +1374,7 @@ async function initGLBase() {
     const src = Object.keys(st.sources).find(k => st.sources[k].type === 'vector') || 'openmaptiles';
     const isSym = l => l.type === 'symbol', isBnd = l => /^boundary/.test(l.id);
     const mk = (id, layers, extraSrc) => { const h = document.createElement('div'); h.id = id; cont.insertBefore(h, id === 'glbase' ? cont.firstChild : null); cont.appendChild(h);
-      return new maplibregl.Map({ container: h, style: { version: 8, sources: extraSrc ? { ...st.sources, ...extraSrc } : st.sources, glyphs: st.glyphs, sprite: st.sprite, layers }, center: [0, 0], zoom: 1, interactive: false, attributionControl: false, fadeDuration: 0, renderWorldCopies: true, minZoom: -2, maxZoom: 24, pitchWithRotate: false, dragRotate: false, pixelRatio: Math.min(window.devicePixelRatio || 1, 2) }); };
+      return new maplibregl.Map({ container: h, style: { version: 8, sources: extraSrc ? { ...st.sources, ...extraSrc } : st.sources, glyphs: st.glyphs, sprite: st.sprite, layers }, center: [0, 0], zoom: 1, interactive: false, attributionControl: false, fadeDuration: 0, renderWorldCopies: true, minZoom: -2, maxZoom: 24, pitchWithRotate: false, dragRotate: false, preserveDrawingBuffer: true, pixelRatio: Math.min(window.devicePixelRatio || 1, 2) }); };
     const baseLayers = st.layers.filter(l => !isSym(l) && !isBnd(l));
     { const wi = baseLayers.findIndex(l => l.id === 'water'); // arazi gölgesi (ücretsiz AWS Terrain Tiles, Terrarium); deniz üstüne çıkmaz
       baseLayers.splice(wi >= 0 ? wi : baseLayers.length, 0, { id: 'gk-hill', type: 'hillshade', source: 'gkdem', paint: { 'hillshade-shadow-color': '#000000', 'hillshade-highlight-color': '#aab3c2', 'hillshade-accent-color': '#000000', 'hillshade-illumination-direction': 335, 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 0, 0, 2, .12, 5, .45, 9, .85, 12, 1] } }); }
@@ -3704,7 +3704,7 @@ const GLForecastLayer = L.Layer.extend({
     const c = this._canvas = L.DomUtil.create('canvas', 'forecast-gl' + (map._zoomAnimated ? ' leaflet-zoom-animated' : ''));
     c.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none';
     map.getPane(this.options.pane).appendChild(c);
-    const gl = this._gl = c.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false, preserveDrawingBuffer: false });
+    const gl = this._gl = c.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false, preserveDrawingBuffer: true });
     this._lostFn = ev => { ev.preventDefault(); glLostN++; glWhy = 'bağlam kaybedildi'; glProbeState = glLostN > 3 ? false : null; setTimeout(() => { try { renderMarkers(); } catch (_) {} }, glLostN > 3 ? 0 : 600); };
     c.addEventListener('webglcontextlost', this._lostFn);
     this._prog = glMakeProgram(gl);
@@ -7194,7 +7194,6 @@ function renderHomeV12() {
     ${item('profile', 'star', 'Profilim', 'Ad, fotoğraf ve renk (bir kısmı Premium)')}
     ${item('radar2', 'rain', 'Radar', 'Canlı yağış, şimşek, kar ve kasırgalar')}
     ${item('world3d', 'globe', '3D Dünya', 'Dönen küre üzerinde canlı harita')}
-    ${item('shot', 'expand', 'Çıktı Al', 'Haritanın görüntüsünü PNG olarak indir (Premium Plus)')}
     ${item('privacy', 'list', 'Gizlilik Politikası', 'Verilerin nasıl kullanıldığı')}
     ${item('terms', 'list', 'Kullanım Şartları', 'Hizmet koşulları')}
     </div>`;
@@ -7325,6 +7324,7 @@ function handleMenuAct(act, el) {
     case 'profile': closeMenu(); gkProfile(); break;
     case 'world3d': closeMenu(); window.open('/dunya3d/', '_blank', 'noopener'); break;
     case 'shot': closeMenu(); gkShot(); break;
+    case 'gif': closeMenu(); gkGif(); break;
     case 'privacy': closeMenu(); window.open('/gizlilik/', '_blank', 'noopener'); break;
     case 'terms': closeMenu(); window.open('/sartlar/', '_blank', 'noopener'); break;
     case 'forum': window.open('https://www.gakweather.online/forum', '_blank', 'noopener'); break;
@@ -7392,6 +7392,8 @@ function renderSettingsView() {
   const nc = notifyCfg();
   $('mSub').innerHTML = `
     <div class="msecT">Harita Ayarları</div>
+    <button class="mrow" data-act="shot"><span><b>Çıktı Al: Görüntü (PNG)</b><small>Haritanın şu anki görünümünü indir (Premium Plus)</small></span></button>
+    <button class="mrow" data-act="gif"><span><b>Çıktı Al: GIF</b><small>Sonraki 12 zaman adımını GIF yap (Premium Plus)</small></span></button>
     <button class="mrow" data-act="toggle" data-k="particles"><span><b>Rüzgâr animasyonu</b><small>Akan parçacıkları aç / kapat</small></span><span class="sp">${tg(settings.particles)}</span></button>
     <button class="mrow" data-act="toggle" data-k="wavePart"><span><b>Dalga çizgileri</b><small>Dalga haritasında akan beyaz çizgiler; zayıf ekran kartlarında kapatın</small></span><span class="sp">${tg(settings.wavePart !== false)}</span></button>
     <button class="mrow" data-act="toggle" data-k="borders"><span><b>Sınır çizgileri</b><small>Ülke ve il sınırlarını göster</small></span><span class="sp">${tg(settings.borders)}</span></button>
@@ -8152,16 +8154,39 @@ function gkProfile() {
   bg.querySelector('#pfF').onchange = e => { if (need()) { e.target.value = ''; return; } const f = e.target.files[0]; if (!f) return; const im = new Image(), u = URL.createObjectURL(f); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d'), m = Math.min(im.width, im.height); x.drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 160, 160); P.img = c.toDataURL('image/jpeg', .85); bg.querySelector('#pfAv').style.backgroundImage = 'url(' + P.img + ')'; URL.revokeObjectURL(u); }; im.src = u; };
   bg.querySelector('#pfS').onclick = () => { P.name = bg.querySelector('#pfN').value.trim().slice(0, 24); saveSettings(); try { const b = document.getElementById('gkLogin'); if (b && P.name) b.textContent = P.name; } catch (_) {} bg.remove(); toast('Profil kaydedildi.', 2200); };
 }
+function gkCapture(maxW) {
+  const root = document.getElementById('map'), R = root.getBoundingClientRect(), k = maxW ? Math.min(1, maxW / R.width) : 1, dpr = Math.min(window.devicePixelRatio || 1, 2) * k;
+  const cv = document.createElement('canvas'); cv.width = Math.round(R.width * dpr); cv.height = Math.round(R.height * dpr);
+  const c = cv.getContext('2d'); c.fillStyle = '#1b2027'; c.fillRect(0, 0, cv.width, cv.height);
+  for (const q of document.querySelectorAll('#glbase canvas, #map canvas, #glover canvas')) { try { const r = q.getBoundingClientRect(); if (r.width > 4) c.drawImage(q, (r.left - R.left) * dpr, (r.top - R.top) * dpr, r.width * dpr, r.height * dpr); } catch (_) {} }
+  c.font = '700 ' + Math.round(16 * dpr) + 'px system-ui'; c.fillStyle = 'rgba(255,255,255,.85)'; c.fillText('GakMaps', 14 * dpr, 26 * dpr);
+  return cv;
+}
+function gkPlusOk() { if ((settings.premiumUntil || 0) > Date.now()) return true; toast('Çıktı Al, Premium Plus özelliğidir.', 3200); try { openGakPremium(); } catch (_) {} return false; }
 function gkShot() {
   try {
-    const pl = (settings.premiumUntil || 0) > Date.now() ? 1 : 0; if (!pl) { toast('Çıktı Al, Premium Plus özelliğidir.', 3200); try { openGakPremium(); } catch (_) {} return; }
-    const root = document.getElementById('map'), R = root.getBoundingClientRect(), cv = document.createElement('canvas'), dpr = Math.min(window.devicePixelRatio || 1, 2);
-    cv.width = Math.round(R.width * dpr); cv.height = Math.round(R.height * dpr); const c = cv.getContext('2d'); c.fillStyle = '#1b2027'; c.fillRect(0, 0, cv.width, cv.height);
-    const list = [...document.querySelectorAll('#glbase canvas, #map canvas, #glover canvas')];
-    for (const k of list) { try { const r = k.getBoundingClientRect(); if (r.width > 4) c.drawImage(k, (r.left - R.left) * dpr, (r.top - R.top) * dpr, r.width * dpr, r.height * dpr); } catch (_) {} }
-    c.font = '700 ' + Math.round(16 * dpr) + 'px system-ui'; c.fillStyle = 'rgba(255,255,255,.85)'; c.fillText('GakMaps', 14 * dpr, 26 * dpr);
-    cv.toBlob(b => { if (!b) return toast('Görüntü alınamadı.', 3000); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'gakmaps-' + Date.now() + '.png'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800); }, 'image/png');
+    if (!gkPlusOk()) return;
+    gkCapture().toBlob(b => { if (!b) return toast('Görüntü alınamadı.', 3000); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'gakmaps-' + Date.now() + '.png'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800); }, 'image/png');
   } catch (e) { toast('Görüntü alınamadı.', 3000); }
+}
+async function gkGif() {
+  if (!gkPlusOk()) return;
+  try {
+    toast('GIF hazırlanıyor, 12 adım çekilecek. Haritayı oynatma.', 4500);
+    const { GIFEncoder, quantize, applyPalette } = await import('https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js');
+    const enc = GIFEncoder(); let W = 0, H = 0;
+    for (let i = 0; i < 12; i++) {
+      await new Promise(r => setTimeout(r, i ? 1600 : 400));
+      let guard = 0; while (gribLoading && guard++ < 40) await new Promise(r => setTimeout(r, 250));
+      const cv = gkCapture(720), c = cv.getContext('2d'); W = cv.width; H = cv.height;
+      const d = c.getImageData(0, 0, W, H).data, pal = quantize(d, 128), idx = applyPalette(d, pal);
+      enc.writeFrame(idx, W, H, { palette: pal, delay: 450 });
+      if (i < 11) stepForecastHours(3);
+    }
+    enc.finish();
+    const b = new Blob([enc.bytes()], { type: 'image/gif' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'gakmaps-' + Date.now() + '.gif'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    toast('GIF indirildi.', 2500);
+  } catch (e) { console.warn(e); toast('GIF oluşturulamadı.', 3500); }
 }
 async function gkSyncPremium() { try { if (!window.gkAuth) return; const p = await gkAuth.premium(); if (p && p.until) { const t = Date.parse(p.until); if (t > (+settings.premiumUntil || 0)) { settings.premiumUntil = t; try { saveSettings && saveSettings(); } catch (_) {} } } } catch (_) {} }
 setTimeout(gkSyncPremium, 2500);
