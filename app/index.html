@@ -358,6 +358,7 @@ body.radarbar{--bottombar-h:104px}
 .gm-pin-wrap .pn-line,.gm-pin-wrap .pn-dot{display:none}
 .gm-pin .pn-box{position:absolute;left:-1px;bottom:55px;min-width:128px;max-width:210px;padding:6px 56px 6px 10px;border-radius:0 9px 9px 9px;background:#080d1a;color:#fff;border:1px solid #5d7396;box-shadow:0 0 0 1px #000,0 5px 16px rgba(0,0,0,.65);pointer-events:auto;white-space:nowrap;line-height:1.25;-webkit-font-smoothing:antialiased}
 #pinTop{position:fixed;left:0;top:0;right:0;bottom:0;z-index:760;pointer-events:none;overflow:visible}
+.leaflet-grab,.leaflet-dragging .leaflet-grab,.leaflet-container{cursor:default!important}
 .gm-pin .pn-7d{position:absolute;right:30px;top:5px;height:21px;padding:0 7px;border:0;border-radius:11px;background:#fff;color:#080d1a;font:800 11px system-ui,sans-serif;cursor:pointer}
 #pinTop .gm-pin{position:absolute;pointer-events:none}
 #pinTop .pn-box{pointer-events:auto}
@@ -1400,7 +1401,7 @@ async function initGLBase() {
       cont.appendChild(mh); GLB.mh = mh;
       const mm = new maplibregl.Map({ container: mh, style: { version: 8, sources: { [src]: st.sources[src] }, layers: [
         { id: 'k', type: 'background', paint: { 'background-color': '#ffffff' } },
-        { id: 'd', type: 'fill', source: src, 'source-layer': 'water', filter: ['==', ['get', 'class'], 'ocean'], paint: { 'fill-color': '#000000', 'fill-antialias': true } }] },
+        { id: 'd', type: 'fill', source: src, 'source-layer': 'water', filter: ['==', ['get', 'class'], 'ocean'], paint: { 'fill-color': '#000000', 'fill-antialias': false } }, { id: 'dl', type: 'line', source: src, 'source-layer': 'water', filter: ['==', ['get', 'class'], 'ocean'], paint: { 'line-color': '#000000', 'line-width': 1.6 } }] },
         center: [0, 0], zoom: 1, interactive: false, attributionControl: false, fadeDuration: 0, renderWorldCopies: true, pixelRatio: Math.min(window.devicePixelRatio || 1, (window.innerWidth <= 760 ? 1 : 1.5)) });
       mm.on('style.load', () => { GLB.mask = mm; try { forecastLayer && forecastLayer._draw && map.hasLayer(forecastLayer) && forecastLayer._draw(); } catch (_) {} });
       mm.on('idle', () => { if (GLB.maskPend) { GLB.maskPend = false; try { forecastLayer && forecastLayer._draw && map.hasLayer(forecastLayer) && forecastLayer._draw(); } catch (_) {} } });
@@ -3539,6 +3540,21 @@ vec4 hrSample(float lonOff, float mY) {
   }
   return vec4(v * 255. * uHR.w, 1., 0., 0.);
 }
+int ptyOf(vec4 a) {   // v35: hücre merkezinde yağış türü (simge türü hücre içinde tek olsun)
+  float s = max(a.r, 0.) * uRK, rain = s * s, sw = max(a.g, 0.); sw *= sw;
+  float frac = clamp(sw / max(rain, .001), 0., 1.), tc = a.b, cape = a.a * 1000.;
+  frac *= 1. - smoothstep(${(PT.mixTmax - 2.5).toFixed(1)}, ${PT.mixTmax.toFixed(1)}, tc);
+  int ty = 0;
+  if (rain >= ${PT.min.toFixed(2)}) {
+    if (cape >= ${PT.hailCape.toFixed(1)} && rain >= ${PT.hailRain.toFixed(1)} && frac < ${PT.mix.toFixed(2)} && tc >= ${PT.hailTmin.toFixed(1)} && tc <= ${PT.hailTmax.toFixed(1)}) ty = 5;
+    else if (frac >= ${PT.snow.toFixed(2)} && tc <= ${PT.snowTmax.toFixed(1)}) ty = 3;
+    else if (frac >= ${PT.sleet.toFixed(2)}) ty = 2;
+    else if (frac >= ${PT.mix.toFixed(2)}) ty = 1;
+    else if (tc <= ${PT.frzMax.toFixed(2)} && tc >= ${PT.frzMin.toFixed(1)} && rain < ${PT.frzRain.toFixed(1)}) ty = 6;
+    else if (tc > ${PT.frzMax.toFixed(2)} && tc <= ${PT.frostMax.toFixed(2)}) ty = 4;
+  }
+  return ty;
+}
 void main() {
   vec2 css = vec2(gl_FragCoord.x, uView.y * uDpr - gl_FragCoord.y) / uDpr;
   float lonOff = css.x * uDpp;
@@ -3640,17 +3656,32 @@ void main() {
   vec3 base = col.rgb * col.a;
   float a = col.a;
   if (ty > 0) {
-    float cellT = ty == 3 ? uCell2 : uCell;                 // v11n: kar simgeleri daha sık
-    vec2 q = (css + (ty == 3 ? uPatOff2 : uPatOff)) / cellT;
+    int gt = ty; bool snowG = ty == 3;
+    {   // hücre merkezindeki türe göre tek simge türü: önce kar ızgarası, sonra ana ızgara
+      vec2 qB = (css + uPatOff2) / uCell2; qB.x += mod(floor(qB.y), 2.) * .5;
+      vec2 idB = floor(qB); float oB = mod(idB.y, 2.) * .5;
+      vec2 cB = ((idB + .5) - vec2(oB, 0.)) * uCell2 - uPatOff2;
+      int tB = ptyOf(coarseSample(cB.x * uDpp, uMy0 - cB.y * uDpp));
+      if (tB == 3) { gt = 3; snowG = true; }
+      else {
+        vec2 qA = (css + uPatOff) / uCell; qA.x += mod(floor(qA.y), 2.) * .5;
+        vec2 idA = floor(qA); float oA = mod(idA.y, 2.) * .5;
+        vec2 cA = ((idA + .5) - vec2(oA, 0.)) * uCell - uPatOff;
+        gt = ptyOf(coarseSample(cA.x * uDpp, uMy0 - cA.y * uDpp)); snowG = false;
+        if (gt == 3) gt = 2;
+      }
+    }
+    float cellT = snowG ? uCell2 : uCell;                 // v11n: kar simgeleri daha sık
+    vec2 q = (css + (snowG ? uPatOff2 : uPatOff)) / cellT;
     q.x += mod(floor(q.y), 2.) * .5;                       // şaşırtmalı (tuğla) dizilim
     vec2 id = floor(q);
     vec2 p = (fract(q) - .5) * cellT;
     float sc = mix(.82, 1.18, smoothstep(.15, 4., rain));  // şiddet arttıkça işaret büyür
-    float d = patD(ty, p / sc, id) * sc;
+    float d = gt > 0 ? patD(gt, p / sc, id) * sc : 1e3;
     float cov = clamp(.5 - d * uDpr, 0., 1.);
-    vec3 tint = ty == 4 ? vec3(1., .87, .97) : ty == 5 ? vec3(1., .95, .75) : ty == 6 ? vec3(.79, 1., .96) : vec3(1.);
+    vec3 tint = gt == 4 ? vec3(1., .87, .97) : gt == 5 ? vec3(1., .95, .75) : gt == 6 ? vec3(.79, 1., .96) : vec3(1.);
     float gate = smoothstep(.12, .45, col.a);
-    float pa = cov * gate * (ty == 3 ? .8 : .66);
+    float pa = cov * gate * (gt == 3 ? .8 : .66);
     base = base * (1. - pa) + tint * pa;
     a = a * (1. - pa) + pa;
   }
@@ -4062,7 +4093,7 @@ const GLForecastLayer = L.Layer.extend({
     const cell2 = 15;
     gl.uniform2f(U.uPatOff2, ((org.x % cell2) + cell2) % cell2, ((org.y % cell2) + cell2) % cell2); gl.uniform1f(U.uCell2, cell2);
     gl.uniform1f(U.uSqrtT, lut.sqrt ? 1 : 0); gl.uniform1f(U.uNeon, (mode === 1 || mode === 2) ? 0 : 1);
-    { const sharp = mode === 0 || mode === 3, wsh = mode === 6 || mode === 7; gl.uniform1f(U.uKB, sharp ? 0 : 1 / 3); gl.uniform1f(U.uKC, sharp ? .5 : 1 / 3); }   // v35: ek katmanlar (toplam kar/yağış vb.) keskin Catmull-Rom + taşma sınırı   // v30: keskin çekirdek geri alındı (9 km rüzgâr dokusundaki benek gürültüsünü ortaya çıkarıyordu); Mitchell   // v30: sürekli alanlarda keskin çekirdek, yağış/şimşek/kar/dalga eskisi gibi
+    { const sharp = mode === 0 || mode === 3, wsh = mode === 6 || mode === 7; gl.uniform1f(U.uKB, sharp ? 0 : .5); gl.uniform1f(U.uKC, sharp ? .5 : .25); }   // v35: ek katmanlar (toplam kar/yağış vb.) keskin Catmull-Rom + taşma sınırı   // v30: keskin çekirdek geri alındı (9 km rüzgâr dokusundaki benek gürültüsünü ortaya çıkarıyordu); Mitchell   // v30: sürekli alanlarda keskin çekirdek, yağış/şimşek/kar/dalga eskisi gibi
     if (mode === 7) hrGustEnsure();
     const hrDirect = mode === 7 && HR_OK ? hrGustCurrent(false) : null;
     const hr9 = hrDirect || (((mode === 6 || (mode === 7 && T.gustRatio)) && HR_OK) ? hrCurrent(false) : null);     // v11v: 9 km rüzgâr hız dokusu GPU'da (v14: ani rüzgâr da)
@@ -5156,7 +5187,7 @@ function pickRender() {
     if (box) { L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box); }
     if (x) L.DomEvent.on(x, 'click', ev => { L.DomEvent.stop(ev); pickClose(); });
     const b7 = top.querySelector('.pn-7d');
-    if (b7) L.DomEvent.on(b7, 'click', ev => { L.DomEvent.stop(ev); try { const ll = pickPin.latlng; selectCity({ n: 'İşaretli nokta', lat: ll.lat, lon: normLon(ll.lng) }); openMenu(); menuShow('weather'); } catch (e) { console.warn(e); } });
+    if (b7) L.DomEvent.on(b7, 'click', ev => { L.DomEvent.stop(ev); try { const ll = pickPin.latlng; location.href = '/15-gunluk-hava-durumu/?lat=' + ll.lat.toFixed(3) + '&lon=' + normLon(ll.lng).toFixed(3) + '&ad=' + encodeURIComponent('İşaretli nokta') + '&gun=7'; } catch (e) { console.warn(e); } });
     pinTopPlace();
   }
 }
@@ -7338,6 +7369,46 @@ function buildQuickTiles() {                                                  //
     box.appendChild(b);
   });
 }
+/* v35: Windy tarzı tam ekran katman menüsü (menü düğmesi); eski panel "Tüm menü" ile açılır */
+(function () {
+  const css = document.createElement('style');
+  css.textContent = `#wmOv{position:fixed;inset:0;z-index:100000;background:rgba(6,10,20,.78);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);display:none;font-family:system-ui,sans-serif}
+#wmOv.on{display:block}
+#wmX{position:absolute;right:16px;top:14px;width:46px;height:46px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:28px;line-height:1;cursor:pointer;z-index:2}
+#wmTop{position:absolute;left:16px;top:16px;display:flex;flex-direction:column;gap:10px;z-index:2}
+#wmTop button{padding:11px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.1);color:#fff;font:700 14px system-ui,sans-serif;cursor:pointer;text-align:left}
+#wmCol{position:absolute;right:16px;top:70px;bottom:14px;display:flex;flex-direction:column;flex-wrap:wrap-reverse;align-content:flex-start;gap:12px 26px;overflow:hidden}
+.wmI{display:flex;align-items:center;justify-content:flex-end;gap:12px;border:0;background:none;color:#fff;cursor:pointer;padding:0;font:700 15px system-ui,sans-serif;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+.wmT{width:50px;height:50px;border-radius:50%;overflow:hidden;border:2px solid rgba(255,255,255,.3);flex:none;background:#1b2536}
+.wmI.on .wmT{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.3)}
+.wmT .th,.wmT img,.wmT canvas{width:100%!important;height:100%!important;border-radius:0!important;object-fit:cover;display:block;margin:0!important}
+@media(max-height:560px){.wmT{width:40px;height:40px}.wmI{font-size:13px}#wmCol{gap:8px 20px}}`;
+  document.head.appendChild(css);
+  const ov = document.createElement('div'); ov.id = 'wmOv';
+  ov.innerHTML = '<button id="wmX" aria-label="Kapat">×</button><div id="wmTop"><button id="wmAll">Tüm menü</button><button id="wmSet">Ayarlar</button><button id="wmAnim">Animasyon Modu</button></div><div id="wmCol"></div>';
+  document.body.appendChild(ov);
+  const col = ov.querySelector('#wmCol');
+  const close = () => ov.classList.remove('on');
+  function build() {
+    col.textContent = '';
+    QUICK_LAYERS.forEach(([k, n], i) => {
+      if (!layerReady(k)) return;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'wmI' + (state.layer === k ? ' on' : '');
+      const l = document.createElement('span'); l.textContent = n; b.appendChild(l);
+      const t = document.createElement('span'); t.className = 'wmT'; try { t.appendChild(lpThumb({ k, ok: 1 }, i)); } catch (_) {} b.appendChild(t);
+      b.onclick = () => { close(); try { setLayer(k); } catch (e) { console.warn(e); } };
+      col.appendChild(b);
+    });
+  }
+  ov.addEventListener('click', e => { if (e.target === ov || e.target === col) close(); });
+  ov.querySelector('#wmX').onclick = close;
+  ov.querySelector('#wmAll').onclick = () => { close(); openMenu(); };
+  ov.querySelector('#wmSet').onclick = () => { close(); openMenu(); try { menuShow('settings'); } catch (_) {} };
+  ov.querySelector('#wmAnim').onclick = () => { close(); try { gkAnimOpen(); } catch (_) {} };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && ov.classList.contains('on')) close(); });
+  const btn = document.getElementById('menuBtn');
+  if (btn) btn.addEventListener('click', e => { e.stopImmediatePropagation(); e.preventDefault(); if (ov.classList.contains('on')) { close(); return; } try { closeMenu(); } catch (_) {} build(); ov.classList.add('on'); }, true);
+})();
 function hubA(act, ico, t, s, cls, href) { return `<a class="hubcard ${cls}" data-act="${act}" href="${href}"><span class="ic">${v12svg(ico)}</span><span><b>${t}</b><small>${s}</small></span><span class="go">›</span></a>`; }
 /* ---------------- v19: Kasırga Takipçisi ----------------
    Veri: NOAA NCEI IBTrACS "ACTIVE" ve GDACS (güncel fırtınalar; kesikli çizgi = kurumun tahmin izi) (son 7 günde etkin tropikal siklonlar; NHC, JTWC, JMA, IMD, Météo-France, BoM...), hattımız her model çalıştırmasında tc/active.json olarak yazar.
@@ -8354,7 +8425,7 @@ function gkAnimOpen() {
   };
   q('anGo').onclick = async () => {
     if (gkAnimBusy) return;
-    if (!gkPlusOk()) return;
+    if ((spd === 0.3 || spd === 128 || +q('anD').value > 30) && !premiumActive()) { msg('0.3x, 128x hızı ve 30 sn üstü süre Premium ile açılır.'); toast('0.3x, 128x ve 30 sn üstü Premium ile açılır.', 3600); try { openGakPremium(); } catch (_) {} return; }
     gkAnimBusy = true; q('anGo').disabled = true;
     try { const blob = await gkAnimRun(rect, +q('anD').value, spd, msg); if (blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'gakmaps-animasyon-' + Date.now() + (blob.type.indexOf('mp4') >= 0 ? '.mp4' : '.webm'); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); msg('Video indirildi.'); } }
     catch (e) { console.warn(e); msg('Video oluşturulamadı.'); }
@@ -8648,7 +8719,7 @@ const QUICK_LAYERS = [['wind', 'Rüzgâr'], ['gust', 'Ani Rüzgâr'], ['rain', '
 function notifyPlaces() { const a = getFavs(); return a.filter(f => f.kind).concat(a.filter(f => !f.kind)).slice(0, 10); }
 const GP = [
   { k: 'premium', n: 'Premium', tag: '', sub: 'Kendi haritanı kişiselleştir', m: [99.99, 49.99], y: [1199.88, 599.94], f: ['İkon yerine kendi resmini koy', 'Resimli yer işaretleri', 'Profil fotoğrafı ve profil rengi', 'PNG olarak Çıktı Al', 'Renk paleti ayarları', 'Reklamsız deneyim', 'Hesabına bağlı ayarlar', 'Yeni özelliklerden haberdar ol'] },
-  { k: 'plus', n: 'Premium Plus', tag: 'En popüler', sub: 'Daha hızlı veri, video üretimi', m: [149.99, 74.99], y: [1799.88, 899.94], f: ['Premium içindeki her şey', 'Animasyon modu: alan kırp, video üret', 'Süre 60 saniyeye kadar, 128x hıza kadar', 'Öncelikli veri ve daha hızlı güncelleme', 'Yüksek çözünürlüklü yağış verisi', 'Ayrıntılı şehir sıcaklıkları', 'Öncelikli destek'] },
+  { k: 'plus', n: 'Premium Plus', tag: 'En popüler', sub: 'Daha hızlı veri, video üretimi', m: [149.99, 74.99], y: [1799.88, 899.94], f: ['Premium içindeki her şey', 'Animasyon modu: 30 sn üstü süre (60 sn\'ye kadar)', '0.3x ve 128x animasyon hızı', 'Öncelikli veri ve daha hızlı güncelleme', 'Yüksek çözünürlüklü yağış verisi', 'Ayrıntılı şehir sıcaklıkları', 'Öncelikli destek'] },
   { k: 'extra', n: 'Premium Extra', tag: '', sub: 'Her şey, en yüksek sınırlarla', m: [289.99, 144.99], y: [3479.88, 1739.94], f: ['Premium Plus içindeki her şey', 'Tüm yeni katmanlara erken erişim', 'Daha yüksek kullanım sınırları', 'Daha uzun ve daha büyük video çıktıları', 'Yeni modellere ilk erişim', 'Gelişmiş uyarı ve bildirimler', 'En yüksek öncelikli destek'] }
 ];
 let gpPer = 'm';

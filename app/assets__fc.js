@@ -5,6 +5,8 @@ const $ = (s, r = document) => r.querySelector(s);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const MODE = document.body.dataset.mode || '15';                        // '15' | '30' | 'sene'
 const DAYS = MODE === '30' ? 30 : 15;
+const G7 = MODE === '15' && new URLSearchParams(location.search).get('gun') === '7';
+if (G7) { try { document.title = '7 Günlük Hava Durumu | GakMaps'; const h = document.querySelector('.fc-h1'); if (h) h.textContent = '7 Günlük Hava Durumu'; const l = document.querySelector('.fc-lead'); if (l) l.textContent = l.textContent.replace('15 günün', '7 günün'); } catch (_) {} }
 const E = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TR_DAY = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
 const TR_DAY_S = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
@@ -335,7 +337,7 @@ function build(x, models, tz, clim) {
     rows.push({ key: k, lead, dow: dt.getUTCDay(), day: dt.getUTCDate(), mon: dt.getUTCMonth(), tmin: d.tmin, tmax: d.tmax, rain: d.rain, snow: d.snow, gmax: d.gmax, wmax: d.wmax, kind, prob: pw, hours: d.hours, cloudSrc: d.cloud != null ? 'model' : 'tahmin', n: models.filter(m => m.days.has(k)).length, climate: false });
   }
   // gün sayısı: 15 sayfasında en çok 15
-  let list = rows.slice(0, 15);
+  let list = rows.slice(0, G7 ? 7 : 15);
   if (DAYS === 30) {
     let lastKey = list.length ? list[list.length - 1].key : today - 1;
     const n0 = list.length;
