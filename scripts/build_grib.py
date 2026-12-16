@@ -289,6 +289,7 @@ SNOW025_MAXCM = 3200.0
 
 
 HIQ_FIELDS = ("t2m", "rain", "snow", "cape", "snowacc")      # v19: uzak adımlarda da yakın adımlarla aynı çözünürlükte (0,5°) tutulan alanlar
+R025_MAX_MB = 45.0                                             # v35: 0,25° yağış hızı (r025/) toplam bütçesi
 T025_MAX_MB = 60.0                                             # v21: 0,25° sıcaklık dilimleri (t025/) toplam bütçesi
 HIQ_MAX_MB = 26.0                                              # Pages sınırı için üst bütçe; aşılırsa son alanlar sırayla bırakılır
 
@@ -359,6 +360,22 @@ def write_t025_step(out, step, t_c, lat25, lon25):
         return None
 
 
+def write_r025_step(out, step, rate_mm, lat25, lon25):
+    """v35: yağış hızı 0,25° (mm/sa) -> r025/sNNN.bin.gz (hiq/t025 ile aynı kodlama: int16 x0.01, satır farkı, bayt düzlemleri, gzip). Yol ya da None."""
+    try:
+        a = np.asarray(rate_mm, np.float32)
+        if a.shape != (len(lat25), len(lon25)) or not np.isfinite(a).any():
+            return None
+        d = Path(out) / "r025"
+        d.mkdir(parents=True, exist_ok=True)
+        rel = f"r025/s{step:03d}.bin.gz"
+        (Path(out) / rel).write_bytes(gzip.compress(hiq_pack(a, "rain"), 9, mtime=0))
+        return rel
+    except Exception as exc:                                            # noqa: BLE001
+        log(f"  uyarı: r025 s{step:03d} yazılamadı ({exc!r})")
+        return None
+
+
 def write_snow025(out, sf_cm, grid=0.25):
     """ECMWF 0,25° 'başlangıçtan beri toplam kar' (cm, 10:1) dilimleri: snow025/sNNN.bin.gz.
     Her dosya: uint16 (0,1 cm) değerlerin önce yüksek baytları, sonra düşük baytları (bayt düzlemleri) -> gzip çok iyi sıkıştırır.
@@ -400,6 +417,7 @@ def process(messages, out, base, near_until, far, source_label, now):
         raise SystemExit("--far-grid, --grid'in tam katı olmalı (örn. 0.5 ve 1.0)")
     lat_t, lon_t = target_axes(base)
     acc, run, sf025 = {}, None, {}
+    tp025 = {}                                                          # v35: 0,25° yağış birikimi
     t025_files = {}                                                     # v21: 0,25° sıcaklık dilimleri
     lat25, lon25 = target_axes(0.25)
     lat2, lon2 = target_axes(2.0)                                       # v19: bulut örtüsü 2° düğümlerde (nokta serisi düğümleriyle aynı)
@@ -445,6 +463,11 @@ def process(messages, out, base, near_until, far, source_label, now):
             rel25 = write_t025_step(out, m["step"], regrid(m["values"], m["lats"], m["lons"], lat25, lon25) - 273.15, lat25, lon25)
             if rel25:
                 t025_files[str(m["step"])] = rel25
+        if m["short"] == "tp":                                        # v35: yağış 0,25° birikim (mm); hız aşağıda fark alınarak üretilir
+            try:
+                tp025[m["step"]] = (np.nan_to_num(regrid(m["values"], m["lats"], m["lons"], lat25, lon25), nan=0.0) * 1000.0).astype(np.float32)
+            except Exception as exc:                                    # noqa: BLE001
+                log(f"  uyarı: tp025 s{m['step']:03d} atlandı ({exc!r})")
         if m["short"] == "sf":                                        # v11p: kar 0,25° çözünürlükte ayrıca tutulur (m su eşdeğeri -> cm kar, 10:1)
             sf025[m["step"]] = (np.nan_to_num(regrid(m["values"], m["lats"], m["lons"], lat25, lon25), nan=0.0) * 1000.0).astype(np.float32)
     if run is None or "2t" not in acc:
@@ -472,6 +495,17 @@ def process(messages, out, base, near_until, far, source_label, now):
             log(f"uyarı: series_cloud.json yazılamadı ({exc!r})")
     rain = rate_from_accum(acc.get("tp"), 1000.0)    # m -> mm
     snow = rate_from_accum(acc.get("sf"), 1000.0)    # m su eşdeğeri -> mm = cm kar (10:1)
+    r025_files = {}
+    try:                                                                # v35: 0,25° yağış hızı dosyaları (hata olursa yalnızca atlanır)
+        if tp025:
+            for _s, _r in rate_from_accum(tp025, 1.0).items():
+                _rel = write_r025_step(out, _s, _r, lat25, lon25)
+                if _rel:
+                    r025_files[str(_s)] = _rel
+    except Exception as exc:                                            # noqa: BLE001
+        log(f"uyarı: r025 üretilemedi ({exc!r})")
+        r025_files = {}
+    tp025.clear()
     steps = sorted(acc["2t"])
     kfar = int(round(far / base))
     entries, total_bytes = [], 0
@@ -535,6 +569,18 @@ def process(messages, out, base, near_until, far, source_label, now):
     }
     if snow025:
         manifest["snow025"] = snow025
+    if r025_files:
+        try:
+            tot = sum((Path(out) / r).stat().st_size for r in r025_files.values()) / 1e6
+            log(f"r025 (0,25° yağış): {len(r025_files)} adım, {tot:.1f} MB")
+            if tot <= R025_MAX_MB:
+                manifest["r025"] = {"version": 1, "grid": 0.25, "rows": int(len(lat25)), "cols": int(len(lon25)), "minLat": -90.0, "minLon": -180.0,
+                                    "encoding": "i16-rowdelta-planes-gzip", "run": iso(run), "scale": FIELDS["rain"][0], "steps": r025_files}
+            else:
+                log(f"r025 bütçeyi aştı ({tot:.1f} > {R025_MAX_MB:.0f} MB); yayınlanmıyor")
+                shutil.rmtree(Path(out) / "r025", ignore_errors=True)
+        except Exception as exc:                                        # noqa: BLE001
+            log(f"uyarı: r025 manifest atlandı ({exc!r})")
     if t025_files:
         tot = sum((Path(out) / r).stat().st_size for r in t025_files.values()) / 1e6
         log(f"t025 (0,25° sıcaklık): {len(t025_files)} adım, {tot:.1f} MB")
