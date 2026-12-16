@@ -13,6 +13,41 @@
   var ES = (typeof EvScenes !== 'undefined') ? EvScenes : null;
 
   /* ---------- hero ---------- */
+  /* 3B video arka planlar; video yuklenemez ya da oynatilamazsa canvas sahnesi kalir */
+  var VBASE = (document.currentScript && document.currentScript.src || '').replace(/[^\/]*(\?.*)?$/, '') || '../assets/';
+  var VK = { rain: 1, thunder: 1, hurricane: 1, rainbow: 1 };
+  function videoMake(cv) {
+    var v = document.createElement('video');
+    v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true'); v.tabIndex = -1;
+    v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity ' + FADE + 's linear;pointer-events:none';
+    cv.parentNode.insertBefore(v, cv.nextSibling);
+    return v;
+  }
+  function videoShow() {
+    if (!H || !H.v) return;
+    var k = H.list[H.i], old = H.v[H.cur], v;
+    if (!VK[k]) { H.seq = (H.seq || 0) + 1; H.ready = false; H.failed = true; H.v.forEach(function (x) { x.style.opacity = '0'; try { x.pause(); } catch (e) { } }); return; }
+    H.cur ^= 1; v = H.v[H.cur]; H.ready = false;
+    var mine = H.seq = (H.seq || 0) + 1;
+    v.style.zIndex = '0'; old.style.zIndex = '0';
+    v.parentNode.insertBefore(v, old.nextSibling);
+    v.style.opacity = '0';
+    v.onloadeddata = function () {
+      if (mine !== H.seq) return;
+      H.ready = true; H.t = 0; v.style.opacity = '1';
+      setTimeout(function () { if (mine === H.seq) { old.style.opacity = '0'; old.pause(); } }, FADE * 1000);
+      if (!reduce) { var p = v.play(); if (p && p.catch) p.catch(function () { videoFail(mine); }); }
+    };
+    v.onerror = function () { videoFail(mine); };
+    v.poster = VBASE + 'ev-' + k + '.jpg';
+    v.src = VBASE + 'ev-' + k + '.mp4'; v.load();
+  }
+  function videoFail(mine) {
+    if (!H || mine !== H.seq) return;
+    H.ready = false; H.failed = true;
+    H.v.forEach(function (v) { v.style.opacity = '0'; v.pause(); });
+  }
   function heroInit() {
     var cv = $('#evHero'); if (!cv || !ES) return;
     var list = (cv.getAttribute('data-scenes') || 'rain').split(',').filter(function (k) { return ES.make[k]; });
@@ -21,11 +56,13 @@
     var dots = $('#evDots');
     if (dots && list.length > 1) dots.innerHTML = list.map(function (k, i) { return '<button type="button" data-evscene="' + i + '" aria-label="' + esc(ES.names[k]) + '"><i></i></button>'; }).join('');
     heroLabel();
+    if (cv.parentNode && document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"')) { H.v = [videoMake(cv), videoMake(cv)]; H.cur = 0; videoShow(); }
   }
   function heroSnap() { if (!H || !H.w) return; H.off.width = H.w; H.off.height = H.h; H.off.getContext('2d').drawImage(H.cv, 0, 0); H.snap = true; }
   function heroGo(i) {
     if (!H) return; var n = H.list.length; heroSnap();
     H.i = ((i % n) + n) % n; H.sc = ES.make[H.list[H.i]](); H.t = 0; H.fade = FADE; heroLabel();
+    H.failed = false; videoShow();
   }
   function heroLabel() {
     var n = H.list.length, c = $('#evChip');
@@ -39,7 +76,7 @@
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; H.snap = false; H.sc = ES.make[H.list[H.i]](); }
     H.w = w; H.h = h; H.t += dt;
     if (n > 1 && !reduce && H.t >= SEC) heroGo(H.i + 1);
-    H.sc.draw(H.ctx, w, h, dt, H.t);
+    if (!H.ready || H.failed) H.sc.draw(H.ctx, w, h, dt, H.t);
     if (H.fade > 0 && H.snap) { H.fade -= dt; H.ctx.save(); H.ctx.globalAlpha = Math.max(0, H.fade / FADE); H.ctx.drawImage(H.off, 0, 0, w, h); H.ctx.restore(); }
     if (n > 1) { var f = $$('#evDots button')[H.i]; if (f && f.firstElementChild) f.firstElementChild.style.width = Math.min(100, H.t / SEC * 100) + '%'; }
   }
@@ -94,6 +131,7 @@
   /* ---------- Wikimedia Commons görselleri ---------- */
   var imgCache = {};
   function commonsLink(q) { return 'https://commons.wikimedia.org/w/index.php?search=' + encodeURIComponent(q) + '&ns6=1'; }
+  function googleLink(q) { return 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(q); }
   function showImgs(id, q) {
     var gal = $('#gal-' + id); if (!gal) return; var imgs = imgCache[id] || [];
     gal.innerHTML = '<div class="evc-gal">' + imgs.map(function (i) { return '<a href="' + esc(i.page) + '" target="_blank" rel="noopener noreferrer" title="' + esc(i.title) + '"><img loading="lazy" src="' + esc(i.src) + '" alt="' + esc(i.title) + '"></a>'; }).join('') +
@@ -111,11 +149,11 @@
       var imgs = [];
       pages.forEach(function (p) { var ii = p.imageinfo && p.imageinfo[0]; if (ii && /^image\/(jpeg|png|webp)$/.test(ii.mime || '')) imgs.push({ src: ii.thumburl || ii.url, page: ii.descriptionurl, title: String(p.title || '').replace(/^File:/, '').replace(/\.[a-z0-9]+$/i, '') }); });
       imgCache[id] = imgs.slice(0, 4);
-      if (!imgCache[id].length) gal.innerHTML = '<div class="evc-gal"><em>Bu olay için görsel bulunamadı.</em><small><a href="' + commonsLink(q) + '" target="_blank" rel="noopener noreferrer" style="color:var(--cy)">Commons\'ta ara</a></small></div>';
+      if (!imgCache[id].length) gal.innerHTML = '<div class="evc-gal"><em>Bu olay için görsel bulunamadı.</em><small><a href="' + googleLink(q) + '" target="_blank" rel="noopener noreferrer" style="color:var(--cy)">Google\'da resim ara</a></small></div>';
       else showImgs(id, q);
     }).catch(function () {
       clearTimeout(to);
-      gal.innerHTML = '<div class="evc-gal"><em>Görseller şu an yüklenemedi (bağlantı ya da erişim sorunu).</em><small><a href="' + commonsLink(q) + '" target="_blank" rel="noopener noreferrer" style="color:var(--cy)">Commons\'ta ara</a></small></div>';
+      gal.innerHTML = '<div class="evc-gal"><em>Görseller şu an yüklenemedi (bağlantı ya da erişim sorunu).</em><small><a href="' + googleLink(q) + '" target="_blank" rel="noopener noreferrer" style="color:var(--cy)">Google\'da resim ara</a></small></div>';
     }).then(function () { btn.removeAttribute('aria-disabled'); btn.textContent = old; });
   }
 
