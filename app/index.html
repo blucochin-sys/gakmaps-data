@@ -7192,7 +7192,7 @@ function renderHomeV12() {
     ${item('fullscreen', 'expand', 'Tam Ekran', 'Haritayı tam ekran aç / kapat')}
     ${item('events', 'bolt', 'Hava Olayları', 'Yağış türleri ve nadir olaylar')}
     ${item('profile', 'star', 'Profilim', 'Ad, fotoğraf ve renk (bir kısmı Premium)')}
-    ${item('radar2', 'rain', 'Radar', 'Canlı yağış, şimşek, kar ve kasırgalar')}
+    ${item('radar2', 'rain', 'Radar', 'Küre üzerinde canlı radar, şimşek ve dönen kasırgalar')}
     ${item('world3d', 'globe', '3D Dünya', 'Dönen küre üzerinde canlı harita')}
     ${item('privacy', 'list', 'Gizlilik Politikası', 'Verilerin nasıl kullanıldığı')}
     ${item('terms', 'list', 'Kullanım Şartları', 'Hizmet koşulları')}
@@ -7320,7 +7320,7 @@ function handleMenuAct(act, el) {
     case 'kitos': closeMenu(); openKitos(); break;
     case 'layerspanel': closeMenu(); openLayersPanel(); break;
     case 'events': closeMenu(); openEventsPage(); break;
-    case 'radar2': closeMenu(); try { setLayer('radar'); } catch (_) {} try { TC.on = true; tcDraw(); } catch (_) {} break;
+    case 'radar2': closeMenu(); window.open('/dunya3d/?mod=radar', '_blank', 'noopener'); break;
     case 'profile': closeMenu(); gkProfile(); break;
     case 'world3d': closeMenu(); window.open('/dunya3d/', '_blank', 'noopener'); break;
     case 'shot': closeMenu(); gkShot(); break;
