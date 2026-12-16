@@ -4825,9 +4825,9 @@ function snowCmFromPrecip(v, info) {
   if (info.type === 'sleet') return Math.max(info.snowWE || 0, v * .5) * Math.min(snowRatioAt(info.t), 8) / 10;
   return null;
 }
-function precipText(v, info) {
-  const cm = snowCmFromPrecip(v, info);
-  if (cm == null) return formatRainPrecise(v, settings.rain);
+function precipText(v, info, k) {
+  k = k || 1; const cm = snowCmFromPrecip(v * k, info);
+  if (cm == null) return formatRainPrecise(v * k, settings.rain) + (k === 3 ? ' / 3 sa' : '');
   const u = settings.snow || 'cm', c = convertUnit('snow', cm, u);
   if (u === 'in') return c < .005 ? '<0,01 in' : `${c.toFixed(2).replace('.', ',')} in`;
   if (c < .05) return `<0,1 ${u}`;
@@ -4917,12 +4917,12 @@ function setScalePointer(value, info) {
   const key = scaleLayerKey(), ptr = $('scalePtr'), lab = $('scaleVal');
   if (!key || !ptr || !lab) return;
   if (value == null || !Number.isFinite(value)) { ptr.style.display = 'none'; if (key === 'rain') markActivePType(null); return; }
-  const q = quantityOf(key), pos = clamp(layerNorm(key, value) * 100, 0, 100);
+  const RK = key === 'rain' && state.layer === 'rain' ? 3 : 1, q = quantityOf(key), pos = clamp(layerNorm(key, value * RK) * 100, 0, 100);
   ptr.style.left = `${pos}%`;
   ptr.classList.toggle('edgeL', pos < 24); ptr.classList.toggle('edgeR', pos > 76);
   if (key === 'rain') {
     const type = info ? info.type : 'none', p = PTYPES[type] || PTYPES.none;
-    lab.innerHTML = `<span class="pl">${esc(p.label)}</span><span class="pv">${esc(precipText(value, info))}</span>`;   // v11k: Windy gibi tür + virgüllü değer
+    lab.innerHTML = `<span class="pl">${esc(p.label)}</span><span class="pv">${esc(precipText(value, info, RK))}</span>`;   // v11k: Windy gibi tür + virgüllü değer
     markActivePType(info ? info.type : null);
   } else if (key === 'snow') {
     lab.innerHTML = `<span class="pl">Yeni kar</span><span class="pv">${esc(formatUnitValue(q, value, settings[q], true))}</span>`;
@@ -4989,7 +4989,7 @@ function pickInfo(ll) {
     if (key === 'rain') {
       const info = localPrecipInfo(lat, lon), p = PTYPES[info ? info.type : 'none'];
       const tt = info && Number.isFinite(info.t) ? ` · ${formatUnitValue('temp', info.t, settings.temp, false)}°` : '';
-      return { title: LAYER_TITLE.rain, value: v == null ? '–' : precipText(v, info), s1: p.label + tt, s2: when };
+      return { title: LAYER_TITLE.rain, value: v == null ? '–' : precipText(v, info, state.layer === 'rain' ? 3 : 1), s1: p.label + tt, s2: when };
     }
     if (key === 'wave' && v == null) return { title: LAYER_TITLE.wave, value: 'Kara', s1: '', s2: when };
     if (AUXL[key]) {
