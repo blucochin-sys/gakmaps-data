@@ -1374,7 +1374,7 @@ async function initGLBase() {
     const src = Object.keys(st.sources).find(k => st.sources[k].type === 'vector') || 'openmaptiles';
     const isSym = l => l.type === 'symbol', isBnd = l => /^boundary/.test(l.id);
     const mk = (id, layers, extraSrc) => { const h = document.createElement('div'); h.id = id; cont.insertBefore(h, id === 'glbase' ? cont.firstChild : null); cont.appendChild(h);
-      return new maplibregl.Map({ container: h, style: { version: 8, sources: extraSrc ? { ...st.sources, ...extraSrc } : st.sources, glyphs: st.glyphs, sprite: st.sprite, layers }, center: [0, 0], zoom: 1, interactive: false, attributionControl: false, fadeDuration: 0, renderWorldCopies: true, minZoom: -2, maxZoom: 24, pitchWithRotate: false, dragRotate: false, preserveDrawingBuffer: true, pixelRatio: Math.min(window.devicePixelRatio || 1, 2) }); };
+      return new maplibregl.Map({ container: h, style: { version: 8, sources: extraSrc ? { ...st.sources, ...extraSrc } : st.sources, glyphs: st.glyphs, sprite: st.sprite, layers }, center: [0, 0], zoom: 1, interactive: false, attributionControl: false, fadeDuration: 0, renderWorldCopies: true, minZoom: -2, maxZoom: 24, pitchWithRotate: false, dragRotate: false, pixelRatio: Math.min(window.devicePixelRatio || 1, 2) }); };
     const baseLayers = st.layers.filter(l => !isSym(l) && !isBnd(l));
     { const wi = baseLayers.findIndex(l => l.id === 'water'); // arazi gölgesi (ücretsiz AWS Terrain Tiles, Terrarium); deniz üstüne çıkmaz
       baseLayers.splice(wi >= 0 ? wi : baseLayers.length, 0, { id: 'gk-hill', type: 'hillshade', source: 'gkdem', paint: { 'hillshade-shadow-color': '#000000', 'hillshade-highlight-color': '#aab3c2', 'hillshade-accent-color': '#000000', 'hillshade-illumination-direction': 335, 'hillshade-exaggeration': ['interpolate', ['linear'], ['zoom'], 0, 0, 2, .12, 5, .45, 9, .85, 12, 1] } }); }
@@ -5273,7 +5273,7 @@ function resizeWindParticleCanvas() {
   const waveMode = state.layer === 'wave', key = w + 'x' + h + (waveMode ? 'w' : '');
   if (key !== particleSizeKey || !windParticles.length) {
     particleSizeKey = key;
-    const count = waveMode ? clamp(Math.round(w * h / 190), 3200, 14000) : clamp(Math.round(w * h / 1000), 700, 4800);  // v13: solma/belirme ortalama görünürlüğü düşürdüğü için biraz daha sık
+    const count = waveMode ? clamp(Math.round(w * h / 190), 3200, 14000) : clamp(Math.round(w * h / 520), 1400, 8000);  // v13: solma/belirme ortalama görünürlüğü düşürdüğü için biraz daha sık
     windParticles = Array.from({ length: count }, () => { const p = {}; seedParticle(p, w, h); return p; });
   }
 }
@@ -8154,19 +8154,21 @@ function gkProfile() {
   bg.querySelector('#pfF').onchange = e => { if (need()) { e.target.value = ''; return; } const f = e.target.files[0]; if (!f) return; const im = new Image(), u = URL.createObjectURL(f); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d'), m = Math.min(im.width, im.height); x.drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 160, 160); P.img = c.toDataURL('image/jpeg', .85); bg.querySelector('#pfAv').style.backgroundImage = 'url(' + P.img + ')'; URL.revokeObjectURL(u); }; im.src = u; };
   bg.querySelector('#pfS').onclick = () => { P.name = bg.querySelector('#pfN').value.trim().slice(0, 24); saveSettings(); try { const b = document.getElementById('gkLogin'); if (b && P.name) b.textContent = P.name; } catch (_) {} bg.remove(); toast('Profil kaydedildi.', 2200); };
 }
-function gkCapture(maxW) {
+async function gkCapture(maxW) {
+  const snaps = new Map();
+  await Promise.all((GLB.maps || []).map(m => new Promise(res => { const to = setTimeout(res, 1500); m.once('render', () => { try { const c0 = m.getCanvas(), t = document.createElement('canvas'); t.width = c0.width; t.height = c0.height; t.getContext('2d').drawImage(c0, 0, 0); snaps.set(c0, t); } catch (_) {} clearTimeout(to); res(); }); try { m.triggerRepaint(); } catch (_) { res(); } })));
   const root = document.getElementById('map'), R = root.getBoundingClientRect(), k = maxW ? Math.min(1, maxW / R.width) : 1, dpr = Math.min(window.devicePixelRatio || 1, 2) * k;
   const cv = document.createElement('canvas'); cv.width = Math.round(R.width * dpr); cv.height = Math.round(R.height * dpr);
   const c = cv.getContext('2d'); c.fillStyle = '#1b2027'; c.fillRect(0, 0, cv.width, cv.height);
-  for (const q of document.querySelectorAll('#glbase canvas, #map canvas, #glover canvas')) { try { const r = q.getBoundingClientRect(); if (r.width > 4) c.drawImage(q, (r.left - R.left) * dpr, (r.top - R.top) * dpr, r.width * dpr, r.height * dpr); } catch (_) {} }
+  for (const q of document.querySelectorAll('#glbase canvas, #map canvas, #glover canvas')) { try { const r = q.getBoundingClientRect(); if (r.width > 4) c.drawImage(snaps.get(q) || q, (r.left - R.left) * dpr, (r.top - R.top) * dpr, r.width * dpr, r.height * dpr); } catch (_) {} }
   c.font = '700 ' + Math.round(16 * dpr) + 'px system-ui'; c.fillStyle = 'rgba(255,255,255,.85)'; c.fillText('GakMaps', 14 * dpr, 26 * dpr);
   return cv;
 }
 function gkPlusOk() { if ((settings.premiumUntil || 0) > Date.now()) return true; toast('Çıktı Al, Premium Plus özelliğidir.', 3200); try { openGakPremium(); } catch (_) {} return false; }
-function gkShot() {
+async function gkShot() {
   try {
     if (!gkPlusOk()) return;
-    gkCapture().toBlob(b => { if (!b) return toast('Görüntü alınamadı.', 3000); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'gakmaps-' + Date.now() + '.png'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800); }, 'image/png');
+    (await gkCapture()).toBlob(b => { if (!b) return toast('Görüntü alınamadı.', 3000); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'gakmaps-' + Date.now() + '.png'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800); }, 'image/png');
   } catch (e) { toast('Görüntü alınamadı.', 3000); }
 }
 async function gkGif() {
@@ -8178,7 +8180,7 @@ async function gkGif() {
     for (let i = 0; i < 12; i++) {
       await new Promise(r => setTimeout(r, i ? 1600 : 400));
       let guard = 0; while (gribLoading && guard++ < 40) await new Promise(r => setTimeout(r, 250));
-      const cv = gkCapture(720), c = cv.getContext('2d'); W = cv.width; H = cv.height;
+      const cv = await gkCapture(720), c = cv.getContext('2d'); W = cv.width; H = cv.height;
       const d = c.getImageData(0, 0, W, H).data, pal = quantize(d, 128), idx = applyPalette(d, pal);
       enc.writeFrame(idx, W, H, { palette: pal, delay: 450 });
       if (i < 11) stepForecastHours(3);
