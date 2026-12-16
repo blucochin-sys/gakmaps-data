@@ -1012,6 +1012,7 @@ body:not(.gkw-live) .mbtn.gkw{display:none}
 body.sea-layer .base-tiles { filter: brightness(.78) saturate(.82); }
 body.sea-layer .label-tiles, body.sea-layer .leaflet-marker-pane, body.sea-layer .leaflet-tooltip-pane { filter: none; }
 </style>
+<style id="gkCur">body,body *{cursor:default;-webkit-user-select:none;user-select:none}body a,body button,body [role=button],body [data-act],body .mitem,body select,body label,body summary,body .gpB{cursor:pointer}body input,body textarea,body [contenteditable=true]{cursor:text;-webkit-user-select:text;user-select:text}body input[type=range],body input[type=checkbox],body input[type=radio]{cursor:pointer}#map,#map *{cursor:grab}#map .leaflet-interactive,#map .leaflet-marker-icon.leaflet-interactive{cursor:pointer}#map.leaflet-drag-target,#map.leaflet-drag-target *{cursor:grabbing}</style>
 </head>
 <body>
 <nav class="sr-only" aria-label="GakMaps rehberi"><a href="gkw-modeli/">GKW ve GKW-ME: GakMaps yerli hava tahmini modeli</a><a href="hava-olaylari/">Hava Olayları: yağmur, kar, dolu, donan yağmur</a><a href="resmi-kurumlar/">Resmî meteoroloji kurumları</a><a href="nadir-hava-olaylari/">Nadir hava olayları</a><a href="bilmen-gerekenler/">Hava haritası nasıl okunur: bilmen gerekenler</a><a href="diger/">ECMWF, GRIB2, GakMaps API ve haritacılık</a><a href="sitemap.xml">Site haritası</a></nav>
@@ -3413,6 +3414,7 @@ uniform vec4 uHR;          // adım (derece), satır, sütun, ölçek
 uniform float uHRBase, uSqrtT, uNeon;
 uniform int uHRon;
 out vec4 oc;
+uniform float uRK;
 uniform float uKB, uKC;    // v30: yeniden örnekleme çekirdeği (Mitchell B=C=1/3 yumuşak; Catmull-Rom B=0, C=.5 keskin)
 float mk(float x) {
   x = abs(x);
@@ -3563,6 +3565,7 @@ void main() {
   }
   }
   float s = max(acc.r, 0.);
+  if (uMode == 0) s *= uRK;
   if (uMode == 5 || uMode >= 6) { if (acc.g < .5) { oc = vec4(0.); return; } s = max(acc.r / acc.g, 0.); }   // dalga: boş (kara) hücreler ağırlıkla ayıklanır
   float t;
   if (uMode == 0 || uMode == 3 || uMode == 5) t = clamp(s * uInvSq, 0., 1.);
@@ -3707,7 +3710,7 @@ const GLForecastLayer = L.Layer.extend({
     this._prog = glMakeProgram(gl);
     gl.useProgram(this._prog);
     const U = this._u = {};
-    ['uData', 'uLut', 'uView', 'uDpr', 'uDpp', 'uLon0', 'uMy0', 'uInvSq', 'uAlpha', 'uGrid', 'uSize', 'uPatOff', 'uCell', 'uMode', 'uHRdirect', 'uMin', 'uInvR', 'uPatOff2', 'uCell2', 'uMask', 'uUseMask', 'uMaskOff', 'uMaskSz', 'uMaskK', 'uHRtex', 'uHR', 'uHRBase', 'uHRon', 'uSqrtT', 'uNeon', 'uKB', 'uKC'].forEach(n => { U[n] = gl.getUniformLocation(this._prog, n); });
+    ['uData', 'uLut', 'uView', 'uDpr', 'uDpp', 'uLon0', 'uMy0', 'uInvSq', 'uAlpha', 'uGrid', 'uSize', 'uPatOff', 'uCell', 'uMode', 'uHRdirect', 'uMin', 'uInvR', 'uRK', 'uPatOff2', 'uCell2', 'uMask', 'uUseMask', 'uMaskOff', 'uMaskSz', 'uMaskK', 'uHRtex', 'uHR', 'uHRBase', 'uHRon', 'uSqrtT', 'uNeon', 'uKB', 'uKC'].forEach(n => { U[n] = gl.getUniformLocation(this._prog, n); });
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(this._prog, 'aPos');
@@ -4028,7 +4031,7 @@ const GLForecastLayer = L.Layer.extend({
     const xBase = (((lon0 - grid.minLon) % 360) + 360) % 360, cell = 22;
     gl.uniform2f(U.uView, size.x, size.y); gl.uniform1f(U.uDpr, dpr); gl.uniform1f(U.uDpp, dpp);
     gl.uniform1f(U.uLon0, lon0); gl.uniform1f(U.uMy0, my0); gl.uniform1f(U.uInvSq, 1 / Math.sqrt(lut.range)); gl.uniform1f(U.uAlpha, 1);
-    gl.uniform1i(U.uMode, mode); gl.uniform1f(U.uMin, mode >= 8 ? 0 : lut.min); gl.uniform1f(U.uInvR, 1 / lut.range);
+    gl.uniform1i(U.uMode, mode); gl.uniform1f(U.uRK, mode === 0 && state.layer === 'rain' ? 3 : 1); gl.uniform1f(U.uMin, mode >= 8 ? 0 : lut.min); gl.uniform1f(U.uInvR, 1 / lut.range);
     gl.uniform4f(U.uGrid, lonStep, latStep, merc ? grid.minM : grid.minLat, xBase);
     gl.uniform3i(U.uSize, grid.cols, grid.rows, (wrap ? 1 : 0) | (merc ? 2 : 0));
     gl.uniform2f(U.uPatOff, ((org.x % cell) + cell) % cell, ((org.y % cell) + cell) % cell);
@@ -4154,7 +4157,7 @@ function updateLegendClassic() {
   const defs = {
     radar: { icon: 'radar', t: 'Yağış Şiddeti', g: 'linear-gradient(90deg,#1e3a5f,#22c55e,#eab308,#f97316,#dc2626)', a: 'Hafif', b: 'Şiddetli' },
     temp: { icon: 'temp', t: 'Sıcaklık (°C)', g: 'linear-gradient(90deg,#7dd3fc,#34d399,#fde047,#fb923c,#f87171)', a: '-10°', b: '35°' },
-    rain: { icon: 'rain', t: 'Yağış (mm)', g: 'linear-gradient(90deg,#0b1b32,#3b82f6,#8b5cf6)', a: '0', b: '50+' },
+    rain: { icon: 'rain', t: 'Yağış (mm / 3 sa)', g: 'linear-gradient(90deg,#0b1b32,#3b82f6,#8b5cf6)', a: '0', b: '50+' },
     wind: { icon: 'wind', t: 'Rüzgâr (km/h)', g: 'linear-gradient(90deg,#22345f,#226a7a,#207c54,#3a8e3e,#80963a,#c49634,#ce702a,#b04636,#8c3864)', a: '0', b: '100+' },
     gust: { icon: 'gust', t: 'Ani Rüzgâr (km/h)', g: 'linear-gradient(90deg,#22345f,#226a7a,#207c54,#3a8e3e,#80963a,#c49634,#ce702a,#b04636,#8c3864)', a: '0', b: '120+' }
   };
@@ -7188,6 +7191,7 @@ function renderHomeV12() {
     ${item('help', 'help', 'Yardım ve İpuçları', 'Nasıl kullanılır')}
     ${item('fullscreen', 'expand', 'Tam Ekran', 'Haritayı tam ekran aç / kapat')}
     ${item('events', 'bolt', 'Hava Olayları', 'Yağış türleri ve nadir olaylar')}
+    ${item('profile', 'star', 'Profilim', 'Ad, fotoğraf ve renk (bir kısmı Premium)')}
     ${item('radar2', 'rain', 'Radar', 'Canlı yağış, şimşek, kar ve kasırgalar')}
     ${item('world3d', 'globe', '3D Dünya', 'Dönen küre üzerinde canlı harita')}
     ${item('shot', 'expand', 'Çıktı Al', 'Haritanın görüntüsünü PNG olarak indir (Premium Plus)')}
@@ -7318,6 +7322,7 @@ function handleMenuAct(act, el) {
     case 'layerspanel': closeMenu(); openLayersPanel(); break;
     case 'events': closeMenu(); openEventsPage(); break;
     case 'radar2': closeMenu(); try { setLayer('radar'); } catch (_) {} try { TC.on = true; tcDraw(); } catch (_) {} break;
+    case 'profile': closeMenu(); gkProfile(); break;
     case 'world3d': closeMenu(); window.open('/dunya3d/', '_blank', 'noopener'); break;
     case 'shot': closeMenu(); gkShot(); break;
     case 'privacy': closeMenu(); window.open('/gizlilik/', '_blank', 'noopener'); break;
@@ -8124,6 +8129,29 @@ let PLACE_PICK = null, PLACE_IMG_I = -1, placeLayer = null;
 
 /* ---------- Premium (yalnızca bu cihazda tutulan deneme; ödeme altyapısı henüz yok) ---------- */
 const PREM_TRIAL_DAYS = 7;
+function gkProfile() {
+  const old = document.getElementById('gkPf'); if (old) old.remove();
+  const P = settings.profile || (settings.profile = {}), prem = (settings.premiumUntil || 0) > Date.now();
+  const bg = document.createElement('div'); bg.id = 'gkPf';
+  bg.style.cssText = 'position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:14px';
+  bg.innerHTML = `<div style="width:min(420px,100%);background:#0e1829;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:22px;font-family:system-ui,sans-serif;position:relative">
+    <button id="pfX" style="position:absolute;right:14px;top:10px;background:none;border:0;color:#fff;font-size:22px">×</button>
+    <div style="font-size:20px;font-weight:800;margin-bottom:14px">Profilim</div>
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px"><div id="pfAv" style="width:64px;height:64px;border-radius:50%;background:${P.color || '#2d6cdf'} center/cover no-repeat;${P.img ? 'background-image:url(' + P.img + ');' : ''}border:2px solid rgba(255,255,255,.3)"></div>
+    <div style="flex:1"><label style="font-size:12px;color:#9fb0c8">Görünen ad</label><input id="pfN" maxlength="24" value="${(P.name || '').replace(/"/g, '')}" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;-webkit-user-select:text;user-select:text;cursor:text"></div></div>
+    <div style="font-size:12px;color:#9fb0c8;margin-bottom:6px">Profil fotoğrafı ${prem ? '' : '(Premium)'}</div>
+    <input id="pfF" type="file" accept="image/*" style="width:100%;margin-bottom:14px;color:#cfd8e6;cursor:pointer">
+    <div style="font-size:12px;color:#9fb0c8;margin-bottom:6px">Profil rengi ${prem ? '' : '(Premium)'}</div>
+    <div id="pfC" style="display:flex;gap:8px;margin-bottom:18px">${['#2d6cdf', '#1fa97a', '#e0842c', '#c0392b', '#8e44ad', '#16a2c4'].map(c => `<button data-c="${c}" style="width:34px;height:34px;border-radius:50%;border:2px solid ${P.color === c ? '#fff' : 'transparent'};background:${c}"></button>`).join('')}</div>
+    <button id="pfS" style="width:100%;padding:12px;border-radius:999px;border:0;background:#fff;color:#0e1829;font-weight:800;font-size:14px">Kaydet</button></div>`;
+  document.body.appendChild(bg);
+  const need = () => { if (!prem) { toast('Bu özellik Premium ile açılır.', 3000); try { openGakPremium(); } catch (_) {} return true; } return false; };
+  bg.querySelector('#pfX').onclick = () => bg.remove();
+  bg.addEventListener('mousedown', e => { if (e.target === bg) bg.remove(); });
+  bg.querySelectorAll('#pfC button').forEach(b => b.onclick = () => { if (need()) return; P.color = b.dataset.c; bg.querySelector('#pfAv').style.backgroundColor = P.color; bg.querySelectorAll('#pfC button').forEach(x => x.style.borderColor = x === b ? '#fff' : 'transparent'); });
+  bg.querySelector('#pfF').onchange = e => { if (need()) { e.target.value = ''; return; } const f = e.target.files[0]; if (!f) return; const im = new Image(), u = URL.createObjectURL(f); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d'), m = Math.min(im.width, im.height); x.drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 160, 160); P.img = c.toDataURL('image/jpeg', .85); bg.querySelector('#pfAv').style.backgroundImage = 'url(' + P.img + ')'; URL.revokeObjectURL(u); }; im.src = u; };
+  bg.querySelector('#pfS').onclick = () => { P.name = bg.querySelector('#pfN').value.trim().slice(0, 24); saveSettings(); try { const b = document.getElementById('gkLogin'); if (b && P.name) b.textContent = P.name; } catch (_) {} bg.remove(); toast('Profil kaydedildi.', 2200); };
+}
 function gkShot() {
   try {
     const pl = (settings.premiumUntil || 0) > Date.now() ? 1 : 0; if (!pl) { toast('Çıktı Al, Premium Plus özelliğidir.', 3200); try { openGakPremium(); } catch (_) {} return; }
