@@ -1294,7 +1294,7 @@ async function loadDetailedTurkeyBoundaries() {
 
 let map, turkeyBoundaryLayer = null, state = {
   layer: 'wind', gset: readGset(), dayIndex: 0, radarIndex: 0, playing: false, playTimer: null,
-  selectedCity: null, radarUnavailable: false, hourPref: null
+  selectedCity: null, radarUnavailable: false, hourPref: null, minPref: 0
 };
 let owTile = null, radarLayer = null, markers = [], radarFrames = [], radarHost = '';
 let baseFallbackStarted = false, radarTileErrorCount = 0;
@@ -2144,9 +2144,15 @@ function gribEntryForTarget() {
   /* v14: son günün 12:00'si veri bitişinden sonraya düşebilir (ör. son adım 03:00). 30 saate kadar olan farkı kenetle: uyarı gösterme. */
   { const sv = m.steps.map(e => Date.parse(e.valid)).filter(Number.isFinite); const lo = Math.min(...sv), hi = Math.max(...sv);
     if (t > hi && t - hi <= 30 * 36e5) t = hi; else if (t < lo && lo - t <= 30 * 36e5) t = lo; }
+  if (state.hourPref != null && state.minPref) t += state.minPref * 60000;      // v35: dakika seçimi
   let best = null, bd = Infinity;
   for (const e of m.steps) { const d = Math.abs(Date.parse(e.valid) - t); if (d < bd) { bd = d; best = e; } }
-  return best ? { entry: best, offsetH: (t - Date.parse(best.valid)) / 3600000 } : null;
+  if (!best) return null;
+  let blend = null;                                                          // v35: iki adım arası dakikalık ara değer
+  { let ea = null, eb = null, ta = -Infinity, tb = Infinity;
+    for (const e of m.steps) { const v = Date.parse(e.valid); if (v <= t && v > ta) { ta = v; ea = e; } if (v > t && v < tb) { tb = v; eb = e; } }
+    if (ea && eb && t > ta && tb - ta <= 12 * 36e5) { const mn = Math.round((t - ta) / 60000), span = Math.round((tb - ta) / 60000); if (mn > 0 && mn < span) blend = { a: ea, b: eb, w: mn / span, m: mn }; } }
+  return { entry: best, offsetH: (t - Date.parse(best.valid)) / 3600000, blend };
 }
 function gribStatusText(pick) {
   const layer = state.layer === 'radar' ? 'rain' : state.layer;
@@ -2195,7 +2201,50 @@ function applyGribItem(item, pick) {
     }
   }
 }
+const gribBlendCache = new Map();
+function blendGribItems(ia, ib, bl, pick) {
+  const ga = ia.grid, gb = ib.grid;
+  if (!ga || !gb || ga.rows !== gb.rows || ga.cols !== gb.cols) return null;
+  const ta = ga.typed, tb = gb.typed, w = bl.w, w1 = 1 - w, typed = {};
+  for (const k of Object.keys(ta)) {
+    const x = ta[k], y = tb[k];
+    if (k === 'direction') continue;
+    if (x && y && ArrayBuffer.isView(x) && ArrayBuffer.isView(y) && x.length === y.length) {
+      const o = new Float32Array(x.length);
+      for (let i = 0, n = o.length; i < n; i++) { const p = x[i], q = y[i]; o[i] = p === p ? (q === q ? p * w1 + q * w : p) : q; }
+      typed[k] = o;
+    } else typed[k] = x;
+  }
+  if (typed.u && typed.v) {
+    const n = typed.u.length, d = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const u = typed.u[i], v = typed.v[i]; d[i] = (u === u && v === v) ? (270 - Math.atan2(v, u) * 180 / Math.PI + 720) % 360 : NaN; }
+    typed.direction = d;
+  } else if (ta.direction) typed.direction = ta.direction;
+  const near = w < .5 ? ia : ib, iso = new Date(Date.parse(ia.grid.valid || ia.raw.validTime) + bl.m * 60000).toISOString();
+  const grid = { ...near.grid, typed, valid: iso, key: near.grid.key + '|b' + bl.m };
+  return { grid, raw: { ...near.raw, validTime: iso }, blend: { w, m: bl.m, aStep: ia.raw.stepHours, bStep: ib.raw.stepHours } };
+}
+async function loadGribBlend(pick) {
+  const seq = ++gribLoadSeq, bl = pick.blend, set = gribSetOfFile(pick.entry.file), key = bl.a.file + '|' + bl.b.file + '|' + bl.m;
+  try {
+    let item = gribBlendCache.get(key);
+    if (!item) {
+      if (!gribStepCache.has(bl.a.file) || !gribStepCache.has(bl.b.file)) { gribLoading = true; setLoadBar(true); gribStatus(`${GRIB_SETS[set].label} adımı yükleniyor…`, false); }
+      const [ia, ib] = await Promise.all([fetchGribStep(bl.a.file), fetchGribStep(bl.b.file)]);
+      if (seq !== gribLoadSeq) return;
+      item = blendGribItems(ia, ib, bl, pick);
+      if (!item) throw new Error('ara değer yok');
+      gribBlendCache.set(key, item);
+      while (gribBlendCache.size > 3) gribBlendCache.delete(gribBlendCache.keys().next().value);
+    }
+    if (seq === gribLoadSeq && set === state.gset) applyGribItem(item, pick);
+  } catch (e) {
+    console.warn('ara değer:', e?.message || e);
+    if (seq === gribLoadSeq) { pick.blend = null; setTimeout(() => loadGribPick(pick), 0); }
+  } finally { if (seq === gribLoadSeq) { gribLoading = false; setLoadBar(false); } }
+}
 async function loadGribPick(pick) {
+  if (pick.blend) return loadGribBlend(pick);
   const seq = ++gribLoadSeq, file = pick.entry.file, set = gribSetOfFile(file);
   if (gribStepCache.has(file)) { setLoadBar(false); applyGribItem(gribStepCache.get(file), pick); return; }
   gribLoading = true; setLoadBar(true);
@@ -3179,9 +3228,32 @@ function hrRefresh() {
   try { schedulePointer(150); } catch (_) {}
 }
 /* Yeni adım ekrana geldiğinde çağrılır: 9 km hız dosyasını getirir (yüklenirken önceki adımınki ekranda kalır). */
+function hrBlendOnStep(item, hrN, hrF) {          // v35: iki 9 km adımı arasında dakikalık ara değer
+  try {
+    const bl = item.blend;
+    if (!HR_OK || !(hrN || hrF) || gribSetOfKey(item.grid.key) !== 'ecmwf') return false;
+    const sel = sh => { let hr = hrN, rel = hrN ? hrN.steps[String(sh)] : null; if (!rel && hrF) { hr = hrF; rel = hrF.steps[String(sh)]; } return rel ? { hr, rel } : null; };
+    const A = sel(bl.aStep), B = sel(bl.bStep);
+    if (!A || !B || A.hr !== B.hr) return false;
+    const hr = A.hr, ck = hr.run + '|' + A.rel + '|' + B.rel + '|' + bl.m, meta = item.raw;
+    HRW.want = ck;
+    const make = data => ({ ck, step: meta.stepHours, data, rows: hr.rows, cols: hr.cols, grid: hr.grid, scale: hr.scale });
+    HRW.bc = HRW.bc || new Map();
+    if (HRW.bc.has(ck)) { HRW.cur = make(HRW.bc.get(ck)); return true; }
+    Promise.all([hrFetch(hr, A.rel), hrFetch(hr, B.rel)]).then(([da, db]) => {
+      if (HRW.want !== ck) return;
+      const o = new Uint8Array(da.length), w = bl.w, w1 = 1 - w;
+      for (let i = 0; i < o.length; i++) o[i] = da[i] * w1 + db[i] * w + .5;
+      HRW.bc.set(ck, o); while (HRW.bc.size > 2) HRW.bc.delete(HRW.bc.keys().next().value);
+      HRW.cur = make(o); hrRefresh();
+    }).catch(e => { console.warn('9 km ara değer:', e?.message || e); if (HRW.want === ck) { HRW.cur = null; hrRefresh(); } });
+    return true;
+  } catch (e) { return false; }
+}
 function hrOnStep(item) {
   try {
     const hrN = hrManifest(), hrF = hrFarManifest(), meta = item && item.raw ? item.raw : null;
+    if (item && item.blend && hrBlendOnStep(item, hrN, hrF)) return;
     if (!HR_OK || !(hrN || hrF) || !meta || gribSetOfKey(item.grid.key) !== 'ecmwf') { HRW.cur = null; HRW.want = ''; return; }
     let hr = hrN, rel = hrN ? hrN.steps[String(meta.stepHours)] : null;
     if (!rel && hrF) { hr = hrF; rel = hrF.steps[String(meta.stepHours)]; }
@@ -5236,8 +5308,8 @@ function buildHourRow() {
   document.body.classList.toggle('radarbar', !!radar);
   if (radar) return;
   const t = targetForecastHour(state.dayIndex);
-  $('hourRange').value = parseInt(t.slice(11, 13), 10); try { if ($('minRange')) $('minRange').value = 0; } catch (_) {}
-  $('hourLbl').textContent = `${dayLabel(state.dayIndex)} · ${t.slice(11, 16)}`;
+  $('hourRange').value = parseInt(t.slice(11, 13), 10); try { if ($('minRange')) $('minRange').value = state.minPref || 0; } catch (_) {}
+  $('hourLbl').textContent = `${dayLabel(state.dayIndex)} · ${t.slice(11, 13)}:${String(state.minPref || 0).padStart(2, '0')}`;
 }
 function buildTimeline() { buildTimelineBase(); buildHourRow(); }
 function stepForecastHours(n) {
@@ -5248,7 +5320,7 @@ function stepForecastHours(n) {
   const maxDay = forecastDays() - 1;
   if (d > maxDay) d = 0;
   if (d < 0) d = maxDay;
-  state.dayIndex = d; state.hourPref = hh;
+  state.dayIndex = d; state.hourPref = hh; state.minPref = 0;
   invalidateForecastSamples(); buildTimeline(); renderMarkers();
 }
 function initHourRow() {
@@ -5257,10 +5329,10 @@ function initHourRow() {
     const hh = +e.target.value, mm = +($('minRange') ? $('minRange').value : 0);
     $('hourLbl').textContent = `${dayLabel(state.dayIndex)} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
     clearTimeout(timer);
-    timer = setTimeout(() => { state.hourPref = Math.min(23, hh + (mm >= 30 ? 1 : 0)); invalidateForecastSamples(); renderMarkers(); }, 260);
+    timer = setTimeout(() => { state.hourPref = Math.min(23, hh); state.minPref = mm; invalidateForecastSamples(); renderMarkers(); }, 120);
   });
   if ($('minRange')) $('minRange').addEventListener('input', () => $('hourRange').dispatchEvent(new Event('input')));
-  $('hourNow').onclick = () => { state.hourPref = null; state.dayIndex = 0; invalidateForecastSamples(); buildTimeline(); renderMarkers(); };
+  $('hourNow').onclick = () => { state.hourPref = null; state.minPref = 0; state.dayIndex = 0; invalidateForecastSamples(); buildTimeline(); renderMarkers(); };
   document.addEventListener('keydown', e => {
     if (/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '') || e.ctrlKey || e.metaKey) return;
     if (state.layer === 'radar' && !state.radarUnavailable) return;
