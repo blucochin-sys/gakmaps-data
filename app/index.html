@@ -2182,10 +2182,17 @@ function applyGribItem(item, pick) {
   hideLoader();
   schedulePointer(250);
   if (menuView === 'weather') { try { renderWeatherView(); } catch (_) {} }
-  if (pick && state.playing && gribManifest) {                     // oynatırken bir sonraki adımı önceden yükle
+  if (pick && gribManifest) {                                       // v35: komşu adımları boşta önceden çöz (adım geçişinde 110 ms'lik takılma olmasın)
     const i = gribManifest.steps.indexOf(pick.entry);
-    const nxt = gribManifest.steps[i + 1];
-    if (nxt) fetchGribStep(nxt.file).catch(() => {});
+    const nxt = gribManifest.steps[i + 1], prv = gribManifest.steps[i - 1];
+    if (state.playing) { if (nxt) fetchGribStep(nxt.file).catch(() => {}); }
+    else {
+      clearTimeout(window.__gribPf);
+      window.__gribPf = setTimeout(() => {
+        const go = async () => { try { if (nxt && !gribStepCache.has(nxt.file)) await fetchGribStep(nxt.file); } catch (_) {} try { if (prv && !gribStepCache.has(prv.file)) { await new Promise(r => setTimeout(r, 400)); await fetchGribStep(prv.file); } } catch (_) {} };
+        if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2500 }); else go();
+      }, 900);
+    }
   }
 }
 async function loadGribPick(pick) {
@@ -8425,7 +8432,7 @@ function gkAnimOpen() {
   };
   q('anGo').onclick = async () => {
     if (gkAnimBusy) return;
-    if ((spd === 0.3 || spd === 128 || +q('anD').value > 30) && !premiumActive()) { msg('0.3x, 128x hızı ve 30 sn üstü süre Premium ile açılır.'); toast('0.3x, 128x ve 30 sn üstü Premium ile açılır.', 3600); try { openGakPremium(); } catch (_) {} return; }
+    if ((spd === 0.3 || spd === 0.5 || spd === 128 || +q('anD').value >= 60) && !premiumActive()) { msg('0.3x, 0.5x, 128x hızı ve 60 sn süre Premium ile açılır.'); toast('0.3x, 0.5x, 128x ve 60 sn Premium ile açılır.', 3600); try { openGakPremium(); } catch (_) {} return; }
     gkAnimBusy = true; q('anGo').disabled = true;
     try { const blob = await gkAnimRun(rect, +q('anD').value, spd, msg); if (blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'gakmaps-animasyon-' + Date.now() + (blob.type.indexOf('mp4') >= 0 ? '.mp4' : '.webm'); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); msg('Video indirildi.'); } }
     catch (e) { console.warn(e); msg('Video oluşturulamadı.'); }
@@ -8719,7 +8726,7 @@ const QUICK_LAYERS = [['wind', 'Rüzgâr'], ['gust', 'Ani Rüzgâr'], ['rain', '
 function notifyPlaces() { const a = getFavs(); return a.filter(f => f.kind).concat(a.filter(f => !f.kind)).slice(0, 10); }
 const GP = [
   { k: 'premium', n: 'Premium', tag: '', sub: 'Kendi haritanı kişiselleştir', m: [99.99, 49.99], y: [1199.88, 599.94], f: ['İkon yerine kendi resmini koy', 'Resimli yer işaretleri', 'Profil fotoğrafı ve profil rengi', 'PNG olarak Çıktı Al', 'Renk paleti ayarları', 'Reklamsız deneyim', 'Hesabına bağlı ayarlar', 'Yeni özelliklerden haberdar ol'] },
-  { k: 'plus', n: 'Premium Plus', tag: 'En popüler', sub: 'Daha hızlı veri, video üretimi', m: [149.99, 74.99], y: [1799.88, 899.94], f: ['Premium içindeki her şey', 'Animasyon modu: 30 sn üstü süre (60 sn\'ye kadar)', '0.3x ve 128x animasyon hızı', 'Öncelikli veri ve daha hızlı güncelleme', 'Yüksek çözünürlüklü yağış verisi', 'Ayrıntılı şehir sıcaklıkları', 'Öncelikli destek'] },
+  { k: 'plus', n: 'Premium Plus', tag: 'En popüler', sub: 'Daha hızlı veri, video üretimi', m: [149.99, 74.99], y: [1799.88, 899.94], f: ['Premium içindeki her şey', 'Animasyon modu: 60 sn süre', 'Animasyon hızları 0.3x, 0.5x ve 128x', 'Öncelikli veri ve daha hızlı güncelleme', 'Yüksek çözünürlüklü yağış verisi', 'Ayrıntılı şehir sıcaklıkları', 'Öncelikli destek'] },
   { k: 'extra', n: 'Premium Extra', tag: '', sub: 'Her şey, en yüksek sınırlarla', m: [289.99, 144.99], y: [3479.88, 1739.94], f: ['Premium Plus içindeki her şey', 'Tüm yeni katmanlara erken erişim', 'Daha yüksek kullanım sınırları', 'Daha uzun ve daha büyük video çıktıları', 'Yeni modellere ilk erişim', 'Gelişmiş uyarı ve bildirimler', 'En yüksek öncelikli destek'] }
 ];
 let gpPer = 'm';
