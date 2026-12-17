@@ -19,13 +19,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: scripts/obs_collect.py
+          sparse-checkout: |
+            scripts/obs_collect.py
+            scripts/obs_model.py
           sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - name: Bagimliliklar
-        run: pip install numpy h5py
+        run: pip install numpy h5py opencv-python-headless
       - name: Onceki veriyi al
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -39,6 +41,9 @@ jobs:
           fi
       - name: Topla
         run: python scripts/obs_collect.py ../obsd
+      - name: Model
+        continue-on-error: true
+        run: python scripts/obs_model.py ../obsd
       - name: Veri dalina yaz
         if: always()
         env:
