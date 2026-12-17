@@ -1010,6 +1010,48 @@ body.rtl #menuPanel img.fl{margin-right:0;margin-left:8px}
 #gkwNews h3{margin:10px 0 6px;font-size:20px}
 #gkwNews p{margin:0 0 10px;font-size:13.5px;line-height:1.55;color:var(--mu)}
 #gkwNews img{display:block;width:100%;border-radius:12px;border:1px solid var(--bd);margin:12px 0}
+#gkDu{position:fixed;inset:0;z-index:2100;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(2,5,12,.74);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#gkDu.on{display:flex}
+#gkDu .du-box{position:relative;width:min(820px,96vw);max-height:94vh;overflow:auto;background:linear-gradient(180deg,#0e1626,#0a101c);border:1px solid #223048;border-radius:24px;box-shadow:0 40px 110px rgba(0,0,0,.7);color:#e8f2ff;scrollbar-width:thin}
+#gkDu .du-x{position:absolute;right:12px;top:10px;z-index:5;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(8,12,22,.6);color:#e8f2ff;font-size:24px;line-height:1;cursor:pointer;backdrop-filter:blur(6px)}
+#gkDu .du-tabs{position:sticky;top:0;z-index:4;display:flex;gap:6px;padding:10px 60px 10px 12px;background:rgba(10,16,28,.92);backdrop-filter:blur(8px);border-bottom:1px solid #1b2840}
+#gkDu .du-tabs button{flex:0 1 auto;border:1px solid transparent;background:none;color:#9fb0c6;font-weight:700;font-size:13.5px;padding:9px 16px;border-radius:999px;cursor:pointer}
+#gkDu .du-tabs button.on{background:var(--grad);color:#fff}
+#gkDu .du-hero{position:relative;overflow:hidden;border-radius:0 0 22px 22px;background:#08101c}
+#gkDu .du-hero img{display:block;width:100%;aspect-ratio:2.05;object-fit:cover}
+#gkDu .du-hero:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,10,18,0) 30%,rgba(6,10,18,.55) 62%,rgba(10,16,28,.98))}
+#gkDu .du-ov{position:absolute;left:24px;right:24px;bottom:18px;z-index:2}
+#gkDu .du-ov h2{margin:8px 0 2px;font-size:clamp(24px,5vw,38px);line-height:1.1;letter-spacing:-.5px;text-shadow:0 2px 18px rgba(0,0,0,.6)}
+#gkDu .du-ov p{margin:0;font-size:clamp(13px,2.4vw,16px);color:#cfe3fb}
+#gkDu .gtag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.6px;padding:3px 10px;border-radius:999px;background:var(--grad);color:#fff}
+#gkDu .du-body{padding:20px 26px 26px}
+#gkDu .du-body h4{margin:22px 0 6px;font-size:16px;color:#fff}
+#gkDu .du-body h4:first-child{margin-top:4px}
+#gkDu .du-body p{margin:0 0 10px;font-size:14px;line-height:1.65;color:#b9c8dc}
+#gkDu .du-body ul{margin:0 0 10px;padding:0;list-style:none;display:grid;gap:8px}
+#gkDu .du-body li{font-size:14px;line-height:1.55;color:#b9c8dc;padding-left:22px;position:relative}
+#gkDu .du-body li:before{content:"";position:absolute;left:4px;top:.55em;width:8px;height:8px;border-radius:50%;background:var(--grad)}
+#gkDu .du-body b{color:#e8f2ff}
+#gkDu .du-note{margin-top:16px;padding:12px 14px;border-radius:14px;border:1px solid #223048;background:rgba(255,255,255,.03);font-size:12.5px;line-height:1.55;color:#8fa1ba}
+#gkDu .du-bt{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+#gkDu .du-bt button,#gkDu .du-bt a{border:1px solid #2a3a56;background:#121c2e;color:#e8f2ff;font-weight:700;font-size:14px;padding:11px 18px;border-radius:999px;cursor:pointer;text-decoration:none}
+#gkDu .du-bt .pri{border:0;background:var(--grad);color:#fff}
+#gkDu .du-sp-in{padding:22px 26px 28px}
+#gkDu .du-sp-in h2{margin:0 0 6px;font-size:26px}
+#gkDu .du-sp-in>p{margin:0 0 18px;font-size:14px;line-height:1.6;color:#b9c8dc}
+#gkDu .du-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+#gkDu .sp{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:128px;padding:16px 10px 14px;border:0;border-radius:24px;color:#fff;font-weight:800;font-size:14.5px;cursor:pointer;background:var(--c);overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -26px 46px rgba(0,0,0,.28),0 16px 34px rgba(0,0,0,.5);transition:transform .18s,box-shadow .18s}
+#gkDu .sp:after{content:"";position:absolute;left:-20%;top:-60%;width:140%;height:100%;background:radial-gradient(ellipse at 50% 100%,rgba(255,255,255,.28),rgba(255,255,255,0) 70%);transform:rotate(-8deg);pointer-events:none}
+#gkDu .sp:hover{transform:translateY(-3px) scale(1.02);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -26px 46px rgba(0,0,0,.28),0 22px 44px rgba(0,0,0,.6)}
+#gkDu .sp svg{width:42px;height:42px;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 3px 8px rgba(0,0,0,.45))}
+#gkDu .sp small{font-weight:600;font-size:11.5px;opacity:.85}
+#gkDu .du-back{border:0;background:none;color:#7fd8ff;font-weight:700;font-size:13.5px;cursor:pointer;padding:0 0 12px}
+#gkDu .du-cmp{display:grid;gap:12px}
+#gkDu .du-cmp .sp{width:150px;min-height:110px;cursor:default}
+#gkDu .du-cmp .sp:hover{transform:none}
+#gkDu .du-cmp textarea{width:100%;min-height:118px;resize:vertical;border-radius:16px;border:1px solid #2a3a56;background:#0a1220;color:#e8f2ff;padding:14px;font:inherit;font-size:14.5px;line-height:1.55}
+#gkDu .du-st{min-height:18px;font-size:13px;color:#6ee7a0;font-weight:700}
+@media(max-width:560px){#gkDu .du-body,#gkDu .du-sp-in{padding-left:16px;padding-right:16px}#gkDu .du-ov{left:14px;right:14px}#gkDu .du-grid{grid-template-columns:repeat(2,1fr)}}
 #gkwNews .bt{display:flex;gap:8px;justify-content:flex-end}
 #gkwNews .bt button{padding:9px 16px;border-radius:999px;font-weight:700;font-size:13px;border:1px solid var(--bd);color:var(--tx)}
 #gkwNews .bt .pri{background:var(--grad);border:0;color:#fff}
@@ -4437,6 +4479,7 @@ window.GKW_LIVE = true;   // v29: GKW kendi verisi (gkw/, gkwme/) yayında
 function gkwNews(n = 0) {
   if (!window.GKW_LIVE) return;
   if (typeof gribManifests === 'undefined' || !gribManifests.gkw) { if (n < 12) setTimeout(() => gkwNews(n + 1), 15000); return; }   // GKW verisi yayında değilse duyurma
+  if (window.gkDuyuru) { try { if (sessionStorage.getItem('gakmaps:du-gkw2')) return; sessionStorage.setItem('gakmaps:du-gkw2', '1'); } catch (_) {} gkDuyuru(); return; }   // v35: yeni uzun duyuru (her oturumda bir kez)
   try { if (localStorage.getItem('gakmaps:news-v29')) return; localStorage.setItem('gakmaps:news-v29', '1'); } catch (_) { return; }
   gkwModal(`<span class="gtag">YENİ</span><h3>GKW modeli yayında</h3>
   <p>GakMaps'in kendi veri hattında hesaplanan 9 km'lik yerli tahmin ürünü <b>GKW</b>, 10 Aralık 2026 itibarıyla yayında. <b>GKW</b> Avrupa'nın tamamını ve Avrupa kıyılarını, <b>GKW-ME</b> ise Orta Doğu, Kuzey Afrika ve Türk dünyasını kapsar. Alt çubuktaki GKW düğmelerinden seçebilirsin.</p>
@@ -4444,6 +4487,123 @@ function gkwNews(n = 0) {
   <p>Bu güncellemede ayrıca: harita türü seçimi (Açık Hava, Kabartma, Uydu), Kitos 1.6, çiy noktası, bağıl nem, bulut örtüsü, ölü dalga periyodu ve konvektif enerji (CAPE) katmanları.</p>
   <div class="bt"><button type="button" data-x="close">Kapat</button><button type="button" class="pri" data-x="gkw">GKW'yi aç</button></div>`);
 }
+/* ================= v35: GKW ve GKW-ME duyurusu + "Bize Destek Olabilirsiniz" ================= */
+(function () {
+  const SITE = 'https://gakmap.online';
+  const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+  const tarih = () => { const d = new Date(); return d.getDate() + ' ' + AYLAR[d.getMonth()] + ' ' + d.getFullYear(); };
+  const GL = {
+    send: '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>',
+    photo: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/>',
+    chat: '<path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.2A8 8 0 1 1 21 12z"/>',
+    video: '<rect x="2" y="6" width="14" height="12" rx="2.5"/><path d="m16 10 6-3v10l-6-3"/>',
+    phone: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>',
+    spark: '<path d="M12 2l2.2 6.3L21 10l-6.8 1.7L12 18l-2.2-6.3L3 10l6.8-1.7z"/>',
+    brief: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
+    bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+    at: '<circle cx="12" cy="12" r="4"/><path d="M16 12v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7"/>',
+    dots: '<circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/>'
+  };
+  const GENEL = d => `Bu Harika Harita Platformunu ${d} Tarihinde Keşfettim, Sende Keşfet! ${SITE}`;
+  const P = {
+    ig: { n: 'Instagram', g: 'photo', c: 'linear-gradient(135deg,#feda75,#fa7e1e 28%,#d62976 58%,#962fbf 80%,#4f5bd5)', t: d => `Bu Harika Harita Platformunu ${d} Tarihinde Keşfettim, Sende Keşfet ve Haritanın Sınırını Zorla! ${SITE}`, go: () => 'https://www.instagram.com/', ga: 'Instagram\'ı aç' },
+    x: { n: 'X (Twitter)', g: 'chat', c: 'linear-gradient(135deg,#323a4b,#05070b)', t: d => `Bu Harita Platformunu ${d} Tarihinde Keşfettim, Aradığın Her Şey Mevcut. Geri Kalma, Sınırları Zorla! ${SITE}`, go: t => 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(t), ga: 'X\'te paylaş' },
+    yt: { n: 'YouTube', g: 'video', c: 'linear-gradient(135deg,#ff5a4d,#d1170f 55%,#7d0a06)', t: d => `Bu Harika Harita Platformunu ${d} Tarihinde Keşfettim, Sende Keşfet -> ${SITE}`, go: () => 'https://www.youtube.com/', ga: 'YouTube\'u aç' },
+    ys: { n: 'YouTube Shorts', g: 'phone', c: 'linear-gradient(135deg,#ff4d8d,#e11d48 55%,#7a0a2a)', t: () => `Bu Harika Harita Platformunu Sende Keşfet! ${SITE}`, go: () => 'https://www.youtube.com/shorts', ga: 'Shorts\'u aç' },
+    sc: { n: 'SnapChat', g: 'spark', c: 'linear-gradient(135deg,#fff36a,#f5c400 60%,#b88a00)', dark: 1, t: GENEL, go: () => 'https://www.snapchat.com/', ga: 'SnapChat\'i aç' },
+    li: { n: 'LinkedIn', g: 'brief', c: 'linear-gradient(135deg,#3a8fd9,#0a66c2 55%,#07407a)', t: GENEL, go: () => 'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(SITE), ga: 'LinkedIn\'de paylaş' },
+    ai: { n: 'ChatGPT', g: 'chat', c: 'linear-gradient(135deg,#3fd1a5,#10a37f 55%,#0a5e49)', t: GENEL, go: () => 'https://chatgpt.com/', ga: 'ChatGPT\'yi aç' },
+    ow: { n: 'Ownius', g: 'bolt', c: 'linear-gradient(135deg,#2dd4ff,#6366f1 55%,#d946ef)', t: GENEL, go: () => 'https://ownious.com/', ga: 'Ownius\'u aç' },
+    th: { n: 'Threads', g: 'at', c: 'linear-gradient(135deg,#3a3f4b,#0b0d12)', t: GENEL, go: t => 'https://www.threads.net/intent/post?text=' + encodeURIComponent(t), ga: 'Threads\'te paylaş' }
+  };
+  const ust = [['ig'], ['x'], ['yt', 'ys'], ['sc', 'li', 'ai', 'ow', 'th']];
+  const svg = g => `<svg viewBox="0 0 24 24" aria-hidden="true">${GL[g]}</svg>`;
+  const tile = (k, ex) => { const p = P[k]; return `<button type="button" class="sp" data-k="${k}" style="--c:${p.c}${p.dark ? ';color:#2a2100' : ''}">${svg(p.g)}<span>${p.n}</span>${ex || ''}</button>`; };
+
+  function destek(box, view) {
+    const w = box.querySelector('[data-p="b"]');
+    let h = '';
+    if (!view) {
+      h = `<div class="du-sp-in"><h2>Bize Destek Olabilirsiniz</h2>
+      <p>GakMaps'i herkes için ücretsiz ve herkese açık tutmaya çalışıyoruz. Bize destek olmanın en kolay yolu platformu çevrenle paylaşmak. Bir platform seç; hazır paylaşım metnini kopyala ya da doğrudan paylaş.</p>
+      <div class="du-grid">${tile('ig')}${tile('x')}<button type="button" class="sp" data-k="_yt" style="--c:linear-gradient(135deg,#ff5a4d,#d1170f 55%,#7d0a06)">${svg('video')}<span>YouTube</span><small>YouTube · Shorts</small></button><button type="button" class="sp" data-k="_dg" style="--c:linear-gradient(135deg,#7c83ff,#5b3fd1 55%,#2c1a78)">${svg('dots')}<span>Diğerleri</span><small>SnapChat, LinkedIn, ChatGPT, Ownius, Threads</small></button></div></div>`;
+    } else if (view === '_yt' || view === '_dg') {
+      const ks = view === '_yt' ? ust[2] : ust[3];
+      h = `<div class="du-sp-in"><button type="button" class="du-back" data-k="_top">‹ Geri</button><h2>${view === '_yt' ? 'YouTube' : 'Diğerleri'}</h2>
+      <p>${view === '_yt' ? 'Videoya mı, Shorts\'a mı paylaşacaksın? Birini seç.' : 'Paylaşmak istediğin platformu seç.'}</p><div class="du-grid">${ks.map(k => tile(k)).join('')}</div></div>`;
+    } else {
+      const p = P[view], t = p.t(tarih());
+      const back = ust[2].includes(view) ? '_yt' : ust[3].includes(view) ? '_dg' : '_top';
+      h = `<div class="du-sp-in"><button type="button" class="du-back" data-k="${back}">‹ Geri</button><div class="du-cmp"><div class="sp" style="--c:${p.c}${p.dark ? ';color:#2a2100' : ''}">${svg(p.g)}<span>${p.n}</span></div>
+      <textarea readonly aria-label="Paylaşım metni">${t}</textarea><div class="du-st"></div>
+      <div class="du-bt"><button type="button" class="pri" data-a="copy">Metni kopyala</button><button type="button" data-a="go">${p.ga}</button></div></div></div>`;
+    }
+    w.innerHTML = h;
+    w.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k; destek(box, k === '_top' ? null : k); });
+    const ta = w.querySelector('textarea');
+    if (ta) {
+      const st = w.querySelector('.du-st');
+      w.querySelector('[data-a="copy"]').onclick = async () => {
+        let ok = false;
+        try { await navigator.clipboard.writeText(ta.value); ok = true; } catch (_) { try { ta.select(); ok = document.execCommand('copy'); } catch (_) {} }
+        st.textContent = ok ? 'Metin kopyalandı.' : 'Kopyalanamadı: metni seçip elle kopyala.';
+      };
+      w.querySelector('[data-a="go"]').onclick = () => window.open(P[view].go(ta.value), '_blank', 'noopener');
+    }
+  }
+
+  window.gkDuyuru = function (tab) {
+    let m = document.getElementById('gkDu');
+    if (m) m.remove();
+    if (!document.getElementById('gkDuCss')) { /* stil sayfada yerleşik */ }
+    m = document.createElement('div'); m.id = 'gkDu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'GKW ve GKW-ME duyurusu');
+    m.innerHTML = `<div class="du-box"><button type="button" class="du-x" aria-label="Kapat">×</button>
+    <div class="du-tabs"><button type="button" class="on" data-t="a">Duyuru</button><button type="button" data-t="b">Bize Destek Olabilirsiniz</button></div>
+    <section data-p="a">
+      <div class="du-hero"><img src="assets/gkw-duyuru.jpg" alt="GKW-ME 9 km rüzgâr haritası, Avrupa, Orta Doğu ve Türk dünyası" onerror="this.parentNode.style.minHeight='140px'">
+        <div class="du-ov"><span class="gtag">DUYURU</span><h2>GKW ve GKW-ME</h2><p>GakMaps'in kendi hava tahmini ailesi: Avrupa'dan Orta Asya'ya 9 km ayrıntı</p></div></div>
+      <div class="du-body">
+        <h4>GKW ve GKW-ME nedir?</h4>
+        <p><b>GKW</b> ve <b>GKW-ME</b>, GakMaps'in kendi veri hattında hesaplanan yerli bölgesel hava tahmini ürünleridir. 10 Aralık 2026'da yayına girdiler. Alt çubukta ECMWF, GFS ve ICON düğmelerinin yanında, “YENİ” etiketiyle iki yeni düğme göreceksin: <b>GKW</b> (Avrupa) ve <b>GKW-ME</b> (Orta Doğu).</p>
+        <h4>İki bölge, iki ürün</h4>
+        <ul>
+          <li><b>GKW</b>: Avrupa'nın tamamı ve Avrupa kıyıları. İzlanda'dan Karadeniz'e, Kuzey Kutbu çevresinden Akdeniz'e uzanan geniş bir alan.</li>
+          <li><b>GKW-ME</b>: Orta Doğu, Kuzey Afrika ve Türk dünyası; yani Anadolu, Kafkasya ve Orta Asya. Türkiye'nin tamamı bu bölgenin içinde.</li>
+        </ul>
+        <p>Bir GKW düğmesine bastığında harita otomatik olarak o bölgeye yaklaşır ve veri yalnızca kapsadığı bölgede çizilir.</p>
+        <h4>Nasıl üretiliyor?</h4>
+        <p>GKW verisi, tek bir küresel modelin kopyası değildir. Her model çalıştırmasında üç ayrı küresel modelin tahmini aynı geçerlilik saati için birleştirilir: <b>ECMWF IFS</b> (ağırlık 0,5), <b>DWD ICON</b> (0,3) ve <b>NOAA GFS</b> (0,2). Bir model eksikse kalanların ağırlıkları yeniden dengelenir. Ortaya çıkan alan yaklaşık <b>9 km</b>'lik (0,08°) ızgaraya indirilir.</p>
+        <h4>Neden daha ayrıntılı?</h4>
+        <p>Küresel modellerin kendi arazisi yaklaşık 25 km'lik karelerle çizilir; dağlar ve vadiler bu yüzden yumuşar. GKW'de <b>sıcaklık</b>, gerçek yükseklik verisiyle model arazisi arasındaki farka göre düzeltilir (her kilometre için yaklaşık 6,5 °C). <b>Rüzgâr</b> ise modelin görece yüksekte kaldığı sırtlarda biraz güçlenir, vadilerde zayıflar; bu düzeltme en fazla yüzde 25 ile sınırlıdır. Böylece dağlık bölgelerde ve kıyılarda ham modellerden daha ayrıntılı bir görünüm elde edilir.</p>
+        <h4>Bu güncellemeyle gelenler</h4>
+        <ul>
+          <li><b>Dakikalık zaman çubuğu</b>: iki model saati arasında dakika seçebilirsin; değerler iki saat arasında ara değerlenir, 9 km rüzgâr dahil.</li>
+          <li><b>Animasyon Modu herkese açık</b>: 0,3x, 0,5x ve 128x hızlar ile 60 saniyelik süre Premium'da.</li>
+          <li><b>Hızlı katman menüsü</b>: menü düğmesine bastığında katmanlar yuvarlak küçük resimlerle açılır.</li>
+          <li><b>7 günlük hava durumu sayfası</b> ve saatler arası geçişte daha az takılma için adım ön yükleme.</li>
+        </ul>
+        <h4>Sırada ne var?</h4>
+        <p>Kapsama, tahmin süresi ve veri sıklığı veri güncellemeleriyle genişletilecek. Ayrıca istasyon, şamandıra ve uydu gözlemlerinden beslenen, kendi gözlem verimizle çalışan bir kısa vadeli model üzerinde çalışıyoruz. Bu çalışma henüz hazırlık aşamasında ve yayında değil; hazır olduğunda burada duyuracağız.</p>
+        <div class="du-note">GKW ve GKW-ME verileri tahmindir, kesinlik taşımaz ve zamanla değişebilir. GakMaps, bu verilere dayanılarak alınan kararlardan doğan sonuçlar için yasal sorumluluk kabul etmez. Can ve mal güvenliği için ülkenizin resmî meteoroloji kurumunun uyarılarını takip edin.</div>
+        <div class="du-bt"><button type="button" class="pri" data-g="gkwme">GKW-ME'yi aç</button><button type="button" data-g="gkw">GKW'yi aç</button><a href="gkw-modeli/">Ayrıntılar</a><button type="button" data-t="b">Bize destek ol</button></div>
+      </div>
+    </section>
+    <section data-p="b" hidden></section></div>`;
+    document.body.appendChild(m);
+    const close = () => { m.classList.remove('on'); document.removeEventListener('keydown', esc); setTimeout(() => m.remove(), 50); };
+    const esc = e => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', esc);
+    m.addEventListener('click', e => { if (e.target === m) close(); });
+    m.querySelector('.du-x').onclick = close;
+    const sec = t => { m.querySelectorAll('[data-p]').forEach(s => s.hidden = s.dataset.p !== t); m.querySelectorAll('.du-tabs [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t)); m.querySelector('.du-box').scrollTop = 0; if (t === 'b') destek(m, null); };
+    m.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', () => sec(b.dataset.t)));
+    m.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { close(); try { selectGkw(b.dataset.g, true); } catch (_) {} });
+    m.classList.add('on');
+    if (tab === 'b') sec('b');
+    return m;
+  };
+})();
+
 function setModel(key, auto) {
   if (!GRIB_SETS[key]) key = 'ecmwf';
   if (!auto) {
