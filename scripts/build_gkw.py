@@ -340,7 +340,7 @@ def main(argv=None):
         log("GKW: ECMWF manifest yok, atlandı")
         return 0
     log("GKW modelleri: " + ", ".join(m for m, v in mans.items() if v))
-    free = a.max_site_mb - dir_mb(a.site_root)
+    free = max(a.max_site_mb, 1650.0) - dir_mb(a.site_root)   # v35: GKW daha fazla adım yazsın (Pages paketi 900 MB sınırı iş akışında ayrıca denetlenir)
     budget = min(a.max_gkw_mb, free - 40)
     if budget < 60:
         log(f"GKW: site bütçesi yetersiz ({free:.0f} MB boş), atlandı")
