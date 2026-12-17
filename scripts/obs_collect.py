@@ -51,8 +51,26 @@ def num(v):
 
 def collect_metar():
     la0, la1, lo0, lo1 = UNION
-    url = "https://aviationweather.gov/api/data/metar?bbox=%s,%s,%s,%s&format=json&hours=9" % (la0, lo0, la1, lo1)
-    rows = json.loads(get(url).decode("utf-8"))
+    # API cagri basina ~400 kayit verir: bolgeyi karolara bol
+    lats = [la0, 35, 50, la1]
+    lons = [lo0, 35, lo1]
+    rows, seen = [], set()
+    for i in range(3):
+        for j in range(2):
+            url = "https://aviationweather.gov/api/data/metar?bbox=%s,%s,%s,%s&format=json&hours=2" % (
+                lats[i], lons[j], lats[i + 1], lons[j + 1])
+            try:
+                part = json.loads(get(url).decode("utf-8"))
+            except Exception as e:  # noqa: BLE001
+                print("metar kare hata", url, e)
+                continue
+            print("metar kare", i, j, len(part))
+            for r in part:
+                key = (r.get("icaoId"), r.get("obsTime"))
+                if key in seen:
+                    continue
+                seen.add(key)
+                rows.append(r)
     latest = {}
     hist = []
     for r in rows:
@@ -88,7 +106,20 @@ def collect_metar():
     out = [v for v in latest.values() if v["lat"] is not None and v["lon"] is not None]
     json.dump(out, open(os.path.join(OUT, "metar.json"), "w"), separators=(",", ":"))
     # gecmis raporlar: [id, t, lat, lon, elev, temp, wdir, ws_ms, slp]
-    json.dump(hist, open(os.path.join(OUT, "metar_hist.json"), "w"), separators=(",", ":"))
+    hp = os.path.join(OUT, "metar_hist.json")
+    prev = []
+    if os.path.exists(hp):
+        try:
+            prev = json.load(open(hp))
+        except Exception:  # noqa: BLE001
+            prev = []
+    lim = time.time() - 14 * 3600
+    merged = {}
+    for r in prev + hist:
+        if r[1] and r[1] >= lim:
+            merged[(r[0], r[1])] = r
+    hist = list(merged.values())
+    json.dump(hist, open(hp, "w"), separators=(",", ":"))
     return len(out)
 
 
