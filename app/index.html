@@ -1044,6 +1044,7 @@ body.rtl #menuPanel img.fl{margin-right:0;margin-left:8px}
 #gkDu .sp:after{content:"";position:absolute;left:-20%;top:-60%;width:140%;height:100%;background:radial-gradient(ellipse at 50% 100%,rgba(255,255,255,.28),rgba(255,255,255,0) 70%);transform:rotate(-8deg);pointer-events:none}
 #gkDu .sp:hover{transform:translateY(-3px) scale(1.02);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -26px 46px rgba(0,0,0,.28),0 22px 44px rgba(0,0,0,.6)}
 #gkDu .sp svg{width:42px;height:42px;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 3px 8px rgba(0,0,0,.45))}
+#gkDu .lgw{position:relative;display:block;width:46px;height:46px}#gkDu .lgw svg,#gkDu .lgw img{position:absolute;inset:0;width:46px;height:46px}#gkDu .lgw img{filter:drop-shadow(0 3px 8px rgba(0,0,0,.45))}#gkDu .lgw img[style]{filter:invert(1) drop-shadow(0 3px 8px rgba(0,0,0,.45))}
 #gkDu .sp small{font-weight:600;font-size:11.5px;opacity:.85}
 #gkDu .du-back{border:0;background:none;color:#7fd8ff;font-weight:700;font-size:13.5px;cursor:pointer;padding:0 0 12px}
 #gkDu .du-cmp{display:grid;gap:12px}
@@ -4506,18 +4507,26 @@ function gkwNews(n = 0) {
   };
   const GENEL = d => `Bu Harika Harita Platformunu ${d} Tarihinde Keşfettim, Sende Keşfet! ${SITE}`;
   const P = {
-    ig: { n: 'Instagram', g: 'photo', c: 'linear-gradient(135deg,#feda75,#fa7e1e 28%,#d62976 58%,#962fbf 80%,#4f5bd5)', t: d => `Bu Harika Harita Platformunu ${d} Tarihinde Keşfettim, Sende Keşfet ve Haritanın Sınırını Zorla! ${SITE}`, go: () => 'https://www.instagram.com/', copy: 1, native: 1 },
-    x: { n: 'X (Twitter)', g: 'chat', c: 'linear-gradient(135deg,#323a4b,#05070b)', t: d => `Bu Harita Platformunu ${d} Tarihinde Keşfettim, Aradığın Her Şey Mevcut. Geri Kalma, Sınırları Zorla! ${SITE}`, go: t => 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(t) },
-    yt: { n: 'YouTube', g: 'video', c: 'linear-gradient(135deg,#ff5a4d,#d1170f 55%,#7d0a06)', t: d => `Bu Harika Harita Platformunu ${d} Tarihinde Keşfettim, Sende Keşfet -> ${SITE}`, go: () => 'https://www.youtube.com/', copy: 1, native: 1 },
-    ys: { n: 'YouTube Shorts', g: 'phone', c: 'linear-gradient(135deg,#ff4d8d,#e11d48 55%,#7a0a2a)', t: () => `Bu Harika Harita Platformunu Sende Keşfet! ${SITE}`, go: () => 'https://www.youtube.com/shorts', copy: 1, native: 1 },
-    sc: { n: 'SnapChat', g: 'spark', c: 'linear-gradient(135deg,#fff36a,#f5c400 60%,#b88a00)', dark: 1, t: GENEL, go: () => 'https://www.snapchat.com/scan?attachmentUrl=' + encodeURIComponent(SITE), copy: 1, native: 1 },
-    li: { n: 'LinkedIn', g: 'brief', c: 'linear-gradient(135deg,#3a8fd9,#0a66c2 55%,#07407a)', t: GENEL, go: () => 'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(SITE), copy: 1 },
-    ai: { n: 'ChatGPT', g: 'chat', c: 'linear-gradient(135deg,#3fd1a5,#10a37f 55%,#0a5e49)', t: GENEL, go: t => 'https://chatgpt.com/?q=' + encodeURIComponent(t) },
-    th: { n: 'Threads', g: 'at', c: 'linear-gradient(135deg,#3a3f4b,#0b0d12)', t: GENEL, go: t => 'https://www.threads.net/intent/post?text=' + encodeURIComponent(t) }
+    ig: { i: 'instagram', n: 'Instagram', g: 'photo', c: 'linear-gradient(135deg,#feda75,#fa7e1e 28%,#d62976 58%,#962fbf 80%,#4f5bd5)', t: d => `Bu Harika Harita Platformunu ${d} Tarihinde Keşfettim, Sende Keşfet ve Haritanın Sınırını Zorla! ${SITE}`, go: () => 'https://www.instagram.com/', copy: 1, native: 1 },
+    x: { i: 'x', n: 'X (Twitter)', g: 'chat', c: 'linear-gradient(135deg,#323a4b,#05070b)', t: d => `Bu Harita Platformunu ${d} Tarihinde Keşfettim, Aradığın Her Şey Mevcut. Geri Kalma, Sınırları Zorla! ${SITE}`, go: t => 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(t) },
+    yt: { i: 'youtube', n: 'YouTube', g: 'video', c: 'linear-gradient(135deg,#ff5a4d,#d1170f 55%,#7d0a06)', t: d => `Bu Harika Harita Platformunu ${d} Tarihinde Keşfettim, Sende Keşfet -> ${SITE}`, go: () => 'https://www.youtube.com/', copy: 1, native: 1 },
+    ys: { i: 'youtubeshorts', n: 'YouTube Shorts', g: 'phone', c: 'linear-gradient(135deg,#ff4d8d,#e11d48 55%,#7a0a2a)', t: () => `Bu Harika Harita Platformunu Sende Keşfet! ${SITE}`, go: () => 'https://www.youtube.com/shorts', copy: 1, native: 1 },
+    sc: { i: 'snapchat', n: 'SnapChat', g: 'spark', c: 'linear-gradient(135deg,#fff36a,#f5c400 60%,#b88a00)', dark: 1, t: GENEL, go: () => 'https://www.snapchat.com/scan?attachmentUrl=' + encodeURIComponent(SITE), copy: 1, native: 1 },
+    li: { i: 'linkedin', n: 'LinkedIn', g: 'brief', c: 'linear-gradient(135deg,#3a8fd9,#0a66c2 55%,#07407a)', t: GENEL, go: () => 'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(SITE), copy: 1 },
+    ai: { i: 'openai', n: 'ChatGPT', g: 'chat', c: 'linear-gradient(135deg,#3fd1a5,#10a37f 55%,#0a5e49)', t: GENEL, go: t => 'https://chatgpt.com/?q=' + encodeURIComponent(t) },
+    tk: { i: 'tiktok', n: 'TikTok', g: 'send', c: 'linear-gradient(135deg,#2b2b30,#000)', t: GENEL, go: () => 'https://www.tiktok.com/', copy: 1, native: 1 },
+    th: { i: 'threads', n: 'Threads', g: 'at', c: 'linear-gradient(135deg,#3a3f4b,#0b0d12)', t: GENEL, go: t => 'https://www.threads.net/intent/post?text=' + encodeURIComponent(t) }
   };
-  const ust = [['ig'], ['x'], ['yt', 'ys'], ['sc', 'li', 'ai', 'th']];
+  const ust = [['ig'], ['x'], ['yt', 'ys'], ['sc', 'tk', 'li', 'ai', 'th']];
   const svg = g => `<svg viewBox="0 0 24 24" aria-hidden="true">${GL[g]}</svg>`;
-  const tile = (k, ex) => { const p = P[k]; return `<button type="button" class="sp" data-k="${k}" style="--c:${p.c}${p.dark ? ';color:#2a2100' : ''}">${svg(p.g)}<span>${p.n}</span>${ex || ''}</button>`; };
+  const LOGO_JS = { linkedin: 1, openai: 1 };   // simpleicons.org CDN'de yok: aynı kütüphanenin sabit sürümü (jsDelivr)
+  const logo = k => {
+    const p = P[k], sl = p.i, dk = !!p.dark;
+    const u = LOGO_JS[sl] ? `https://cdn.jsdelivr.net/npm/simple-icons@11.0.0/icons/${sl}.svg` : `https://cdn.simpleicons.org/${sl}/${dk ? '000000' : 'ffffff'}`;
+    const inv = LOGO_JS[sl] && !dk ? ' style="filter:invert(1)"' : '';
+    return `<span class="lgw">${svg(p.g)}<img class="lg" src="${u}" alt=""${inv} onload="this.previousElementSibling.style.display='none'" onerror="this.remove()"></span>`;
+  };
+  const tile = (k, ex) => { const p = P[k]; return `<button type="button" class="sp" data-k="${k}" style="--c:${p.c}${p.dark ? ';color:#2a2100' : ''}">${logo(k)}<span>${p.n}</span>${ex || ''}</button>`; };
 
   function paylas(k, w) {
     const p = P[k], t = p.t(tarih()), st = w.querySelector('.du-st');
@@ -4537,7 +4546,7 @@ function gkwNews(n = 0) {
     if (!view) {
       h = `<div class="du-sp-in"><h2>Bize Destek Olabilirsiniz</h2>
       <p>GakMaps'i herkes için ücretsiz ve herkese açık tutmaya çalışıyoruz. Bize destek olmanın en kolay yolu platformu çevrenle paylaşmak. Bir platforma dokun; paylaşım metni hazır ve otomatik olarak açılır.</p>
-      <div class="du-grid">${tile('ig')}${tile('x')}<button type="button" class="sp" data-k="_yt" style="--c:linear-gradient(135deg,#ff5a4d,#d1170f 55%,#7d0a06)">${svg('video')}<span>YouTube</span><small>YouTube · Shorts</small></button><button type="button" class="sp" data-k="_dg" style="--c:linear-gradient(135deg,#7c83ff,#5b3fd1 55%,#2c1a78)">${svg('dots')}<span>Diğerleri</span><small>SnapChat, LinkedIn, ChatGPT, Threads</small></button></div><div class="du-st"></div></div>`;
+      <div class="du-grid">${tile('ig')}${tile('x')}<button type="button" class="sp" data-k="_yt" style="--c:linear-gradient(135deg,#ff5a4d,#d1170f 55%,#7d0a06)">${logo('yt')}<span>YouTube</span><small>YouTube · Shorts</small></button><button type="button" class="sp" data-k="_dg" style="--c:linear-gradient(135deg,#7c83ff,#5b3fd1 55%,#2c1a78)">${svg('dots')}<span>Diğerleri</span><small>SnapChat, TikTok, LinkedIn, ChatGPT, Threads</small></button></div><div class="du-st"></div></div>`;
     } else {
       const ks = view === '_yt' ? ust[2] : ust[3];
       h = `<div class="du-sp-in"><button type="button" class="du-back" data-k="_top">‹ Geri</button><h2>${view === '_yt' ? 'YouTube' : 'Diğerleri'}</h2>
