@@ -1,0 +1,55 @@
+name: Gozlem toplama
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: obs-collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/obs_collect.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Bagimliliklar
+        run: pip install numpy h5py
+      - name: Onceki veriyi al
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$URL" obs-data >/dev/null 2>&1; then
+            git clone --depth 1 --branch obs-data "$URL" ../obsd
+            rm -rf ../obsd/.git
+          else
+            mkdir ../obsd
+          fi
+      - name: Topla
+        run: python scripts/obs_collect.py ../obsd
+      - name: Veri dalina yaz
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd ../obsd
+          [ -f meta.json ] || { echo "veri yok"; exit 1; }
+          git init -q -b obs-data
+          git config user.name "gakmaps-obs"
+          git config user.email "obs@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git add -A
+          git commit -q -m "obs $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q --force origin obs-data
