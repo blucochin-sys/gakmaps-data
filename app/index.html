@@ -1224,8 +1224,8 @@ const GRIB_SETS = {
   ecmwf: { dir: '',      label: 'ECMWF IFS', credit: 'ECMWF IFS' },
   gfs:   { dir: 'gfs/',  label: 'NOAA GFS',  credit: 'NOAA GFS' },
   icon:  { dir: 'icon/', label: 'DWD ICON',  credit: 'DWD ICON' },
-  gkw:   { dir: 'gkw/',   label: 'GKW 9 km',    credit: 'GKW (GakMaps)' },        // v29: GakMaps bölgesel ürünü (Avrupa)
-  gkwme: { dir: 'gkwme/', label: 'GKW-ME 9 km', credit: 'GKW-ME (GakMaps)' }      // v29: Orta Doğu, Kuzey Afrika, Türk dünyası
+  gkw:   { dir: 'https://raw.githubusercontent.com/blucochin-sys/gakmaps-data/obs-data/gkw/',   label: 'GKW 9 km',    credit: 'GKW (GakMaps)' },        // v29: GakMaps bölgesel ürünü (Avrupa)
+  gkwme: { dir: 'https://raw.githubusercontent.com/blucochin-sys/gakmaps-data/obs-data/gkwme/', label: 'GKW-ME 9 km', credit: 'GKW-ME (GakMaps)' }      // v29: Orta Doğu, Kuzey Afrika, Türk dünyası
 };
 const MODEL_LABEL = { ecmwf: 'ECMWF IFS', gfs: 'NOAA GFS', icon: 'DWD ICON', gkw: 'GKW 9 km', gkwme: 'GKW-ME 9 km' };
 const GSET_KEY = 'gakmaps:gset';
@@ -2070,11 +2070,12 @@ function gribTimeText(iso) {
   } catch (_) { return ''; }
 }
 function gribSetOfKey(key) { return gribSetOfFile(String(key || '').split('|')[1] || ''); }   // ızgara anahtarından model
-function gribSetOfFile(file) { const f = String(file || ''); return f.startsWith('gfs/') ? 'gfs' : f.startsWith('icon/') ? 'icon' : 'ecmwf'; }
+function gribSetOfFile(file) { const f = String(file || ''); return f.includes('/obs-data/gkwme/') ? 'gkwme' : f.includes('/obs-data/gkw/') ? 'gkw' : f.startsWith('gfs/') ? 'gfs' : f.startsWith('icon/') ? 'icon' : 'ecmwf'; }
 async function gribFetchJson(rel, opt = {}) {
   const order = GRIB_BASES.map((b, i) => GRIB_BASES[(i + gribBaseIdx) % GRIB_BASES.length]);
   let lastError = null;
-  for (const base of order) {
+  const absUrl = /^https:\/\//.test(rel);                                   // v35: GKW saatlik bağımsız ürün (obs-data dalı) mutlak adresten alınır
+  for (const base of (absUrl ? [''] : order)) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), opt.timeout || 30000);
     try {
@@ -4463,8 +4464,8 @@ function gkwInfoHtml(k) {
   return `<span class="gtag">YERLİ MODEL</span><h3>${g.n}</h3>
   <p><b>${g.n}</b>, GakMaps'in kendi veri hattında hesaplanan yerli hava tahmini ürünüdür. 10 Aralık 2026'da yayına başladı. Kapsadığı bölge: <b>${g.area}</b>.</p>
   <p>GKW ailesi iki parçadan oluşur: GKW, Avrupa'nın tamamına ve Avrupa kıyılarına; GKW-ME ise Orta Doğu, Kuzey Afrika ve Türk dünyasına odaklanır. Model seçildiğinde harita bu bölgeye yaklaşır ve veri yalnızca bu bölgede çizilir.</p>
-  <p>${g.n} verisi tek bir modelin kopyası değildir. Her model çalıştırmasında ECMWF IFS, DWD ICON ve NOAA GFS tahminleri aynı saat için ağırlıklı olarak birleştirilir, 9 km'lik (0,08°) ızgaraya indirgenir; sıcaklık ve rüzgâr gerçek arazi yüksekliğine göre düzeltilir. Böylece dağlık bölgelerde ve kıyılarda küresel modellerden daha ayrıntılı bir alan elde edilir. Şu an ilk 72 saati kapsar.</p>
-  <p>Güncellemelerle birlikte verilerin, tahmin süresinin ve kapsanan bölgelerin genişlemesi planlanıyor.</p>
+  <p>${g.n} verisi hiçbir küresel modelin (ECMWF, ICON, GFS) kopyası ya da karışımı değildir. METAR istasyon gözlemleri, şamandıra ölçümleri ve uydu bulut hareketlerinden GakMaps tarafından saatlik hesaplanır ve 9 km'lik (0,08°) ızgaraya indirilir; sıcaklık gerçek arazi yüksekliğine, rüzgâr sırt ve vadilere göre düzeltilir. Şu an yalnızca önümüzdeki 6 saati kapsar; sıcaklık ve rüzgâr gösterilir. İstasyon verisi olmayan alanlar boş kalır; yağış, ani rüzgâr ve dalga gibi katmanlar gözlemlerden bağımsız üretilemediği için bu ürünte yoktur.</p>
+  <p>Gözlem ağı ve yöntem geliştikçe kapsam ve katmanların genişlemesi planlanıyor.</p>
   <p>${g.n} verileri tahmindir, kesinlik taşımaz ve zamanla değişebilir. GakMaps, bu verilere dayanılarak alınan kararlardan doğan sonuçlar için yasal sorumluluk kabul etmez. Resmî uyarılar için ülkenizin meteoroloji kurumunu takip edin.</p>
   <div class="bt"><a href="gkw-modeli/" style="margin-right:auto;align-self:center;font-size:13px;color:var(--cy)">Ayrıntılar</a><button type="button" data-x="close">Kapat</button></div>`;
 }
@@ -4576,9 +4577,10 @@ function gkwNews(n = 0) {
         </ul>
         <p>Bir GKW düğmesine bastığında harita otomatik olarak o bölgeye yaklaşır ve veri yalnızca kapsadığı bölgede çizilir.</p>
         <h4>Nasıl üretiliyor?</h4>
-        <p>GKW verisi, tek bir küresel modelin kopyası değildir. Her model çalıştırmasında üç ayrı küresel modelin tahmini aynı geçerlilik saati için birleştirilir: <b>ECMWF IFS</b> (ağırlık 0,5), <b>DWD ICON</b> (0,3) ve <b>NOAA GFS</b> (0,2). Bir model eksikse kalanların ağırlıkları yeniden dengelenir. Ortaya çıkan alan yaklaşık <b>9 km</b>'lik (0,08°) ızgaraya indirilir.</p>
-        <h4>Neden daha ayrıntılı?</h4>
-        <p>Küresel modellerin kendi arazisi yaklaşık 25 km'lik karelerle çizilir; dağlar ve vadiler bu yüzden yumuşar. GKW'de <b>sıcaklık</b>, gerçek yükseklik verisiyle model arazisi arasındaki farka göre düzeltilir (her kilometre için yaklaşık 6,5 °C). <b>Rüzgâr</b> ise modelin görece yüksekte kaldığı sırtlarda biraz güçlenir, vadilerde zayıflar; bu düzeltme en fazla yüzde 25 ile sınırlıdır. Böylece dağlık bölgelerde ve kıyılarda ham modellerden daha ayrıntılı bir görünüm elde edilir.</p>
+        <p>GKW ve GKW-ME, hiçbir küresel hava modelinin (ECMWF, ICON, GFS) çıktısını kullanmaz. Her saat, <b>METAR</b> havaalanı istasyonlarının sıcaklık, basınç ve rüzgâr ölçümleri ile <b>NDBC şamandıraları</b> toplanır; bunlar nesnel analizle (Barnes yöntemi) bir alana yayılır. <b>NOAA GMGSI</b> uydu görüntülerindeki bulut hareketinden akış hesaplanır ve alan bu akışla en fazla 6 saat ileri taşınır. Sonuç yaklaşık <b>9 km</b>'lik (0,08°) ızgaraya indirilir.</p>
+        <p>Bu bir kısa vade ürünüdür: yalnızca <b>sıcaklık</b> ve <b>rüzgâr</b> katmanları vardır, ileri 6 saati kapsar ve istasyon verisi olmayan alanlar boş kalır. Yağış, ani rüzgâr ve dalga gibi katmanlar gözlemlerden bağımsız üretilemediği için bu ürüne konmadı. Doğrulama sonuçları her saat güncellenen veri dosyasında tutulur.</p>
+        <h4>Arazi düzeltmesi</h4>
+        <p>İstasyon sıcaklıkları deniz seviyesine indirilerek analiz edilir, sonra gerçek yükseklik verisiyle her noktada geri uygulanır (her kilometre için yaklaşık 6,5 °C). <b>Rüzgâr</b> sırtlarda biraz güçlenir, vadilerde zayıflar; bu düzeltme en fazla yüzde 25 ile sınırlıdır.</p>
         <h4>Bu güncellemeyle gelenler</h4>
         <ul>
           <li><b>Dakikalık zaman çubuğu</b>: iki model saati arasında dakika seçebilirsin; değerler iki saat arasında ara değerlenir, 9 km rüzgâr dahil.</li>
@@ -4587,7 +4589,7 @@ function gkwNews(n = 0) {
           <li><b>7 günlük hava durumu sayfası</b> ve saatler arası geçişte daha az takılma için adım ön yükleme.</li>
         </ul>
         <h4>Sırada ne var?</h4>
-        <p>Kapsama, tahmin süresi ve veri sıklığı veri güncellemeleriyle genişletilecek. Ayrıca istasyon, şamandıra ve uydu gözlemlerinden beslenen, kendi gözlem verimizle çalışan bir kısa vadeli model üzerinde çalışıyoruz. Bu çalışma henüz hazırlık aşamasında ve yayında değil; hazır olduğunda burada duyuracağız.</p>
+        <p>Radyosonda ve radar gibi yeni gözlem kaynakları eklendikçe kapsam, tahmin süresi ve katmanlar genişletilecek.</p>
         <div class="du-note">GKW ve GKW-ME verileri tahmindir, kesinlik taşımaz ve zamanla değişebilir. GakMaps, bu verilere dayanılarak alınan kararlardan doğan sonuçlar için yasal sorumluluk kabul etmez. Can ve mal güvenliği için ülkenizin resmî meteoroloji kurumunun uyarılarını takip edin.</div>
         <div class="du-bt"><button type="button" class="pri" data-g="gkwme">GKW-ME'yi aç</button><button type="button" data-g="gkw">GKW'yi aç</button><a href="gkw-modeli/">Ayrıntılar</a><button type="button" data-t="b">Bize destek ol</button></div>
       </div>
