@@ -27,8 +27,9 @@ import numpy as np
 
 COUNT_PER_K = 1.6
 CLEAR_MIN_K = 10.0                      # bundan az fark: açık gökyüzü
-LEVELS_K = [14, 22, 32, 44, 58, 72]      # 3B kontür eşikleri
+LEVELS_K = [12, 18, 24, 30, 36, 43, 50, 58, 66, 75]      # 3B kontür eşikleri
 KM_PER_K = 1.0 / 6.5
+DESERT_K = 20.0
 WIN_H = 12
 
 
@@ -64,6 +65,14 @@ def depth_k(obs, region):
     now = np.where(cur < 250, cur.astype(np.float32), np.nan)
     dk = (now - warm) / COUNT_PER_K
     dk = np.where(np.isfinite(dk), np.maximum(dk, 0.0), 0.0).astype(np.float32)
+    # Sicak col yuzeyleri gunduz-gece 15-25 K sogur; bu "bulut" gibi gorunmesin diye kaba bir tolerans (yaklasik, kutu seklinde)
+    la = lat[:, None]; lo = lon[None, :]
+    def sb(x, a, b, c, d):
+        return smoothstep(x, a, b) * (1 - smoothstep(x, c, d))
+    w1 = sb(la, 13, 17, 30, 34) * sb(lo, -18, -14, 56, 62)      # Sahra + Arap Yarimadasi
+    w2 = sb(la, 21, 25, 33, 37) * sb(lo, 50, 55, 70, 75)        # Iran/Pakistan/Thar
+    wd = np.clip(w1 + w2, 0, 1).astype(np.float32)
+    dk = np.maximum(dk - DESERT_K * wd, 0.0).astype(np.float32)
     return dk, lat, lon, tg[-1]
 
 
@@ -128,7 +137,7 @@ def contours_geojson(dk_small, lat, lon):
         rings = {}
 
         def ll(c):
-            c = cv2.approxPolyDP(c, 0.7, True).reshape(-1, 2).astype(np.float64)
+            c = cv2.approxPolyDP(c, 0.5, True).reshape(-1, 2).astype(np.float64)
             if len(c) < 4:
                 return None
             lo = np.interp(c[:, 0], np.arange(nx), lon)
