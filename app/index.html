@@ -1752,6 +1752,21 @@ function showRadarFrame(i) {
   highlightTimelineStep();
 }
 
+/* 3D Dünya / Radar: harita sayfasını terk etmeden tam ekran katman olarak açılır */
+function gkOpenD3(url) {
+  try {
+    let o = document.getElementById('gkD3');
+    if (o) o.remove();
+    o = document.createElement('div');
+    o.id = 'gkD3';
+    o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#03060b';
+    const f = document.createElement('iframe');
+    f.src = url; f.style.cssText = 'border:0;width:100%;height:100%;display:block'; f.setAttribute('allow', 'fullscreen');
+    o.appendChild(f);
+    document.body.appendChild(o);
+  } catch (_) { window.location.href = url; }
+}
+window.addEventListener('message', e => { if (e.data === 'gk-d3-close') { const o = document.getElementById('gkD3'); if (o) o.remove(); } });
 /* ---------------- Katman görünümü ---------------- */
 function showOwmLayer(key) {
   if (owTile) { map.removeLayer(owTile); owTile = null; }
@@ -7760,9 +7775,9 @@ function handleMenuAct(act, el) {
     case 'kitos': closeMenu(); openKitos(); break;
     case 'layerspanel': closeMenu(); openLayersPanel(); break;
     case 'events': closeMenu(); openEventsPage(); break;
-    case 'radar2': closeMenu(); window.open('/dunya3d/?mod=radar', '_blank', 'noopener'); break;
+    case 'radar2': closeMenu(); gkOpenD3('/dunya3d/?mod=radar'); break;
     case 'profile': closeMenu(); gkProfile(); break;
-    case 'world3d': closeMenu(); window.open('/dunya3d/', '_blank', 'noopener'); break;
+    case 'world3d': closeMenu(); gkOpenD3('/dunya3d/'); break;
     case 'shot': closeMenu(); gkShot(); break;
     case 'gif': closeMenu(); gkGif(); break;
     case 'anim': closeMenu(); gkAnimOpen(); break;
