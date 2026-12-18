@@ -22,12 +22,16 @@ jobs:
           sparse-checkout: |
             scripts/obs_collect.py
             scripts/obs_model.py
+            scripts/build_gkw_ind.py
+            scripts/build_grib.py
+            scripts/build_gkw.py
+            scripts/gkw_ai.py
           sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - name: Bagimliliklar
-        run: pip install numpy h5py opencv-python-headless
+        run: pip install numpy h5py opencv-python-headless pillow
       - name: Onceki veriyi al
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -44,6 +48,15 @@ jobs:
       - name: Model
         continue-on-error: true
         run: python scripts/obs_model.py ../obsd
+      # GKW / GKW-ME bagimsiz urun: yalniz obs_model ciktisindan (ECMWF/ICON/GFS kullanilmaz). Basarisizsa onceki urun kalir.
+      - name: GKW bagimsiz urun
+        continue-on-error: true
+        run: |
+          rm -rf ../gkout
+          python scripts/build_gkw_ind.py --obs-dir ../obsd --out ../gkout --scripts scripts
+          for d in gkw gkwme; do
+            if [ -f ../gkout/$d/manifest.json ]; then rm -rf ../obsd/$d; cp -r ../gkout/$d ../obsd/$d; fi
+          done
       - name: Veri dalina yaz
         if: always()
         env:
