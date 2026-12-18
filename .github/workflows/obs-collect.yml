@@ -23,6 +23,7 @@ jobs:
             scripts/obs_collect.py
             scripts/obs_model.py
             scripts/build_gkw_ind.py
+            scripts/build_cloud.py
             scripts/build_grib.py
             scripts/build_gkw.py
             scripts/gkw_ai.py
@@ -57,6 +58,10 @@ jobs:
           for d in gkw gkwme; do
             if [ -f ../gkout/$d/manifest.json ]; then rm -rf ../obsd/$d; cp -r ../gkout/$d ../obsd/$d; fi
           done
+      # Bulut/firtina urunu (NOAA GMGSI uydu): pürüzsüz Mercator PNG + 3B kontur GeoJSON -> obs-data/cloud/
+      - name: Bulut urunu
+        continue-on-error: true
+        run: python scripts/build_cloud.py ../obsd
       - name: Veri dalina yaz
         if: always()
         env:
