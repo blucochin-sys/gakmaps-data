@@ -1133,7 +1133,7 @@ body.sea-layer .label-tiles, body.sea-layer .leaflet-marker-pane, body.sea-layer
     <button class="mbtn" data-model="gfs" data-tip="NOAA GFS — kendi veri hattımız (GRIB2), 15 gün, kota yok" title="NOAA GFS — kendi veri hattımız (GRIB2), 15 gün, kota yok">GFS <small>15 gün<span class="hm"> · NOAA</span></small></button>
     <button class="mbtn" data-model="icon" data-tip="DWD ICON — kendi veri hattımız (GRIB2), 5-7 gün, kota yok" title="DWD ICON — kendi veri hattımız (GRIB2), 5-7 gün, kota yok">ICON <small>5-7 gün<span class="hm"> · DWD</span></small></button>
     <button class="mbtn gkw" data-model="gkw" data-gkw="gkw" title="GKW — GakMaps yerli tahmin ürünü: Avrupa ve Avrupa kıyıları">GKW <b class="nw">YENİ</b><small><span class="hm">Avrupa</span></small></button>
-    <button class="mbtn gkw" data-model="gkwme" data-gkw="gkwme" title="GKW-ME — GakMaps yerli tahmin ürünü: Orta Doğu, Kuzey Afrika, Türk dünyası">GKW-ME <b class="nw">YENİ</b><small><span class="hm">Orta Doğu</span></small></button>
+    <button class="mbtn gkw" data-model="gkwme" data-gkw="gkwme" title="GKW-ME — GakMaps yerli tahmin ürünü: Orta Doğu ve Kuzey Afrika">GKW-ME <b class="nw">YENİ</b><small><span class="hm">Orta Doğu</span></small></button>
     <span id="modelHint">Tahmin modelini değiştir</span>
   </div>
   <div id="hourRow">
@@ -4449,7 +4449,7 @@ function setLayer(key) {
    Bu sürümde GKW, ECMWF IFS açık verisini kendi veri hattımızda işleyerek gösterir; kapsama bölgesine odaklanır. */
 const GKW_INFO = {
   gkw: { n: 'GKW', area: "Avrupa'nın tamamı ve Avrupa kıyıları", b: [[34, -25], [71, 45]] },
-  gkwme: { n: 'GKW-ME', area: 'Orta Doğu, Kuzey Afrika ve Türk dünyası (Anadolu, Kafkasya, Orta Asya)', b: [[12, -18], [56, 95]] }
+  gkwme: { n: 'GKW-ME', area: 'Orta Doğu ve Kuzey Afrika', b: [[12, -18], [56, 95]] }
 };
 function gkwButtons() {}
 function gkwModal(html) {
@@ -4463,7 +4463,7 @@ function gkwInfoHtml(k) {
   const g = GKW_INFO[k];
   return `<span class="gtag">YERLİ MODEL</span><h3>${g.n}</h3>
   <p><b>${g.n}</b>, GakMaps'in kendi veri hattında hesaplanan yerli hava tahmini ürünüdür. 10 Aralık 2026'da yayına başladı. Kapsadığı bölge: <b>${g.area}</b>.</p>
-  <p>GKW ailesi iki parçadan oluşur: GKW, Avrupa'nın tamamına ve Avrupa kıyılarına; GKW-ME ise Orta Doğu, Kuzey Afrika ve Türk dünyasına odaklanır. Model seçildiğinde harita bu bölgeye yaklaşır ve veri yalnızca bu bölgede çizilir.</p>
+  <p>GKW ailesi iki parçadan oluşur: GKW, Avrupa'nın tamamına ve Avrupa kıyılarına; GKW-ME ise Orta Doğu ve Kuzey Afrika'ya odaklanır. Model seçildiğinde harita bu bölgeye yaklaşır ve veri yalnızca bu bölgede çizilir.</p>
   <p>${g.n} verisi hiçbir küresel modelin (ECMWF, ICON, GFS) kopyası ya da karışımı değildir. METAR istasyon gözlemleri, şamandıra ölçümleri ve uydu bulut hareketlerinden GakMaps tarafından saatlik hesaplanır ve 9 km'lik (0,08°) ızgaraya indirilir; sıcaklık gerçek arazi yüksekliğine, rüzgâr sırt ve vadilere göre düzeltilir. Şu an yalnızca önümüzdeki 6 saati kapsar; sıcaklık ve rüzgâr gösterilir. İstasyon verisi olmayan alanlar boş kalır; yağış, ani rüzgâr ve dalga gibi katmanlar gözlemlerden bağımsız üretilemediği için bu ürünte yoktur.</p>
   <p>Gözlem ağı ve yöntem geliştikçe kapsam ve katmanların genişlemesi planlanıyor.</p>
   <p>${g.n} verileri tahmindir, kesinlik taşımaz ve zamanla değişebilir. GakMaps, bu verilere dayanılarak alınan kararlardan doğan sonuçlar için yasal sorumluluk kabul etmez. Resmî uyarılar için ülkenizin meteoroloji kurumunu takip edin.</p>
@@ -4480,11 +4480,11 @@ function selectGkw(k, silent) {
 window.GKW_LIVE = true;   // v29: GKW kendi verisi (gkw/, gkwme/) yayında
 function gkwNews(n = 0) {
   if (!window.GKW_LIVE) return;
-  if (window.gkDuyuru) { try { if (localStorage.getItem('gakmaps:du-gkw2')) return; localStorage.setItem('gakmaps:du-gkw2', '1'); } catch (_) { return; } gkDuyuru(); return; }   // v35: yeni uzun duyuru (cihaz başına bir kez, hemen)
+  if (window.gkDuyuru) { if (window.__duShown) return; window.__duShown = 1; try { if (Date.now() >= Date.UTC(2026, 11, 31, 21, 0, 0)) { if (localStorage.getItem('gakmaps:du-gkw2')) return; localStorage.setItem('gakmaps:du-gkw2', '1'); } } catch (_) { } gkDuyuru(); return; }   // v35: duyuru 31 Aralık 2026 (TSİ) sonuna kadar her açılışta, sonra cihaz başına bir kez
   if (typeof gribManifests === 'undefined' || !gribManifests.gkw) { if (n < 12) setTimeout(() => gkwNews(n + 1), 15000); return; }   // GKW verisi yayında değilse duyurma
   try { if (localStorage.getItem('gakmaps:news-v29')) return; localStorage.setItem('gakmaps:news-v29', '1'); } catch (_) { return; }
   gkwModal(`<span class="gtag">YENİ</span><h3>GKW modeli yayında</h3>
-  <p>GakMaps'in kendi veri hattında hesaplanan 9 km'lik yerli tahmin ürünü <b>GKW</b>, 10 Aralık 2026 itibarıyla yayında. <b>GKW</b> Avrupa'nın tamamını ve Avrupa kıyılarını, <b>GKW-ME</b> ise Orta Doğu, Kuzey Afrika ve Türk dünyasını kapsar. Alt çubuktaki GKW düğmelerinden seçebilirsin.</p>
+  <p>GakMaps'in kendi veri hattında hesaplanan 9 km'lik yerli tahmin ürünü <b>GKW</b>, 10 Aralık 2026 itibarıyla yayında. <b>GKW</b> Avrupa'nın tamamını ve Avrupa kıyılarını, <b>GKW-ME</b> ise Orta Doğu ve Kuzey Afrika'yı kapsar. Alt çubuktaki GKW düğmelerinden seçebilirsin.</p>
   <img src="assets/gkw-ss.jpg" alt="GKW modeliyle GakMaps haritası" onerror="this.remove()">
   <p>Bu güncellemede ayrıca: harita türü seçimi (Açık Hava, Kabartma, Uydu), Kitos 1.6, çiy noktası, bağıl nem, bulut örtüsü, ölü dalga periyodu ve konvektif enerji (CAPE) katmanları.</p>
   <div class="bt"><button type="button" data-x="close">Kapat</button><button type="button" class="pri" data-x="gkw">GKW'yi aç</button></div>`);
@@ -4565,15 +4565,15 @@ function gkwNews(n = 0) {
     m.innerHTML = `<div class="du-box"><button type="button" class="du-x" aria-label="Kapat">×</button>
     <div class="du-tabs"><button type="button" class="on" data-t="a">Duyuru</button><button type="button" data-t="b">Bize Destek Olabilirsiniz</button></div>
     <section data-p="a">
-      <div class="du-hero"><img src="assets/gkw-duyuru.jpg" alt="GKW-ME 9 km rüzgâr haritası, Avrupa, Orta Doğu ve Türk dünyası" onerror="this.parentNode.style.minHeight='140px'">
-        <div class="du-ov"><span class="gtag">DUYURU</span><h2>GKW ve GKW-ME</h2><p>GakMaps'in kendi hava tahmini ailesi: Avrupa'dan Orta Asya'ya 9 km ayrıntı</p></div></div>
+      <div class="du-hero"><img src="assets/gkw-duyuru.jpg" alt="GKW-ME 9 km rüzgâr haritası, Avrupa ve Orta Doğu" onerror="this.parentNode.style.minHeight='140px'">
+        <div class="du-ov"><span class="gtag">DUYURU</span><h2>GKW ve GKW-ME</h2><p>GakMaps'in kendi hava tahmini ailesi: Avrupa ve Orta Doğu'da 9 km ayrıntı</p></div></div>
       <div class="du-body">
         <h4>GKW ve GKW-ME nedir?</h4>
         <p><b>GKW</b> ve <b>GKW-ME</b>, GakMaps'in kendi veri hattında hesaplanan yerli bölgesel hava tahmini ürünleridir. 10 Aralık 2026'da yayına girdiler. Alt çubukta ECMWF, GFS ve ICON düğmelerinin yanında, “YENİ” etiketiyle iki yeni düğme göreceksin: <b>GKW</b> (Avrupa) ve <b>GKW-ME</b> (Orta Doğu).</p>
         <h4>İki bölge, iki ürün</h4>
         <ul>
           <li><b>GKW</b>: Avrupa'nın tamamı ve Avrupa kıyıları. İzlanda'dan Karadeniz'e, Kuzey Kutbu çevresinden Akdeniz'e uzanan geniş bir alan.</li>
-          <li><b>GKW-ME</b>: Orta Doğu, Kuzey Afrika ve Türk dünyası; yani Anadolu, Kafkasya ve Orta Asya. Türkiye'nin tamamı bu bölgenin içinde.</li>
+          <li><b>GKW-ME</b>: Orta Doğu ve Kuzey Afrika. Türkiye'nin tamamı bu bölgenin içinde.</li>
         </ul>
         <p>Bir GKW düğmesine bastığında harita otomatik olarak o bölgeye yaklaşır ve veri yalnızca kapsadığı bölgede çizilir.</p>
         <h4>Nasıl üretiliyor?</h4>
@@ -6576,9 +6576,9 @@ const API_PLANS = [
   { id: 'free', n: 'Ücretsiz', cls: '', price: '0$', alt: 'Süresiz, kredi kartı gerekmez', reg: 'Türkiye - Orta Doğu', regW: 0, cta: 'Ücretsiz Başla',
     f: [['Kapsam: yalnızca Türkiye ve Orta Doğu bölgesi (yaklaşık 10-48°K, 20-65°D)', 1], ['Katmanlar: sıcaklık, rüzgar, ani rüzgar, yağmur', 1], ['Model: ECMWF IFS, 15 gün tahmin', 1], ['Nokta tahmini: saatlik seri (JSON)', 1], ['Günlük 1.000 istek, dakikada 20 istek', 1], ['Ticari olmayan kullanım, atıf zorunlu', 1], ['Dünya geneli kapsam', 0], ['GKW ve GKW-ME yerli tahmin ürünleri', 0], ['GFS ve ICON modelleri, ham GRIB2 erişimi', 0]] },
   { id: 'corp', n: 'Kurumsal', cls: 'hl', price: '242$', old: '299$', off: '%19', per: ' / yıl', alt: 'ya da aylık 20,24$ (24,99$ yerine)', reg: 'Dünya', regW: 1, cta: 'Kurumsal Planı İncele',
-    f: [['Kapsam: dünyanın tamamı', 1], ['GKW ve GKW-ME yerli tahmin ürünleri (Avrupa, Orta Doğu, Kuzey Afrika, Türk dünyası)', 1], ['Tüm katmanlar: rüzgar, ani rüzgar, sıcaklık, yağmur, yeni kar, şimşek, fırtına, dalga', 1], ['Modeller: ECMWF IFS, NOAA GFS, DWD ICON', 1], ['Nokta serileri ve harita döşemeleri (PNG)', 1], ['Günlük 50.000 istek, dakikada 300 istek', 1], ['Ticari kullanım (atıfla)', 1], ['E-posta desteği (2 iş günü)', 1], ['9 km rüzgar ürünü ve ham GRIB2 erişimi', 0]] },
+    f: [['Kapsam: dünyanın tamamı', 1], ['GKW ve GKW-ME yerli tahmin ürünleri (Avrupa, Orta Doğu, Kuzey Afrika)', 1], ['Tüm katmanlar: rüzgar, ani rüzgar, sıcaklık, yağmur, yeni kar, şimşek, fırtına, dalga', 1], ['Modeller: ECMWF IFS, NOAA GFS, DWD ICON', 1], ['Nokta serileri ve harita döşemeleri (PNG)', 1], ['Günlük 50.000 istek, dakikada 300 istek', 1], ['Ticari kullanım (atıfla)', 1], ['E-posta desteği (2 iş günü)', 1], ['9 km rüzgar ürünü ve ham GRIB2 erişimi', 0]] },
   { id: 'biz', n: 'Business', cls: 'bz', price: '809$', old: '999$', off: '%19', per: ' / yıl', alt: 'ya da aylık 55,89$ (69$ yerine)', reg: 'Dünya', regW: 1, cta: 'Business Planı İncele',
-    f: [['Kurumsal planın tüm özellikleri', 1], ['GKW ve GKW-ME yerli tahmin ürünleri (Avrupa, Orta Doğu, Kuzey Afrika, Türk dünyası)', 1], ['9 km yüksek çözünürlüklü rüzgar ürünü', 1], ['İşlenmiş ızgara ve ham GRIB2 dosyalarına erişim', 1], ['Günlük 500.000 istek, dakikada 3.000 istek', 1], ['Atıfsız (beyaz etiket) kullanım', 1], ['Birden fazla API anahtarı ve ekip yönetimi', 1], ['Öncelikli destek (1 iş günü), %99,5 hizmet düzeyi hedefi', 1]] }
+    f: [['Kurumsal planın tüm özellikleri', 1], ['GKW ve GKW-ME yerli tahmin ürünleri (Avrupa, Orta Doğu, Kuzey Afrika)', 1], ['9 km yüksek çözünürlüklü rüzgar ürünü', 1], ['İşlenmiş ızgara ve ham GRIB2 dosyalarına erişim', 1], ['Günlük 500.000 istek, dakikada 3.000 istek', 1], ['Atıfsız (beyaz etiket) kullanım', 1], ['Birden fazla API anahtarı ve ekip yönetimi', 1], ['Öncelikli destek (1 iş günü), %99,5 hizmet düzeyi hedefi', 1]] }
 ];
 /* Nadir olay görselleri: Wikimedia Commons (Special:FilePath ile köprülenir). Bulunamayanlarda yer tutucu çizilir. */
 const EV_IMG = {};
@@ -7627,7 +7627,8 @@ function buildQuickTiles() {                                                  //
 .wmT{width:50px;height:50px;border-radius:50%;overflow:hidden;border:2px solid rgba(255,255,255,.3);flex:none;background:#1b2536}
 .wmI.on .wmT{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.3)}
 .wmT .th,.wmT img,.wmT canvas{width:100%!important;height:100%!important;border-radius:0!important;object-fit:cover;display:block;margin:0!important}
-@media(max-height:560px){.wmT{width:40px;height:40px}.wmI{font-size:13px}#wmCol{gap:8px 20px}}`;
+@media(max-height:560px){.wmT{width:40px;height:40px}.wmI{font-size:13px}#wmCol{gap:8px 20px}}
+@media(max-width:700px){#wmTop{top:auto;bottom:max(14px,env(safe-area-inset-bottom));left:16px;right:16px;flex-direction:row;flex-wrap:wrap;gap:8px}#wmTop button{padding:10px 14px;font-size:13px}#wmCol{left:16px;top:72px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 56px);flex-direction:column;flex-wrap:nowrap;align-items:flex-end;align-content:normal;gap:12px;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}.wmI{flex:none;max-width:100%}}`;
   document.head.appendChild(css);
   const ov = document.createElement('div'); ov.id = 'wmOv';
   ov.innerHTML = '<button id="wmX" aria-label="Kapat">×</button><div id="wmTop"><button id="wmAll">Tüm menü</button><button id="wmSet">Ayarlar</button><button id="wmAnim">Animasyon Modu</button></div><div id="wmCol"></div>';
@@ -8125,7 +8126,7 @@ const AUXL = {
     al: () => .8, ticks: [0, 15, 30, 50, 75, 100, 140], note: '10 m ile 500 hPa (yaklaşık 5,5 km) rüzgârı arasındaki vektörel fark. Yüksek makas, fırtına ve kasırga gelişimini bozar ya da organize eder.' },
   sst: { mode: 8, f: ['sst'], title: 'Deniz suyu sıcaklığı', q: 'temp', st: { min: -2, max: 34 }, mask: 'sea',
     ramp: [[-2, 70, 40, 150], [0, 60, 70, 200], [6, 40, 130, 230], [12, 40, 190, 220], [17, 70, 210, 150], [20, 170, 225, 70], [23, 250, 215, 50], [25, 252, 175, 42], [27, 247, 130, 36], [29.5, 240, 85, 38], [32, 222, 50, 56], [34, 180, 30, 70]],
-    al: () => .88, ticks: [0, 6, 12, 18, 24, 30], fade: 'wave', note: 'Deniz ve büyük göllerin (Van, Tuz, Hazar, Baykal, Büyük Göller...) yüzey sıcaklığı (günlük). Kara üzerinde gösterilmez.' },
+    al: () => .88, ticks: [0, 6, 12, 18, 24, 30], fade: 'wave', note: 'Deniz yüzey sıcaklığı (günlük). Kara üzerinde gösterilmez.' },
   feels: { mode: 8, f: ['fdelta'], derive: 'feels', title: 'Hissedilen sıcaklık', q: 'temp', st: { min: -40, max: 50 }, ramp: RASTER_RAMPS.temp, al: () => .84, ticks: [-30, -20, -10, 0, 10, 20, 30, 40], fade: 'temp',
     note: 'Soğukta rüzgâr etkisi (rüzgâr üşütmesi), sıcakta nem etkisi (ısı indeksi) hesaba katılır.' },
   swell: { mode: 8, f: ['swth'], title: 'Ölü dalga yüksekliği', q: 'wave', st: { min: 0, max: 10, sqrt: true }, mask: 'sea', ramp: RASTER_RAMPS.wave, al: v => clamp(.55 + v / 8 * .35, .5, .92), ticks: [0, .5, 1, 2, 3.5, 6, 9], fade: 'wave',
