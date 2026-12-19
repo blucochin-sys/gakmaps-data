@@ -11,50 +11,32 @@
   ];
   const sel = {}; let cat = 'cs', limit = 60, builder = null, soundOn = true;
 
-  /* ---------------- ASMR yerleştirme sesi (WebAudio, hazır ses dosyası yok) ---------------- */
-  let ac = null, master = null, nbuf = null;
+  /* ---------------- yerleştirme sesleri: gerçek düğme/anahtar/mandal kayıtları (assets/snd-*.mp3, lisans: assets/snd-LISANS.txt) ---------------- */
+  const SNAMES = ['case', 'board', 'cpu', 'ram', 'gpu', 'cooler', 'psu', 'storage', 'remove', 'bad'];
+  let ac = null, master = null, loading = null; const bufs = {};
   function audio() {
     if (ac) return ac;
     try {
-      ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0.55;
-      const comp = ac.createDynamicsCompressor(); master.connect(comp); comp.connect(ac.destination);
-      nbuf = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate); const d = nbuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0.9; master.connect(ac.destination);
+      loading = Promise.all(SNAMES.map(n => fetch(new URL('snd-' + n + '.mp3', SRC)).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+        .then(a => new Promise((ok, no) => ac.decodeAudioData(a, ok, no))).then(b => { bufs[n] = b; }).catch(() => {})));
     } catch (_) { ac = null; }
     return ac;
   }
-  function tone(t, f0, f1, dur, g, type) {
-    const o = ac.createOscillator(), v = ac.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
-    v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(g, t + 0.006); v.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(v); v.connect(master); o.start(t); o.stop(t + dur + 0.02);
+  function play(name) {
+    const s = ac.createBufferSource(); s.buffer = bufs[name]; s.playbackRate.value = 0.97 + Math.random() * 0.06; s.connect(master); s.start();
   }
-  function puff(t, freq, q, dur, g, hp) {
-    const s = ac.createBufferSource(); s.buffer = nbuf; const f = ac.createBiquadFilter(); f.type = hp ? 'highpass' : 'bandpass'; f.frequency.value = freq; f.Q.value = q;
-    const v = ac.createGain(); v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(g, t + 0.004); v.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f); f.connect(v); v.connect(master); s.start(t, Math.random() * 0.2); s.stop(t + dur + 0.02);
-  }
-  const click = (t, f, g) => { puff(t, f * (0.94 + Math.random() * 0.12), 6, 0.05, g); tone(t, f * 0.6, f * 0.35, 0.04, g * 0.35, 'triangle'); };
-  const thud = (t, f, g, d) => { tone(t, f, f * 0.45, d || 0.22, g, 'sine'); puff(t, 260, 0.8, 0.09, g * 0.5); };
-  const SND = {
-    case(t) { thud(t, 95, 0.9, 0.35); puff(t + 0.02, 1400, 0.7, 0.12, 0.12); },
-    board(t) { thud(t, 120, 0.6, 0.2); click(t + 0.08, 2300, 0.45); click(t + 0.15, 2700, 0.35); },
-    cpu(t) { click(t, 3200, 0.5); thud(t + 0.07, 180, 0.28, 0.1); click(t + 0.2, 1900, 0.4); },
-    ram(t) { click(t, 2500, 0.5); click(t + 0.075, 2900, 0.5); thud(t, 220, 0.25, 0.09); },
-    gpu(t) { thud(t, 110, 0.7, 0.28); click(t + 0.12, 2100, 0.55); tone(t + 0.12, 1400, 1100, 0.3, 0.07, 'triangle'); },
-    cooler(t) { for (let i = 0; i < 5; i++) click(t + i * 0.06, 1500 + i * 120, 0.35); thud(t + 0.34, 140, 0.35, 0.14); },
-    psu(t) { thud(t, 70, 1, 0.4); puff(t, 700, 0.6, 0.18, 0.2); },
-    storage(t) { puff(t, 3000, 1.5, 0.12, 0.22, true); click(t + 0.12, 2400, 0.5); },
-    remove(t) { puff(t, 1800, 1, 0.1, 0.2); tone(t, 600, 300, 0.1, 0.12, 'triangle'); },
-    bad(t) { tone(t, 260, 180, 0.16, 0.25, 'square'); }
-  };
   function sfx(name) {
     if (!soundOn) return; const c = audio(); if (!c) return; if (c.state === 'suspended') c.resume();
-    const f = SND[name]; if (f) try { f(c.currentTime + 0.005); } catch (_) {}
+    if (bufs[name]) play(name); else loading.then(() => { if (bufs[name] && soundOn) play(name); });
   }
+  addEventListener('pointerdown', () => audio(), { once: true });
 
   /* ---------------- 3D yükleme (CDN'den three; yüklenemezse liste/denetim yine çalışır) ---------------- */
   const cv = $('#hwCanvas');
   async function init3d() {
     try {
-      const m = await import(new URL('hw-pc.js', SRC).href); builder = new m.PCBuilder(cv); builder.sfx = n => sfx(n === 'gpu' ? 'gpu' : n);
+      const m = await import(new URL('hw-pc.js', SRC).href); builder = new m.PCBuilder(cv); builder.sfx = n => sfx(n);
       $('#hwView').classList.add('ok');
     } catch (err) {
       $('#hwView').classList.add('fail'); $('#hwFail').hidden = false; console.warn('3D yüklenemedi', err);

@@ -1,0 +1,27 @@
+/* GakMaps Donanım: her markaya ayrı görünüm. Renkler ve biçimler temsilîdir; gerçek logo ya da birebir ürün tasarımı değildir. */
+import { hash } from './hw-kit.js';
+
+/* vurgu rengi: her markaya ayrı */
+export const COLOR = {
+  ASUS: '#d6a437', MSI: '#e5333b', Gigabyte: '#2b78e4', 'Gigabyte Aorus': '#ff7a1a', ASRock: '#f0742a', Biostar: '#2fb36b', EVGA: '#8fd14f', Colorful: '#ff4fa3', ECS: '#3fa7a0', NZXT: '#9d8cf0',
+  NVIDIA: '#76b900', AMD: '#ee3b3b', Intel: '#2aa0e8', Entegre: '#7a8ba5', Zotac: '#ffb020', Palit: '#5ee7ff', Gainward: '#c0392b', Inno3D: '#b5e61d', PNY: '#19a974', Galax: '#8e5bff', Manli: '#ff8c42', Sapphire: '#2f8cff', PowerColor: '#ff2d55', XFX: '#e8ebf2', Yeston: '#ffa6d5', Acer: '#7ab800', 'Acer Predator': '#00c2d1', Sparkle: '#4cc9f0', Gunnir: '#b8c0ff',
+  Corsair: '#f2c500', 'Corsair HX': '#ffd84d', Kingston: '#d6313a', 'G.Skill': '#e63030', Crucial: '#2c7be5', Patriot: '#d97706', TeamGroup: '#e8442c', 'Team Group': '#f05a28', 'Team Group Delta': '#22d3ee', ADATA: '#e11d74', XPG: '#ff1f4b', Samsung: '#2d62c8', Hynix: '#f97316', Kingmax: '#38a169', Lexar: '#2563eb', Mushkin: '#84cc16', 'Silicon Power': '#1d9bf0', Apacer: '#10b981', Klevv: '#a78bfa', Transcend: '#dc2626', Micron: '#0ea5e9', Geil: '#eab308', Netac: '#06b6d4', HP: '#0096d6', 'Hewlett Packard': '#3b82c4', Asgard: '#f5d76e', Zadak: '#c084fc', Viper: '#d946ef', Thermaltake: '#e04040',
+  'Western Digital': '#3b82f6', Seagate: '#6ebe4a', SanDisk: '#e11d2e', Toshiba: '#ef4444', Sabrent: '#60a5fa', Solidigm: '#7c3aed', Hikvision: '#d32f2f', Kioxia: '#8b5cf6', Biwin: '#14b8a6', Addlink: '#f43f5e', Fanxiang: '#fb7185', Orico: '#38bdf8', Verbatim: '#f59e0b', Maxtor: '#f87171', Hitachi: '#e2554f', HGST: '#64748b', Gigastone: '#22c55e', Lenovo: '#e2231a', Inland: '#4ade80',
+  'Cooler Master': '#9b5cf6', DeepCool: '#2fd1b9', Noctua: '#c9a46b', 'be quiet!': '#ff8a00', Arctic: '#3b9fe8', Thermalright: '#cbd5e1', Scythe: '#f472b6', 'ID-Cooling': '#34d399', 'Lian Li': '#9aa6b8', 'Lian Li Dynamic': '#c7d2fe', Zalman: '#60a5fa', Phanteks: '#35c6a0', 'Fractal Design': '#e7e5e4', Antec: '#fbbf24', Aerocool: '#fb923c', Cryorig: '#f8fafc', Enermax: '#f43f5e', Xigmatek: '#a3e635', Jonsbo: '#d6d3d1', PCCooler: '#38bdf8', Cougar: '#ff6b00', Montech: '#f97362', Silverstone: '#94a3b8', SilverStone: '#a8b5c7', EK: '#22d3ee', Alphacool: '#4ade80', Raijintek: '#e879f9', Gamdias: '#76ff7a', 'Gamdias Aura': '#ff5cf4', Rampage: '#ff2e2e', Inca: '#00e5ff', Frisby: '#ffe14d', Everest: '#4d8dff', 'Kutu içi': '#9ca3af',
+  Montek: '#f97362', InWin: '#ff4d6d', Hyte: '#f9a8d4', Sama: '#67e8f9', Sharkoon: '#3b82f6', 'Mars Gaming': '#ff3b3b', Redragon: '#dc2626', Kolink: '#facc15', BitFenix: '#fb7185', Bitfenix: '#fb7185', Streacom: '#e5e7eb', NCASE: '#a1a1aa', Darkflash: '#c084fc', Azza: '#2dd4bf', Chieftec: '#60a5fa', Rosewill: '#f87171', Tecware: '#a78bfa', GameMax: '#22c55e', Razer: '#44d62c', Sades: '#38bdf8', Hiper: '#fde047', Tacens: '#f59e0b', Ocypus: '#818cf8', Vinga: '#fb923c', Tronsmart: '#2dd4bf',
+  Seasonic: '#d4a017', 'Seasonic Prime': '#f5c542', FSP: '#ef4444', 'Super Flower': '#f9a8d4', Deepcool: '#2fd1b9', Xilence: '#dc2626', Raidmax: '#f43f5e', Fortron: '#0ea5e9'
+};
+export const colOf = b => COLOR[b] || ('hsl(' + (hash(String(b)) % 360) + ',62%,56%)');
+
+/* kategori başına marka sırası: aynı kategoride iki marka aynı biçimi almaz */
+const L = s => s.split(',');
+const LIST = {
+  cs: L('NZXT,Corsair,Lian Li,Fractal Design,Cooler Master,Phanteks,DeepCool,Thermaltake,Montech,Antec,MSI,be quiet!,Zalman,Aerocool,Gamdias,SilverStone,InWin,Cougar,Jonsbo,Hyte,Sama,Xigmatek,Raijintek,Sharkoon,Mars Gaming,Redragon,Rampage,Everest,Inca,Frisby,Kolink,BitFenix,Streacom,NCASE,Darkflash,Azza,Chieftec,Enermax,Rosewill,Tecware,GameMax,Gigabyte,ASUS,Razer,Lian Li Dynamic,Sades,Hiper,Tacens,Gamdias Aura,Ocypus,Vinga,Tronsmart,Thermalright'),
+  board: L('ASUS,MSI,Gigabyte,ASRock,Biostar,EVGA,Colorful,ECS,NZXT'),
+  gpu: L('ASUS,MSI,Gigabyte,Zotac,Palit,Gainward,Inno3D,PNY,Colorful,Galax,Manli,EVGA,Sapphire,PowerColor,XFX,ASRock,Yeston,Acer,Sparkle,Gunnir,NVIDIA,AMD,Intel,Entegre'),
+  cooler: L('Cooler Master,DeepCool,Noctua,be quiet!,Arctic,Corsair,NZXT,Thermalright,Scythe,ID-Cooling,Lian Li,MSI,Gigabyte,Thermaltake,Zalman,Phanteks,Fractal Design,ASUS,Antec,Aerocool,Cryorig,Enermax,Xigmatek,Jonsbo,PCCooler,Cougar,Montech,Silverstone,EK,Alphacool,Raijintek,Gamdias,Rampage,Inca,Frisby,Everest,Intel,AMD,Kutu içi'),
+  ram: L('Corsair,Kingston,G.Skill,Crucial,Patriot,TeamGroup,ADATA,Samsung,Hynix,Kingmax,Lexar,PNY,Mushkin,Silicon Power,Apacer,XPG,Klevv,Transcend,Micron,Geil,Gigabyte,Colorful,Netac,Acer,HP,Team Group Delta,Asgard,Zadak,Thermaltake,Viper'),
+  storage: L('Samsung,Western Digital,Seagate,Kingston,Crucial,SanDisk,Toshiba,ADATA,Lexar,Sabrent,Corsair,TeamGroup,PNY,Silicon Power,Transcend,Intel,Micron,Solidigm,Gigabyte,MSI,Patriot,Netac,Apacer,Hikvision,HP,Kioxia,Biwin,Addlink,Acer Predator,XPG,Fanxiang,Orico,Verbatim,Team Group,Maxtor,Hitachi,Mushkin,Gigastone,Colorful,Lenovo,ASUS,Zotac,Inland,HGST,Hewlett Packard'),
+  psu: L('Corsair,Seasonic,be quiet!,Cooler Master,MSI,Thermaltake,FSP,Antec,Gigabyte,Enermax,XPG,Deepcool,Super Flower,EVGA,SilverStone,Chieftec,Sharkoon,Cougar,Lian Li,NZXT,ASUS,Fractal Design,Xilence,Rampage,Everest,Inca,Frisby,GameMax,Aerocool,Zalman,Hiper,Raidmax,Thermalright,Phanteks,Montech,Gigabyte Aorus,Corsair HX,Seasonic Prime,Bitfenix,Fortron')
+};
+export function idx(kind, brand) { const i = LIST[kind].indexOf(brand); return i < 0 ? hash(String(brand)) % 997 : i; }
