@@ -15,7 +15,7 @@
   /* ---------- hero ---------- */
   /* 3B video arka planlar; video yuklenemez ya da oynatilamazsa canvas sahnesi kalir */
   var VBASE = (document.currentScript && document.currentScript.src || '').replace(/[^\/]*(\?.*)?$/, '') || '../assets/';
-  var VK = { rain: 1, thunder: 1, hurricane: 1, rainbow: 1 };
+  var VK = { rain: 1, thunder: 1, hurricane: 1, rainbow: 1, fog: 1, snow: 1, blizzard: 1, sleet: 1, slush: 1, freezing: 1, hail: 1, heat: 1, dust: 1, tornado: 1 };
   function videoMake(cv) {
     var v = document.createElement('video');
     v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
@@ -85,11 +85,42 @@
   function minisInit() {
     if (!ES) return;
     var cvs = $$('canvas[data-scene]'); if (!cvs.length) return;
-    if ('IntersectionObserver' in window) io = new IntersectionObserver(function (es) { es.forEach(function (en) { minis.forEach(function (m) { if (m.cv === en.target) m.vis = en.isIntersecting; }); }); }, { rootMargin: '80px' });
+    var canMp4 = !!document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"');
+    var vids = [];
+    if ('IntersectionObserver' in window) {
+      io = new IntersectionObserver(function (es) {
+        es.forEach(function (en) {
+          minis.forEach(function (m) { if (m.cv === en.target) m.vis = en.isIntersecting; });
+          vids.forEach(function (o) {
+            if (o.box !== en.target) return;
+            var v = o.v;
+            if (en.isIntersecting) {
+              if (!v.getAttribute('src')) { v.src = VBASE + 'ev-' + o.k + '.mp4'; v.load(); }
+              if (!reduce) { var p = v.play(); if (p && p.catch) p.catch(function () { }); }
+            } else { try { v.pause(); } catch (e) { } }
+          });
+        });
+      }, { rootMargin: '80px' });
+    }
     cvs.forEach(function (cv) {
-      var mk = ES.make[cv.getAttribute('data-scene')]; if (!mk) return;
-      var m = { cv: cv, ctx: cv.getContext('2d'), mk: mk, sc: null, w: 16, h: 9, t: 0, vis: !io, acc: 1 }; cv.width = 16; cv.height = 9;
-      minis.push(m); if (io) io.observe(cv);
+      var key = cv.getAttribute('data-scene'), mk = ES.make[key]; if (!mk) return;
+      var addCanvas = function () {
+        var m = { cv: cv, ctx: cv.getContext('2d'), mk: mk, sc: null, w: 16, h: 9, t: 0, vis: !io, acc: 1 }; cv.width = 16; cv.height = 9;
+        cv.style.display = ''; minis.push(m); if (io) io.observe(cv);
+      };
+      /* 3B video kart görseli: aynı olayın videosu; yüklenemezse canvas sahnesi kalır */
+      if (canMp4 && VK[key] && io && cv.parentNode) {
+        var box = cv.parentNode, v = document.createElement('video');
+        v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.preload = 'none';
+        v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true'); v.tabIndex = -1;
+        v.poster = VBASE + 'ev-' + key + '.jpg';
+        v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block';
+        cv.style.display = 'none'; box.insertBefore(v, cv.nextSibling);
+        v.onerror = function () { if (v.getAttribute('src')) { try { box.removeChild(v); } catch (e) { } vids = vids.filter(function (o) { return o.v !== v; }); addCanvas(); } };
+        vids.push({ v: v, k: key, box: box }); io.observe(box);
+        return;
+      }
+      addCanvas();
     });
   }
 
