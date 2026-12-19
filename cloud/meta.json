@@ -1,0 +1,28 @@
+{
+ "run": "2026-12-19T17:45Z",
+ "regions": {
+  "gkw": {
+   "valid_utc": "2026-12-19T16:00Z",
+   "bbox_nswe": [
+    70.9897,
+    34.0242,
+    -24.9651,
+    44.9556
+   ],
+   "features": 509,
+   "max_depth_k": 78.1
+  },
+  "gkwme": {
+   "valid_utc": "2026-12-19T16:00Z",
+   "bbox_nswe": [
+    55.9631,
+    12.0086,
+    -17.9802,
+    94.9298
+   ],
+   "features": 738,
+   "max_depth_k": 96.1
+  }
+ },
+ "note": "NOAA GMGSI k\u0131z\u0131l\u00f6tesi uydudan; y\u00fckseklikler yakla\u015f\u0131kt\u0131r (kalibre edilmemi\u015f)."
+}
