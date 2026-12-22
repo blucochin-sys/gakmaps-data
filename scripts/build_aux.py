@@ -50,6 +50,8 @@ GFS_STEPS = EC_STEPS
 GFS_VIS_MAX = 144
 GEFS_STEPS = list(range(0, 121, 3))                                 # 41 adım
 
+HR_BOX = (12.0, 72.0, -25.0, 70.0)                                   # enlem alt/üst, boylam batı/doğu
+
 # alan: (birim, ölçek, ofset, ızgara, kaynak etiketi, beklenen ortalama aralığı, öncelik (büyük = önce kalır))
 FIELDS = {
     "msl":    dict(unit="hPa",  scale=10,  off=0,    grid=0.5, src="ecmwf", mean=(990, 1030),  prio=100),
@@ -78,6 +80,9 @@ FIELDS = {
     # v31: model başlangıcından itibaren toplam yağış (mm) ve toplam kar (cm, 10:1); en düşük öncelik
     "tpacc":  dict(unit="mm",   scale=10,  off=0,    grid=0.25, src="ecmwf", mean=(0, 300),     prio=53),
     "sfacc":  dict(unit="cm",   scale=10,  off=0,    grid=0.25, src="ecmwf", mean=(0, 100),     prio=52),
+    # v35: 9 km (0.1 derece) toplam yağış / kar; yalnız Avrupa-Akdeniz-Orta Doğu kutusu (küresel 0.1 derece Pages sınırını aşar). İstemci küresel 0.25 üstüne bu kutuyu bindirir.
+    "tpaccH": dict(unit="mm",   scale=10,  off=0,    grid=0.1, src="ecmwf", mean=(0, 400),     prio=51, box=HR_BOX),
+    "sfaccH": dict(unit="cm",   scale=10,  off=0,    grid=0.1, src="ecmwf", mean=(0, 150),     prio=50, box=HR_BOX),
 }
 ATTRIB = {
     "ecmwf": "ECMWF IFS 0.25° açık veri (CC BY 4.0)",
@@ -125,7 +130,7 @@ def write_field(out, key, spec, run, grids):
     Path(out).mkdir(parents=True, exist_ok=True)
     (Path(out) / name).write_bytes(data)
     return {"unit": spec["unit"], "scale": spec["scale"], "off": spec["off"], "grid": spec["grid"], "rows": rows, "cols": cols,
-            "minLat": -90.0, "minLon": -180.0, "run": iso(run), "steps": steps, "file": name, "bytes": len(data), "enc": ENC,
+            "minLat": (spec["box"][0] if spec.get("box") else -90.0), "minLon": (spec["box"][2] if spec.get("box") else -180.0), "run": iso(run), "steps": steps, "file": name, "bytes": len(data), "enc": ENC,
             "nan": NAN_Q, "src": ATTRIB[spec["src"]]}
 
 
@@ -235,9 +240,9 @@ def ec_keys_for(step):
     return k
 
 
-def ec_base(root, run, step, stream="oper"):
+def ec_base(root, run, step, stream="oper", res="0p25"):
     d, h = run.strftime("%Y%m%d"), run.strftime("%H")
-    return f"{root}/{d}/{h}z/ifs/0p25/{stream}/{d}{h}0000-{step}h-{stream}-fc"
+    return f"{root}/{d}/{h}z/ifs/{res}/{stream}/{d}{h}0000-{step}h-{stream}-fc"
 
 
 def ec_index(base):
@@ -253,12 +258,12 @@ def ec_index(base):
     return out
 
 
-def ec_fetch(sources, run, step, wanted, stream="oper", table=None):
+def ec_fetch(sources, run, step, wanted, stream="oper", table=None, res="0p25"):
     """-> {anahtar: GRIB iletisi baytları}. Kaynaklar sırayla denenir; eksik isteğe bağlı alanlar atlanır."""
     table = table or EC_WANT
     last = None
     for src in sources:
-        base = ec_base(bg.SOURCES[src], run, step, stream)
+        base = ec_base(bg.SOURCES[src], run, step, stream, res)
         try:
             recs = {}
             for m in ec_index(base):
@@ -443,6 +448,51 @@ def build_ecmwf(run, sources, workers, now):
             log(f"  {i}/{len(steps)} adım ({time.time() - t0:.0f} sn)")
     if len(failed) > len(steps) // 3:
         log(f"ECMWF aux: {len(failed)} adım alınamadı, alanlar atlandı")
+        return {}
+    return res
+
+
+def build_ecmwf_h(run, sources, workers):
+    """v35: ECMWF 0.1 derece (9 km) tp/sf, yalnız HR_BOX kutusu. Her adım için kutuya kırpılmış birikimli alan (mm / cm)."""
+    la0, la1, lo0, lo1 = HR_BOX
+    lat_t = np.round(np.arange(la0, la1 + .05, .1), 6)
+    lon_t = np.round(np.arange(lo0, lo1 + .05, .1), 6)
+    log(f"ECMWF 0.1 derece tp/sf: {iso(run)}, {len(EC_STEPS)} adım, kutu {HR_BOX}")
+
+    def work(s):
+        if s == 0:
+            z = np.zeros((len(lat_t), len(lon_t)), np.float32)
+            return {"tpaccH": z, "sfaccH": z.copy()}, None
+        try:
+            msgs = ec_fetch(sources, run, s, {"tp", "sf"}, res="0p1")
+            out = {}
+            for k, o in (("tp", "tpaccH"), ("sf", "sfaccH")):
+                if k not in msgs:
+                    continue
+                m = be.decode_message(msgs[k])
+                if m["kind"] != "ll":
+                    raise ValueError(f"{k}: düzenli enlem-boylam ızgarası bekleniyordu")
+                v = np.clip(np.asarray(m["values"], dtype=np.float64) * 1000.0, 0, 6000)
+                out[o] = bg.regrid(v, m["lats"], m["lons"], lat_t, lon_t)
+            if not out:
+                raise ValueError("tp/sf yok")
+            return out, None
+        except Exception as e:
+            return None, e
+
+    res = {"tpaccH": {}, "sfaccH": {}}
+    failed, t0 = [], time.time()
+    for i, (s, (f, err)) in enumerate(be.prefetch(work, EC_STEPS, workers, workers * 2), 1):
+        if err is not None:
+            failed.append(s)
+            log(f"  0.1 derece T+{s} alınamadı: {err}")
+            continue
+        for k, a in f.items():
+            res[k][s] = a
+        if i % 10 == 0 or i == len(EC_STEPS):
+            log(f"  0.1 derece {i}/{len(EC_STEPS)} adım ({time.time() - t0:.0f} sn)")
+    if len(failed) > 6 or 240 in failed:                          # birkaç eksik adım istemcide zaman ara değeriyle kapanır; fazlası yayınlanmaz
+        log(f"ECMWF 0.1 derece: {len(failed)} adım eksik, alan atlandı")
         return {}
     return res
 
@@ -769,7 +819,7 @@ def thumb_image(key, grids, field):
     """grids: {adım: dizi}; ilk adımın (en güncel) bölge görüntüsü -> RGB (h, w, 3) float."""
     _, lon0, lon1, lat0, lat1 = TH_JOBS[key]
     g = FIELDS["fdelta" if field == "_feels" else field]["grid"]
-    s0 = sorted(grids)[0]
+    s0 = sorted(grids)[-1] if field in ("tpacc", "sfacc") else sorted(grids)[0]   # v35: birikim T+0'da sıfırdır -> önizleme son adımdan
     src = grids[s0]
     fin = np.isfinite(src)
     fill = float(src[fin].mean()) if fin.any() else 0.0
@@ -865,6 +915,13 @@ def main(argv=None):
                 for k, grids in res.items():
                     if grids:
                         produced[k] = (run, grids)
+                try:
+                    resh = build_ecmwf_h(run, sources, min(a.workers, 3))
+                    for k, grids in resh.items():
+                        if grids:
+                            produced[k] = (run, grids)
+                except Exception:
+                    log("ECMWF 0.1 derece hatası:\n" + traceback.format_exc())
         except Exception:
             log("ECMWF aux hatası:\n" + traceback.format_exc())
 
