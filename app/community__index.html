@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GakMaps Community: Hava Durumu Forumu ve Tartışma Topluluğu</title>
+<meta name="description" content="GakMaps Community: genel tartışma, öneri ve geri bildirim, hata bildirimi, hava olayları, veri ve modeller. GakMaps kullanıcılarının soru sorduğu ve hava durumunu tartıştığı topluluk.">
+<link rel="canonical" href="https://gakmap.online/community/">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta property="og:type" content="website"><meta property="og:site_name" content="GakMaps"><meta property="og:title" content="GakMaps Community"><meta property="og:description" content="GakMaps kullanıcılarının hava durumunu ve haritayı tartıştığı topluluk."><meta property="og:url" content="https://gakmap.online/community/"><meta property="og:image" content="https://gakmap.online/assets/og.jpg">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":"GakMaps Community","url":"https://gakmap.online/community/","inLanguage":"tr","isPartOf":{"@type":"WebSite","name":"GakMaps","url":"https://gakmap.online/"}}</script>
+<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1424;color:#e8eef9;font:15px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
+a{color:#8fb8ff;text-decoration:none}a:hover{text-decoration:underline}
+.top{position:sticky;top:0;z-index:5;background:rgba(11,20,36,.92);backdrop-filter:blur(8px);border-bottom:1px solid rgba(255,255,255,.1)}
+.top .in{max-width:980px;margin:0 auto;padding:12px 18px;display:flex;align-items:center;gap:14px}
+.brand{color:#fff;font-weight:800;font-size:20px;text-decoration:none!important}
+.brand b{color:#6ea8fe;font-weight:800}
+.sp{flex:1}
+.btn{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:8px 16px;font:600 13px system-ui,sans-serif;cursor:pointer}
+.btn:hover{background:rgba(255,255,255,.16)}
+.btn.p{background:#fff;color:#0e1829;border:0}
+.btn:disabled{opacity:.5;cursor:default}
+main{max-width:980px;margin:0 auto;padding:22px 18px 70px}
+h1{font-size:30px;margin:6px 0 4px}h2{font-size:19px;margin:0 0 8px}
+.sub{color:#9fb0c8;margin:0 0 20px}
+.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.cat{display:block;background:#101c31;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:15px 16px;color:#e8eef9;text-decoration:none!important}
+.cat:hover{border-color:#6ea8fe;background:#13233e}
+.cat b{display:block;font-size:16px;color:#fff;margin-bottom:3px}.cat span{color:#9fb0c8;font-size:13.5px}.cat i{font-style:normal;color:#6ea8fe;font-size:12.5px;display:block;margin-top:6px}
+.bar{display:flex;align-items:center;gap:10px;margin:0 0 14px;flex-wrap:wrap}
+.crumb{color:#9fb0c8;font-size:13.5px}
+.list{background:#101c31;border:1px solid rgba(255,255,255,.1);border-radius:14px;overflow:hidden}
+.row{display:flex;gap:12px;align-items:center;padding:13px 16px;border-top:1px solid rgba(255,255,255,.07);color:#e8eef9;text-decoration:none!important;cursor:pointer}
+.row:first-child{border-top:0}.row:hover{background:#13233e}
+.row .t{flex:1;min-width:0}.row .t b{display:block;color:#fff;font-size:15.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .t small{color:#8b98ad}.row .n{min-width:54px;text-align:center;color:#9fb0c8;font-size:12.5px}.row .n b{display:block;color:#fff;font-size:16px}
+.pin{color:#ffcf6e;font-size:12px;margin-right:6px}
+.post{background:#101c31;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:14px 16px;margin:0 0 12px}
+.post .h{display:flex;gap:8px;align-items:center;color:#9fb0c8;font-size:13px;margin-bottom:6px;flex-wrap:wrap}
+.post .h b{color:#fff}.post .b{white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere;color:#e8eef9}
+.post .x{margin-left:auto;background:none;border:0;color:#ff9a9a;cursor:pointer;font-size:12.5px}
+.form{background:#101c31;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:16px;margin:16px 0}
+.form input,.form textarea,.form select{width:100%;padding:11px 13px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;font:14px system-ui,sans-serif;margin-bottom:10px}
+.form textarea{min-height:110px;resize:vertical}.form select option{color:#000}
+.msg{font-size:13px;min-height:18px;color:#ffb4b4}.msg.ok{color:#7ee8a8}
+.note{background:#1a2438;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:12px 14px;color:#cfd8e6;margin:14px 0}
+.empty{padding:26px;text-align:center;color:#9fb0c8}
+.rules{color:#9fb0c8;font-size:13.5px;margin-top:30px}
+footer{margin-top:34px;display:flex;gap:16px;flex-wrap:wrap;font-size:13.5px}
+#authBox{display:none;position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);align-items:center;justify-content:center;padding:14px}
+#authBox .c{width:min(380px,100%);background:#0e1829;border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:22px;position:relative}
+#authBox input{width:100%;padding:11px 13px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;font-size:14px;margin-bottom:9px}
+#authBox .x{position:absolute;right:14px;top:10px;background:none;border:0;color:#fff;font-size:22px;cursor:pointer}
+</style></head><body>
+<div class="top"><div class="in"><a class="brand" href="/">Gak<b>Maps</b></a><a href="/community/" style="color:#cfd8e6;font-weight:700">Community</a><span class="sp"></span><span id="who" style="color:#9fb0c8;font-size:13px"></span><button class="btn" id="authBtn">Giriş yap</button></div></div>
+<main>
+<div id="view">
+<h1>GakMaps Community</h1>
+<p class="sub">GakMaps kullanıcılarının hava durumunu, haritayı ve verileri tartıştığı topluluk. Konuları herkes okuyabilir; yazmak için GakMaps hesabıyla giriş yapman yeterli.</p>
+<div class="cats">
+<a class="cat" href="#c=genel"><b>Genel Tartışma</b><span>GakMaps, hava durumu ve harita üzerine genel konular.</span></a>
+<a class="cat" href="#c=oneri"><b>Öneri ve Geri Bildirim</b><span>Bir önerin ya da isteğin mi var? Buraya yaz.</span></a>
+<a class="cat" href="#c=hata"><b>Hata Bildirimi</b><span>Çalışmayan ya da yanlış görünen bir şey mi buldun?</span></a>
+<a class="cat" href="#c=olaylar"><b>Hava Olayları</b><span>Yağmur, kar, dolu, fırtına: gördüklerini paylaş.</span></a>
+<a class="cat" href="#c=veri"><b>Veri ve Modeller</b><span>ECMWF, GFS, ICON, GKW ve GKW-ME hakkında sorular.</span></a>
+<a class="cat" href="#c=yardim"><b>Yardım</b><span>Haritayı kullanırken takıldığın yerleri sor.</span></a>
+</div>
+<p class="rules">Kurallar: saygılı ol, kişisel bilgi paylaşma, reklam ve spam yapma. Kurallara uymayan konular silinir.</p>
+</div>
+<footer><a href="/">Haritaya dön</a><a href="/gizlilik/">Gizlilik Politikası</a><a href="/sartlar/">Kullanım Şartları</a><a href="/kvkk/">KVKK</a><a href="/cerez-politikasi/">Çerez Politikası</a></footer>
+</main>
+<div id="authBox"><div class="c"><button class="x" id="axX">×</button><h2>GakMaps hesabı</h2>
+<input id="axE" type="email" placeholder="E-posta" autocomplete="email"><input id="axP" type="password" placeholder="Şifre" autocomplete="current-password">
+<button class="btn p" id="axIn" style="width:100%;margin-bottom:8px">Giriş yap</button><button class="btn" id="axG" style="width:100%">Google ile giriş yap</button>
+<div class="msg" id="axM"></div><p style="color:#8b98ad;font-size:12.5px;margin:6px 0 0">Hesabın yoksa <a href="/">ana sayfadan</a> oluşturabilirsin.</p></div></div>
+<script>
+(function(){
+var SB_URL='https://fooomakmkcyunxhhrdus.supabase.co',SB_KEY='sb_publishable_NEdom2JneMddDeDJcerOpA_GQUeGkwd';
+var CATS={genel:['Genel Tartışma','GakMaps, hava durumu ve harita üzerine genel konular.'],oneri:['Öneri ve Geri Bildirim','Bir önerin ya da isteğin mi var? Buraya yaz.'],hata:['Hata Bildirimi','Çalışmayan ya da yanlış görünen bir şey mi buldun?'],olaylar:['Hava Olayları','Yağmur, kar, dolu, fırtına: gördüklerini paylaş.'],veri:['Veri ve Modeller','ECMWF, GFS, ICON, GKW ve GKW-ME hakkında sorular.'],yardim:['Yardım','Haritayı kullanırken takıldığın yerleri sor.']};
+var ADMIN=['blucochin@gmail.com','iletisim@gakweather.online'];
+var sb=null,user=null,view=document.getElementById('view'),home=view.innerHTML;
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function ago(t){var d=(Date.now()-new Date(t).getTime())/1000;if(d<60)return 'az önce';if(d<3600)return Math.floor(d/60)+' dk önce';if(d<86400)return Math.floor(d/3600)+' sa önce';if(d<2592000)return Math.floor(d/86400)+' gün önce';return new Date(t).toLocaleDateString('tr-TR')}
+function nm(){var u=user;if(!u)return '';var m=u.user_metadata||{};return String(m.full_name||m.name||(u.email||'Üye').split('@')[0]).slice(0,40)}
+function isAdmin(){return !!(user&&ADMIN.indexOf(String(user.email||'').toLowerCase())>=0)}
+function load(){return new Promise(function(res,rej){if(window.supabase)return res();var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';s.onload=res;s.onerror=function(){rej(new Error('Bağlantı kurulamadı'))};document.head.appendChild(s)})}
+function head(){$('who').textContent=user?nm():'';$('authBtn').textContent=user?'Çıkış yap':'Giriş yap'}
+function noTable(e){return e&&(e.code==='42P01'||e.code==='PGRST205'||/community_/.test(e.message||''))}
+function setupNote(){return '<div class="note">Community altyapısı henüz etkinleştirilmedi. Kısa süre içinde açılacak.</div>'}
+async function route(){
+  var h=location.hash.replace(/^#/,''),p={};h.split('&').forEach(function(x){var a=x.split('=');if(a[0])p[a[0]]=decodeURIComponent(a[1]||'')});
+  window.scrollTo(0,0);
+  if(p.t)return topic(+p.t);
+  if(p.c&&CATS[p.c])return cat(p.c);
+  document.title='GakMaps Community: Hava Durumu Forumu ve Tartışma Topluluğu';view.innerHTML=home;counts();
+}
+async function counts(){try{await load();if(!sb)return;var r=await sb.from('community_topics').select('cat');if(r.error||!r.data)return;var n={};r.data.forEach(function(x){n[x.cat]=(n[x.cat]||0)+1});document.querySelectorAll('.cat').forEach(function(a){var k=(a.getAttribute('href')||'').split('=')[1];if(k&&!a.querySelector('i')){var i=document.createElement('i');i.textContent=(n[k]||0)+' konu';a.appendChild(i)}})}catch(e){}}
+async function cat(k){
+  document.title=CATS[k][0]+' | GakMaps Community';
+  view.innerHTML='<div class="bar"><a class="crumb" href="#">Community</a><span class="crumb">/</span><span class="crumb">'+esc(CATS[k][0])+'</span><span class="sp"></span><button class="btn p" id="nw">Yeni konu</button></div><h1>'+esc(CATS[k][0])+'</h1><p class="sub">'+esc(CATS[k][1])+'</p><div id="nf"></div><div class="list" id="ls"><div class="empty">Yükleniyor…</div></div>';
+  $('nw').onclick=function(){newForm(k)};
+  try{await load();var r=await sb.from('community_topics').select('id,title,author_name,created_at,last_at,replies,pinned').eq('cat',k).order('pinned',{ascending:false}).order('last_at',{ascending:false}).limit(100);
+    if(r.error){$('ls').outerHTML=noTable(r.error)?setupNote():'<div class="note">Konular yüklenemedi.</div>';return}
+    $('ls').innerHTML=r.data.length?r.data.map(function(t){return '<a class="row" href="#t='+t.id+'"><div class="t"><b>'+(t.pinned?'<span class="pin">SABİT</span>':'')+esc(t.title)+'</b><small>'+esc(t.author_name)+' · '+ago(t.created_at)+'</small></div><div class="n"><b>'+t.replies+'</b>yanıt</div><div class="n"><small>'+ago(t.last_at)+'</small></div></a>'}).join(''):'<div class="empty">Henüz konu yok. İlk konuyu sen aç.</div>'}
+  catch(e){$('ls').innerHTML='<div class="empty">Bağlantı kurulamadı.</div>'}
+}
+function needLogin(){openAuth();return false}
+function newForm(k){
+  if(!user)return needLogin();
+  $('nf').innerHTML='<div class="form"><input id="nt" maxlength="140" placeholder="Konu başlığı"><textarea id="nb" maxlength="5000" placeholder="Mesajın"></textarea><button class="btn p" id="ns">Konuyu aç</button> <button class="btn" id="nc">Vazgeç</button><div class="msg" id="nm"></div></div>';
+  $('nc').onclick=function(){$('nf').innerHTML=''};
+  $('ns').onclick=async function(){var t=$('nt').value.trim(),b=$('nb').value.trim();if(t.length<3||!b){$('nm').textContent='Başlık en az 3 karakter, mesaj boş olamaz.';return}
+    $('ns').disabled=true;var r=await sb.from('community_topics').insert({cat:k,title:t,body:b,author_name:nm()}).select('id').single();
+    if(r.error){$('ns').disabled=false;$('nm').textContent=noTable(r.error)?'Community henüz etkinleştirilmedi.':'Konu açılamadı: '+r.error.message;return}
+    location.hash='t='+r.data.id}
+}
+async function topic(id){
+  view.innerHTML='<div class="empty">Yükleniyor…</div>';
+  try{await load();var r=await sb.from('community_topics').select('*').eq('id',id).single();
+    if(r.error||!r.data){view.innerHTML='<div class="note">Konu bulunamadı. <a href="#">Community ana sayfası</a></div>';return}
+    var t=r.data,ps=await sb.from('community_posts').select('*').eq('topic_id',id).order('created_at',{ascending:true}).limit(500);
+    document.title=t.title+' | GakMaps Community';
+    var can=function(x){return user&&(user.id===x.author_id||isAdmin())};
+    var h='<div class="bar"><a class="crumb" href="#">Community</a><span class="crumb">/</span><a class="crumb" href="#c='+t.cat+'">'+esc(CATS[t.cat]?CATS[t.cat][0]:t.cat)+'</a></div><h1>'+esc(t.title)+'</h1>';
+    h+='<div class="post"><div class="h"><b>'+esc(t.author_name)+'</b><span>'+ago(t.created_at)+'</span>'+(can(t)?'<button class="x" data-del="t">Konuyu sil</button>':'')+(isAdmin()?'<button class="x" style="color:#ffcf6e" data-pin="1">'+(t.pinned?'Sabitlemeyi kaldır':'Sabitle')+'</button>':'')+'</div><div class="b">'+esc(t.body)+'</div></div>';
+    (ps.data||[]).forEach(function(p){h+='<div class="post"><div class="h"><b>'+esc(p.author_name)+'</b><span>'+ago(p.created_at)+'</span>'+(can(p)?'<button class="x" data-del="'+p.id+'">Sil</button>':'')+'</div><div class="b">'+esc(p.body)+'</div></div>'});
+    h+='<div class="form" id="rf">'+(user?'<textarea id="rb" maxlength="5000" placeholder="Yanıtın"></textarea><button class="btn p" id="rs">Yanıtla</button><div class="msg" id="rm"></div>':'<div style="color:#cfd8e6">Yanıt yazmak için giriş yap.</div><button class="btn p" id="rl" style="margin-top:8px">Giriş yap</button>')+'</div>';
+    view.innerHTML=h;
+    if($('rl'))$('rl').onclick=openAuth;
+    if($('rs'))$('rs').onclick=async function(){var b=$('rb').value.trim();if(!b)return;$('rs').disabled=true;var x=await sb.from('community_posts').insert({topic_id:id,body:b,author_name:nm()});if(x.error){$('rs').disabled=false;$('rm').textContent='Yanıt gönderilemedi: '+x.error.message;return}topic(id)};
+    view.querySelectorAll('[data-del]').forEach(function(b){b.onclick=async function(){if(!confirm('Silinsin mi?'))return;var d=b.dataset.del;if(d==='t'){var q=await sb.from('community_topics').delete().eq('id',id);if(!q.error)location.hash='c='+t.cat}else{var q2=await sb.from('community_posts').delete().eq('id',+d);if(!q2.error)topic(id)}}});
+    view.querySelectorAll('[data-pin]').forEach(function(b){b.onclick=async function(){await sb.from('community_topics').update({pinned:!t.pinned}).eq('id',id);topic(id)}});
+  }catch(e){view.innerHTML='<div class="note">Bağlantı kurulamadı.</div>'}
+}
+function openAuth(){$('authBox').style.display='flex'}
+$('axX').onclick=function(){$('authBox').style.display='none'};
+$('axIn').onclick=async function(){$('axM').textContent='';try{await load();var r=await sb.auth.signInWithPassword({email:$('axE').value.trim(),password:$('axP').value});if(r.error){$('axM').textContent='Giriş başarısız: e-posta veya şifre hatalı.';return}user=r.data.user;$('authBox').style.display='none';head();route()}catch(e){$('axM').textContent='Bağlantı kurulamadı.'}};
+$('axG').onclick=async function(){try{await load();await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.href}})}catch(e){$('axM').textContent='Bağlantı kurulamadı.'}};
+$('authBtn').onclick=async function(){if(user){await load();await sb.auth.signOut();user=null;head();route()}else openAuth()};
+window.addEventListener('hashchange',route);
+(async function(){try{await load();sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,detectSessionInUrl:true,autoRefreshToken:true,storageKey:'gk-auth-gak'}});var s=await sb.auth.getSession();if(s.data&&s.data.session)user=s.data.session.user;sb.auth.onAuthStateChange(function(ev,se){user=se?se.user:null;head()})}catch(e){}head();route()})();
+})();
+</script></body></html>
