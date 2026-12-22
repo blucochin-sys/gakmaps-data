@@ -78,11 +78,11 @@ FIELDS = {
     "tcc":    dict(unit="%",    scale=1,   off=0,    grid=1.0, src="ecmwf", mean=(30, 90),     prio=54),
     "cape":   dict(unit="J/kg", scale=1,   off=0,    grid=0.5, src="ecmwf", mean=(5, 1500),    prio=57),
     # v31: model başlangıcından itibaren toplam yağış (mm) ve toplam kar (cm, 10:1); en düşük öncelik
-    "tpacc":  dict(unit="mm",   scale=10,  off=0,    grid=0.25, src="ecmwf", mean=(0, 300),     prio=53),
-    "sfacc":  dict(unit="cm",   scale=10,  off=0,    grid=0.25, src="ecmwf", mean=(0, 100),     prio=52),
+    "tpacc":  dict(unit="mm",   scale=20,  off=0,    grid=0.25, src="ecmwf", mean=(0, 300),     prio=53),
+    "sfacc":  dict(unit="cm",   scale=100,  off=0,    grid=0.25, src="ecmwf", mean=(0, 100),     prio=52),
     # v35: 9 km (0.1 derece) toplam yağış / kar; yalnız Avrupa-Akdeniz-Orta Doğu kutusu (küresel 0.1 derece Pages sınırını aşar). İstemci küresel 0.25 üstüne bu kutuyu bindirir.
-    "tpaccH": dict(unit="mm",   scale=10,  off=0,    grid=0.1, src="ecmwf", mean=(0, 400),     prio=51, box=HR_BOX),
-    "sfaccH": dict(unit="cm",   scale=10,  off=0,    grid=0.1, src="ecmwf", mean=(0, 150),     prio=50, box=HR_BOX),
+    "tpaccH": dict(unit="mm",   scale=20,  off=0,    grid=0.1, src="ecmwf", mean=(0, 400),     prio=51, box=HR_BOX),
+    "sfaccH": dict(unit="cm",   scale=100,  off=0,    grid=0.1, src="ecmwf", mean=(0, 150),     prio=50, box=HR_BOX),
 }
 ATTRIB = {
     "ecmwf": "ECMWF IFS 0.25° açık veri (CC BY 4.0)",
@@ -336,7 +336,7 @@ def ec_step_fields(msgs, step):
     for _k, _o in (("tp", "tpacc"), ("sf", "sfacc")):              # v31: ECMWF tp/sf, T+0'dan beri birikimli (m su eşdeğeri): mm yağış; kar için 1 mm su eşdeğeri = 1 cm kar (10:1)
         if _k in dec:
             try:
-                m = dec[_k]; m["values"] = np.clip(np.asarray(m["values"], dtype=np.float64) * 1000.0, 0, 6000)
+                m = dec[_k]; m["values"] = np.clip(np.asarray(m["values"], dtype=np.float64) * 1000.0, 0, 3000 if _k == "tp" else 600)
                 out[_o] = to_grid(m, FIELDS[_o]["grid"])
             except Exception as e:
                 log(f"  T+{step} {_k}: {e}")
@@ -472,7 +472,7 @@ def build_ecmwf_h(run, sources, workers):
                 m = be.decode_message(msgs[k])
                 if m["kind"] != "ll":
                     raise ValueError(f"{k}: düzenli enlem-boylam ızgarası bekleniyordu")
-                v = np.clip(np.asarray(m["values"], dtype=np.float64) * 1000.0, 0, 6000)
+                v = np.clip(np.asarray(m["values"], dtype=np.float64) * 1000.0, 0, 3000 if k == "tp" else 600)
                 out[o] = bg.regrid(v, m["lats"], m["lons"], lat_t, lon_t)
             if not out:
                 raise ValueError("tp/sf yok")
