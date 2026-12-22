@@ -1,0 +1,40 @@
+name: Deneme 0.1 derece alanlar
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 0.1 derece dizinindeki alanlar
+        run: |
+          python3 - <<'PY'
+          import urllib.request, json, datetime as dt
+          roots = {"aws": "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com", "ecmwf": "https://data.ecmwf.int/forecasts"}
+          now = dt.datetime.utcnow()
+          for back in range(0, 4):
+              for hh in (12, 0):
+                  t = (now - dt.timedelta(days=back)).replace(hour=hh, minute=0, second=0, microsecond=0)
+                  if t > now: continue
+                  d = t.strftime("%Y%m%d"); h = t.strftime("%H")
+                  for name, root in roots.items():
+                      for step in (24, 120):
+                          for kind in ("fc-sfc", "fc"):
+                              u = f"{root}/{d}/{h}z/ifs/0p1/oper/{d}{h}0000-{step}h-oper-{kind}.index"
+                              try:
+                                  raw = urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "gakmaps"}), timeout=30).read().decode()
+                              except Exception as e:
+                                  print("yok", u, getattr(e, "code", e)); continue
+                              rows = [json.loads(x) for x in raw.splitlines() if x.strip()]
+                              print("VAR", u, len(rows))
+                              print(sorted(set((r.get("param"), r.get("levtype"), r.get("type")) for r in rows)))
+                              for r in rows:
+                                  if r.get("param") in ("tp", "sf", "10u", "10fg", "msl"):
+                                      print(r.get("param"), r.get("_length"), r.get("step"))
+                              raise SystemExit
+          PY
