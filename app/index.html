@@ -8122,10 +8122,10 @@ const AUXL = {
   cape: { mode: 8, f: ['cape'], title: 'Konvektif enerji (CAPE)', q: 'jkg', st: { min: 0, max: 4000, sqrt: true },
     ramp: [[0, 40, 60, 150], [100, 40, 150, 200], [300, 60, 200, 120], [800, 240, 220, 60], [1500, 245, 140, 40], [2500, 225, 50, 60], [4000, 170, 40, 160]],
     al: v => v < 50 ? 0 : clamp(.35 + v / 2000 * .5, .35, .88), ticks: [100, 300, 800, 1500, 2500, 4000], note: 'En kararsız CAPE (J/kg): fırtına ve sağanak için atmosferdeki yükselme enerjisi. 1000 üstü güçlü, 2500 üstü çok güçlü konveksiyon demektir.' },
-  tprec: { mode: 8, f: ['tpacc'], title: 'Toplam yağış', q: 'rain', st: { min: 0, max: 800, sqrt: true },
+  tprec: { mode: 8, f: ['tpacc'], hi: 'tpaccH', title: 'Toplam yağış', q: 'rain', st: { min: 0, max: 800, sqrt: true },
     ramp: [[0, 40, 60, 150], [1, 90, 170, 255], [5, 40, 120, 240], [10, 30, 180, 170], [25, 90, 215, 100], [50, 230, 225, 60], [100, 250, 150, 40], [200, 235, 70, 50], [400, 200, 40, 130], [800, 150, 50, 200]],
     al: v => v < .15 ? 0 : clamp(.5 + v / 60 * .38, .5, .88), ticks: [1, 5, 10, 25, 50, 100, 200, 400], note: 'Model başlangıcından seçilen zamana kadar biriken toplam yağış (mm).' },
-  tsnow: { mode: 8, f: ['sfacc'], title: 'Toplam kar', q: 'snow', st: { min: 0, max: 150, sqrt: true },
+  tsnow: { mode: 8, f: ['sfacc'], hi: 'sfaccH', title: 'Toplam kar', q: 'snow', st: { min: 0, max: 150, sqrt: true },
     ramp: [[0, 60, 80, 170], [.2, 196, 214, 255], [1, 120, 160, 255], [2, 64, 112, 244], [5, 48, 168, 238], [10, 46, 204, 172], [20, 128, 216, 76], [35, 242, 226, 60], [50, 250, 160, 42], [75, 236, 60, 60], [100, 208, 52, 190], [150, 255, 236, 255]],
     al: v => v < .1 ? 0 : clamp(.5 + v / 30 * .38, .5, .88), ticks: [1, 5, 10, 20, 35, 50, 100], note: 'Model başlangıcından seçilen zamana kadar biriken toplam kar (cm, 10:1 oranıyla).' },
   z850: { mode: 8, f: ['z850'], title: '850 hPa jeopotansiyel yükseklik', q: 'dam', st: { min: 110, max: 165 },
@@ -8312,6 +8312,34 @@ async function auxBuild(layer, ms) {
     }
   }
   if (L.mul) { const o = new Float32Array(vals.length); for (let i = 0; i < o.length; i++) o[i] = vals[i] * L.mul; vals = o; }
+  if (L.hi && man.fields[L.hi] && man.fields[L.hi].run === man.fields[keys[0]].run && !(navigator.deviceMemory && navigator.deviceMemory <= 2)) {
+    try {   // v35: 9 km (0,1°) bölgesel alan küresel 0,25° alanın üstüne bindirilir (kutu kenarında yumuşak geçiş)
+      const fh = await auxFieldAt(L.hi, ms, false), H = fh.f, g = .1, R = 1801, C = 3601, out = new Float32Array(R * C);
+      const G = fa.f, g0 = G.grid, GC = G.cols, GR = G.rows, A = fa.arr, B = fh.arr;
+      const x0 = new Int32Array(C), xw = new Float32Array(C);
+      for (let c = 0; c < C; c++) { const x = (c * g) / g0; let i = Math.floor(x); if (i > GC - 2) i = GC - 2; x0[c] = i; xw[c] = x - i; }
+      const la0 = H.minLat, la1 = H.minLat + (H.rows - 1) * H.grid, lo0 = H.minLon, lo1 = H.minLon + (H.cols - 1) * H.grid, FE = 1.5;
+      for (let r = 0; r < R; r++) {
+        const lat = -90 + r * g, y = (lat + 90) / g0; let j = Math.floor(y); if (j > GR - 2) j = GR - 2; const fy = y - j, ra = j * GC, rb = ra + GC, o = r * C;
+        const inLat = lat >= la0 && lat <= la1, wl = inLat ? Math.min(1, (lat - la0) / FE, (la1 - lat) / FE) : 0;
+        for (let c = 0; c < C; c++) {
+          const i = x0[c], fx = xw[c];
+          const a = A[ra + i], b = A[ra + i + 1], d = A[rb + i], e = A[rb + i + 1];
+          let v = (a === a && b === b && d === d && e === e) ? (a * (1 - fx) + b * fx) * (1 - fy) + (d * (1 - fx) + e * fx) * fy : NaN;
+          if (inLat) {
+            const lon = -180 + c * g;
+            if (lon >= lo0 && lon <= lo1) {
+              const hv = B[Math.round((lat - la0) / H.grid) * H.cols + Math.round((lon - lo0) / H.grid)];
+              if (hv === hv) { const w = Math.max(0, Math.min(wl, (lon - lo0) / FE, (lo1 - lon) / FE)), ww = w > 1 ? 1 : w; v = (v === v) ? v * (1 - ww) + hv * ww : hv; }
+            }
+          }
+          out[o + c] = v;
+        }
+      }
+      const f2 = Object.assign({}, G, { grid: g, rows: R, cols: C, src: (G.src || '') + ' · 9 km (0,1°) bölgesel alan' });
+      return { grid: auxGridObj(layer, out, f2, tag + '|h'), f: f2, off: fa.off };
+    } catch (e) { console.warn('0,1° alan:', e && e.message || e); }
+  }
   const res = { grid: auxGridObj(layer, vals, fa.f, tag), f: fa.f, off: fa.off };
   if (L.iso) res.iso = { vals: fa.arr, rows: fa.f.rows, cols: fa.f.cols, g: fa.f.grid };
   if (L.isoFrom) { try { const im = await auxFieldAt(L.isoFrom, ms, false); res.iso = { vals: im.arr, rows: im.f.rows, cols: im.f.cols, g: im.f.grid }; } catch (_) {} }

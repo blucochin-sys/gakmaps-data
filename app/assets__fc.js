@@ -306,7 +306,7 @@ async function pick(x) {
   const my = ++loadSeq;
   $('#fcEmpty')?.setAttribute('hidden', ''); $('#fcRes').hidden = false;
   $('#fcRes').innerHTML = `<div class="fc-load"><span class="spin"></span>${E(x.name)} için tahmin hazırlanıyor…</div>`;
-  document.title = MODE === 'sene' ? `${x.name} Gelecek Sene Hava Ortalamaları | GakMaps` : `${x.name} ${DAYS} Günlük Hava Durumu | GakMaps`;
+  document.title = MODE === 'sene' ? `${x.name} Gelecek Sene Hava Ortalamaları | GakMaps` : `${x.name} ${G7 ? 7 : DAYS} Günlük Hava Durumu | GakMaps`;
   try {
     if (MODE === 'sene') { const r = await renderYear(x); if (my !== loadSeq) return; return r; }
     const tz = tzOf(x.lat, x.lon);
