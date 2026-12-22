@@ -242,7 +242,7 @@ def ec_keys_for(step):
 
 def ec_base(root, run, step, stream="oper", res="0p25"):
     d, h = run.strftime("%Y%m%d"), run.strftime("%H")
-    return f"{root}/{d}/{h}z/ifs/{res}/{stream}/{d}{h}0000-{step}h-{stream}-fc"
+    return f"{root}/{d}/{h}z/ifs/{res}/{stream}/{d}{h}0000-{step}h-{stream}-fc" + ("-sfc" if res == "0p1" else "")   # 0.1 derece dosyaları -sfc ekiyle adlandırılır
 
 
 def ec_index(base):
