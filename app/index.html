@@ -7612,6 +7612,10 @@ function renderHomeV12() {
     ${item('anim', 'film', 'Animasyon Modu', 'Alanı kırp, hız seç, video üret')}
     ${item('privacy', 'list', 'Gizlilik Politikası', 'Verilerin nasıl kullanıldığı')}
     ${item('terms', 'list', 'Kullanım Şartları', 'Hizmet koşulları')}
+    ${item('sales', 'list', 'Mesafeli Satış Sözleşmesi', 'Ön bilgilendirme ve satış koşulları')}
+    ${item('refund', 'list', 'İptal ve İade', '14 gün iade, abonelik iptali')}
+    ${item('kvkk', 'list', 'KVKK Aydınlatma Metni', 'Kişisel verilerin korunması')}
+    ${item('cookie', 'list', 'Çerez Politikası', 'Çerez ve yerel depolama')}
     </div>`;
   try { buildQuickTiles(); } catch (e) { console.warn('Hızlı katmanlar:', e?.message || e); }
 }
@@ -7785,6 +7789,10 @@ function handleMenuAct(act, el) {
     case 'anim': closeMenu(); gkAnimOpen(); break;
     case 'privacy': closeMenu(); window.open('/gizlilik/', '_blank', 'noopener'); break;
     case 'terms': closeMenu(); window.open('/sartlar/', '_blank', 'noopener'); break;
+    case 'sales': closeMenu(); window.open('/mesafeli-satis/', '_blank', 'noopener'); break;
+    case 'refund': closeMenu(); window.open('/iade-politikasi/', '_blank', 'noopener'); break;
+    case 'kvkk': closeMenu(); window.open('/kvkk/', '_blank', 'noopener'); break;
+    case 'cookie': closeMenu(); window.open('/cerez-politikasi/', '_blank', 'noopener'); break;
     case 'forum': window.open('https://www.gakweather.online/forum', '_blank', 'noopener'); break;
     case 'cmode': settings.countryMode = el.dataset.m === 'manual' ? 'manual' : 'direct'; saveSettings(); renderCountriesView(); break;
     case 'country': goCountry(+el.dataset.i); break;
