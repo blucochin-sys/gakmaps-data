@@ -3750,9 +3750,11 @@ void main() {
   float D = s;   // v35: 3 saatlik toplam (mm); kar ve sulu karda cm
   if (uMode == 0) {
     float rat = clamp(7. - tc, 6., 18.);
-    if (ty == 3) D = rain * 3. * rat / 10.;
-    else if (ty == 2) D = max(sw * 3., rain * 3. * .5) * min(rat, 8.) / 10.;
-    else D = rain * 3.;
+    // v35: tür sınırında renk sıçraması (kar/sulu kar "lekesi") olmasın: mm / cm geçişi frac ile sürekli karıştırılır
+    float dRain = rain * 3., dSleet = max(sw * 3., rain * 3. * .5) * min(rat, 8.) / 10., dSnow = rain * 3. * rat / 10.;
+    float wSl = smoothstep(${(PT.mix - .12).toFixed(2)}, ${(PT.sleet + .12).toFixed(2)}, frac);
+    float wSn = smoothstep(${(PT.snow - .2).toFixed(2)}, ${(PT.snow + .05).toFixed(2)}, frac) * (1. - smoothstep(${PT.snowTmax.toFixed(1)}, ${(PT.snowTmax + 1.5).toFixed(1)}, tc));
+    D = mix(mix(dRain, dSleet, wSl), dSnow, wSn);
     D = sqrt(max(D, 0.));
   }
   float t;
@@ -8124,10 +8126,10 @@ const AUXL = {
     al: v => v < 50 ? 0 : clamp(.35 + v / 2000 * .5, .35, .88), ticks: [100, 300, 800, 1500, 2500, 4000], note: 'En kararsız CAPE (J/kg): fırtına ve sağanak için atmosferdeki yükselme enerjisi. 1000 üstü güçlü, 2500 üstü çok güçlü konveksiyon demektir.' },
   tprec: { mode: 8, f: ['tpacc'], hi: 'tpaccH', title: 'Toplam yağış', q: 'rain', st: { min: 0, max: 800, sqrt: true },
     ramp: [[0, 40, 60, 150], [1, 90, 170, 255], [5, 40, 120, 240], [10, 30, 180, 170], [25, 90, 215, 100], [50, 230, 225, 60], [100, 250, 150, 40], [200, 235, 70, 50], [400, 200, 40, 130], [800, 150, 50, 200]],
-    al: v => v < .15 ? 0 : clamp(.5 + v / 60 * .38, .5, .88), ticks: [1, 5, 10, 25, 50, 100, 200, 400], note: 'Model başlangıcından seçilen zamana kadar biriken toplam yağış (mm).' },
+    al: v => v < .04 ? 0 : clamp(.5 + v / 60 * .38, .5, .88) * Math.min(1, v / .5), ticks: [1, 5, 10, 25, 50, 100, 200, 400], note: 'Model başlangıcından seçilen zamana kadar biriken toplam yağış (mm).' },
   tsnow: { mode: 8, f: ['sfacc'], hi: 'sfaccH', title: 'Toplam kar', q: 'snow', st: { min: 0, max: 150, sqrt: true },
     ramp: [[0, 60, 80, 170], [.2, 196, 214, 255], [1, 120, 160, 255], [2, 64, 112, 244], [5, 48, 168, 238], [10, 46, 204, 172], [20, 128, 216, 76], [35, 242, 226, 60], [50, 250, 160, 42], [75, 236, 60, 60], [100, 208, 52, 190], [150, 255, 236, 255]],
-    al: v => v < .1 ? 0 : clamp(.5 + v / 30 * .38, .5, .88), ticks: [1, 5, 10, 20, 35, 50, 100], note: 'Model başlangıcından seçilen zamana kadar biriken toplam kar (cm, 10:1 oranıyla).' },
+    al: v => v < .02 ? 0 : clamp(.5 + v / 30 * .38, .5, .88) * Math.min(1, v / .3), ticks: [1, 5, 10, 20, 35, 50, 100], note: 'Model başlangıcından seçilen zamana kadar biriken toplam kar (cm, 10:1 oranıyla).' },
   z850: { mode: 8, f: ['z850'], title: '850 hPa jeopotansiyel yükseklik', q: 'dam', st: { min: 110, max: 165 },
     ramp: [[110, 90, 40, 140], [125, 60, 90, 200], [137, 70, 170, 200], [145, 170, 215, 120], [152, 245, 200, 70], [158, 235, 120, 60], [165, 200, 50, 70]],
     al: () => .8, ticks: [120, 130, 140, 150, 160], note: '850 hPa basınç yüzeyinin yüksekliği (dekametre). Düşük değerler soğuk alçak basınç, yüksek değerler sıcak yüksek basınç alanıdır.' },
