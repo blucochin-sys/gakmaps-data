@@ -1,0 +1,37 @@
+name: Canli takip
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: live
+  cancel-in-progress: true
+
+jobs:
+  topla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/live_collect.py
+          sparse-checkout-cone-mode: false
+      - name: Topla ve yaz
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AISSTREAM_KEY: ${{ secrets.AISSTREAM_KEY }}
+        run: |
+          URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          mkdir -p dal
+          if git ls-remote --exit-code --heads "$URL" live-data >/dev/null 2>&1; then git clone -q --depth 1 --branch live-data "$URL" dal && rm -rf dal/.git; fi
+          [ -n "$AISSTREAM_KEY" ] && pip install -q websockets
+          python3 scripts/live_collect.py dal
+          cd dal && git init -q -b live-data
+          git config user.name "gakmaps-live" && git config user.email "obs@users.noreply.github.com"
+          git add -A && git commit -q -m "live $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q --force "$URL" live-data

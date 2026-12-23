@@ -1,0 +1,64 @@
+name: Ek modeller ve 9 km
+
+# Ana yayindan bagimsiz: Pages'e dokunmaz, 4 is ayni anda calisir, sonuc model-data dalina yazilir.
+on:
+  schedule:
+    - cron: '50 1,8,13,20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: models
+  cancel-in-progress: false
+
+jobs:
+  uret:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        parca: [hr, cur, gem, fmi]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q numpy eccodes
+      - run: python scripts/build_models.py --only ${{ matrix.parca }} --out out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m-${{ matrix.parca }}
+          path: out
+          retention-days: 1
+          compression-level: 1
+
+  yaz:
+    needs: uret
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: m-*
+          path: yeni
+      - name: Dala yaz
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          mkdir -p dal
+          if git ls-remote --exit-code --heads "$URL" model-data >/dev/null 2>&1; then
+            git clone -q --depth 1 --branch model-data "$URL" dal && rm -rf dal/.git
+          fi
+          ls yeni || true
+          for p in hr cur gem fmi; do
+            if [ -f yeni/m-$p/$p/manifest.json ]; then rm -rf dal/$p; cp -r yeni/m-$p/$p dal/$p; echo "$p yenilendi"; else echo "$p: onceki veri kaliyor"; fi
+          done
+          cd dal && du -sm * && git init -q -b model-data
+          git config user.name "gakmaps-model" && git config user.email "obs@users.noreply.github.com"
+          git add -A && git commit -q -m "model $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q --force "$URL" model-data

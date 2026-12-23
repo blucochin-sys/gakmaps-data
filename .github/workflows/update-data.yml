@@ -6,7 +6,7 @@ on:
   workflow_dispatch:               # Actions sekmesinden elle başlatma
   push:
     branches: [main]
-    paths: ["scripts/**", "!scripts/build_aux.py", ".github/workflows/**", "!.github/workflows/aux-test.yml", "!.github/workflows/app-fast.yml"]
+    paths: ["scripts/**", "!scripts/build_aux.py", "!scripts/build_models.py", "!scripts/live_collect.py", ".github/workflows/**", "!.github/workflows/aux-test.yml", "!.github/workflows/app-fast.yml", "!.github/workflows/models.yml", "!.github/workflows/live.yml", "!.github/workflows/probe-hr.yml"]
 
 permissions:
   contents: read
@@ -50,7 +50,11 @@ jobs:
         run: |
           FORCE=""
           if [ "${{ github.event_name }}" != "schedule" ] || [ "${{ steps.plan.outputs.extra_new }}" = "true" ]; then FORCE="--force"; fi
+          # Ek katmanlar aynı anda arka planda üretilir (toplam süre yarıya iner); yeni çalıştırma yoksa durdurulur.
+          python scripts/build_aux.py --out /tmp/auxout --max-aux-mb 175 > /tmp/aux.log 2>&1 &
+          echo $! > /tmp/aux.pid
           python scripts/build_grib.py --out site --deployed-url "$DEPLOYED_URL" $FORCE
+          grep -q "changed=true" "$GITHUB_OUTPUT" || kill "$(cat /tmp/aux.pid)" 2>/dev/null || true
 
       # Site her seferinde sıfırdan kurulur: yayın yapılıyorsa GFS ve ICON da yeniden üretilir.
       # İkisi de isteğe bağlıdır: biri başarısız olursa ECMWF yine yayınlanır, uygulama o modeli gizler.
@@ -81,7 +85,11 @@ jobs:
         if: steps.build.outputs.changed == 'true'
         continue-on-error: true
         timeout-minutes: 40
-        run: python scripts/build_aux.py --site-root site --max-aux-mb 175 --max-site-mb 1500
+        run: |
+          while kill -0 "$(cat /tmp/aux.pid)" 2>/dev/null; do sleep 5; done
+          cat /tmp/aux.log || true
+          if [ -f /tmp/auxout/manifest.json ]; then rm -rf site/aux; mv /tmp/auxout site/aux
+          else python scripts/build_aux.py --site-root site --max-aux-mb 175 --max-site-mb 1500; fi
 
       # v35: GKW / GKW-ME artık bu hatta üretilmez; bağımsız gözlem ürünü obs-collect.yml ile saatlik obs-data dalına yazılır.
 
