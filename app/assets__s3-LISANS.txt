@@ -1,0 +1,5 @@
+Canlı 3B sahne: üçüncü taraf bileşenler
+- three.js 0.170: MIT, © three.js authors
+- Ağaç geometrileri, yaprak, kabuk, çim ve toprak dokuları: ez-tree (@dgreenheck/ez-tree), MIT, © 2024 Daniel Greenheck. Kabuk dokuları: Poly Haven (CC0) ve TextureCan.
+- s3-pop.bin (yerleşim nüfusları): GeoNames, CC BY 4.0, https://www.geonames.org/ (all-the-cities paketinden derlendi; konumlar yuvarlandı)
+Diğer bütün geometri ve dokular GakMaps için kodla üretilmiştir.

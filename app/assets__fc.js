@@ -1,6 +1,6 @@
 /* GakMaps 15/30 günlük hava durumu, gelecek sene ortalamaları sayfaları (v20).
    Veri: kendi hattımızdan model serileri (series/<ecmwf|gfs|icon>/…), konum arama: Photon (OpenStreetMap), ölçülü iklim: NASA POWER (kamu malı).
-   Arka plan: assets/fc-bg.js (tarayıcıda çizilen animasyonlu vektörel arka plan; video dosyası değildir). */
+   Arka plan: assets/s3.js (canlı 3B sahne); WebGL2 yoksa ya da cihaz yavaşsa assets/fc-bg.js (2B çizim). */
 const $ = (s, r = document) => r.querySelector(s);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const MODE = document.body.dataset.mode || '15';                        // '15' | '30' | 'sene'
@@ -50,11 +50,18 @@ export function classify(d) {
 const KIND_TR = { gunesli: 'Gün boyu açık', parcali: 'Parçalı bulutlu', cokbulutlu: 'Çok bulutlu', bulutlu: 'Bulutlu', kara: 'Kapalı, kara bulutlu', yagmur: 'Yağmur', saganak: 'Sağanak yağmur', firtina: 'Gök gürültülü fırtına olası', ruzgarli: 'Rüzgarlı', cokruzgarli: 'Çok rüzgarlı', karlakarisik: 'Karla karışık yağmur', sulukar: 'Sulu kar', kar: 'Kar yağışı', donanyagmur: 'Donan yağmur olası', yagisayaz: 'Yağış, gece ayaz', buztaneleri: 'Buz taneleri' };
 
 /* ---------------- bölge sınıflandırma (arka plan dosyasıyla aynı kural; sahne yüklenmese de ad için gerekir) ---------------- */
-let scene = null, sceneMod = null;
+let scene = null, sceneMod = null, tour = null;
 async function loadScene() {
   try {
     sceneMod = await import(new URL('fc-bg.js', import.meta.url).href);
-    scene = new sceneMod.FcBg($('#fcCanvas'));
+    await sceneMod.loadPop().catch(e => console.warn('Nüfus tablosu yüklenemedi', e));
+    const flat = () => { scene?.destroy(); const old = $('#fcCanvas'), cv = old.cloneNode(false); cv.style.opacity = ''; old.replaceWith(cv); scene = new sceneMod.FcBg(cv); tour = null; document.body.classList.remove('geziyor', 'sahne3b'); $('#fcGez')?.remove(); $('#fcSen')?.remove(); applyScene(); };
+    try {
+      const m3 = await import(new URL('s3.js', import.meta.url).href), ui = await import(new URL('s3-ui.js', import.meta.url).href);
+      scene = new m3.Scene3D($('#fcCanvas')); scene.onFail = w => { console.warn('3B sahne kapatıldı:', w); tour?.exit(); flat(); };
+      tour = new ui.Tour(scene, { toast, restore: applyScene, night: h => { const p = cur?.place, r = cur?.rows[sel]; return p && r ? isNightAt(p.lat, p.lon, r.key, cur.tz, h) : h < 6 || h > 19; } });
+      document.body.classList.add('sahne3b');
+    } catch (e) { console.warn('3B sahne açılamadı, çizim arka plana geçildi', e); scene = null; flat(); }
     document.body.classList.add('scene-ok');
     return true;
   } catch (e) {
@@ -368,7 +375,7 @@ function render() {
     </li>`;
   }).join('');
     const nm = bgPref.night || 'auto', nL = nm === 'auto' ? 'Gece/gündüz: otomatik' : nm === 'day' ? 'Gündüz' : 'Gece';
-  const head = `<section class="fc-head"><div class="nm"><h2>${flag(c.place.cc)}${E(c.place.name)}</h2><p>${E(c.place.sub || '')}</p></div><div class="tg"><button type="button" id="fcNight" title="Gece / gündüz: otomatik, gündüz, gece">${nL}</button></div></section><div id="fcHrs"></div>`;
+  const head = `<section class="fc-head"><div class="nm"><h2>${flag(c.place.cc)}${E(c.place.name)}</h2><p>${E(c.place.sub || '')}</p></div><div class="tg"><button type="button" id="fcNight" title="Gece / gündüz: otomatik, gündüz, gece">${nL}</button>${tour ? '<button type="button" id="fcGez">Şehirde Gez</button><button type="button" id="fcSen">Senaryo</button>' : ''}</div></section><div id="fcHrs"></div>`;
   const lockCard = locked ? `<div class="fc-lock"><b>16-30. günler Premium'a özel</b><span>İlk 15 gün modelden gelir ve herkese açıktır. 16-30. günler son 10 yılın aynı tarih normallerinden hesaplanır; tahmin değildir. Premium'u bu cihazda 7 gün ücretsiz deneyebilirsin (ödeme yok).</span><button type="button" id="fcTrial">7 gün ücretsiz dene</button></div>` : '';
   root.innerHTML = head + `<ul class="fc-list" id="fcList">${list}</ul>${lockCard}
     <div id="fcDetail" class="fc-detail"></div>
@@ -376,6 +383,7 @@ function render() {
   $('#fcList').addEventListener('click', ev => { const li = ev.target.closest('.fc-day[data-i]'); if (li) choose(+li.dataset.i); });
   $('#fcList').addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { const li = ev.target.closest('.fc-day[data-i]'); if (li) { ev.preventDefault(); choose(+li.dataset.i); } } });
   $('#fcNight')?.addEventListener('click', () => { const o = ['auto', 'day', 'night'], i = (o.indexOf(bgPref.night || 'auto') + 1) % 3; bgPref.night = o[i]; saveBg(); toast('Gece / gündüz: ' + NIGHT_LBL[o[i]]); $('#fcNight').textContent = o[i] === 'auto' ? 'Gece/gündüz: otomatik' : NIGHT_LBL[o[i]]; applyScene(); });
+  $('#fcGez')?.addEventListener('click', () => { tour?.open(false); if (tour?.on) toast(matchMedia('(pointer:coarse)').matches ? 'Çubukla yürü, ekranı sürükleyerek bak' : 'WASD ile yürü, fareyle bak, Shift ile koş, Esc ile çık'); }); $('#fcSen')?.addEventListener('click', () => tour?.open(true));
   $('#fcTrial')?.addEventListener('click', () => { if (startTrial()) { toast('Deneme başladı: 7 gün.'); render(); } else toast('Deneme daha önce kullanılmış. Premium için GakMaps menüsüne bak.'); });
   detail(); applyScene();
 }
@@ -463,6 +471,7 @@ function envFor(p) {
 }
 /* Konumun gerçek çevresine göre sahne: veri yoksa su çizilmez */
 function envScene(si, e) {
+  if (si.big) { const w = sceneMod.waterOf(si.big.name); if (w !== undefined) return { s: si.s, big: si.big, water: w }; }
   let s = si.s; const big = si.big; if (!e) return { s, big, water: null };
   if (s === 'buyuksehir') return { s, big, water: e.coastF ? 'sea' : e.river ? 'river' : e.lake >= 5 ? 'lake' : null };
   const town = ['sehir', 'kent', 'kasaba', 'koy'].includes(s); let water = null;
@@ -473,14 +482,14 @@ function envScene(si, e) {
   return { s, big, water };
 }
 function applyScene() {
-  if (!scene || !cur) return; const r = cur.rows[sel]; if (!r || r.none) return;
+  if (!scene || !cur || tour?.on) return; const r = cur.rows[sel]; if (!r || r.none) return;
   const p = cur.place, reg = sceneMod.regionOf(p.lat, p.lon, p.name), off = cur.tz * 3600e3;
   const h = hourly(r).find(x => new Date(x.ms + off).getUTCHours() === selH);
   let kind = h ? hourKind(r, h) : r.kind;
   const hour = selH != null ? selH : 14, nm = bgPref.night || 'auto';
   const night = nm === 'night' ? true : nm === 'day' ? false : isNightAt(p.lat, p.lon, r.key, cur.tz, hour);
   const d = envScene(settleInfo(reg), envFor(p)), settle = d.s, big = d.big;
-  scene.set({ kind, night, settle, big, water: d.water, name: p.name, lat: p.lat, lon: p.lon, cc: p.cc || '', region: reg, wind: h && Number.isFinite(h.w) ? h.w : r.wmax, gust: h && Number.isFinite(h.g) ? h.g : r.gmax, tempC: h ? h.t : (r.tmax + r.tmin) / 2, snowCm: r.snow, robot: bgPref.robot !== false });
+  scene.set({ kind, night, settle, big, water: d.water, name: p.name, lat: p.lat, lon: p.lon, cc: p.cc || '', region: reg, wind: h && Number.isFinite(h.w) ? h.w : r.wmax, gust: h && Number.isFinite(h.g) ? h.g : r.gmax, tempC: h ? h.t : (r.tmax + r.tmin) / 2, snowCm: r.snow, hour, doy: Math.floor((r.key * 864e5 - Date.UTC(new Date(r.key * 864e5).getUTCFullYear(), 0, 0)) / 864e5), robot: bgPref.robot !== false });
 }
 window.GAK_AI_URL = 'https://gvfwxpxvufdvsfylimio.supabase.co/functions/v1/gak-ai';   // Kitos uç noktası (ana sayfadakiyle aynı)
 function setRobot(on) {
@@ -503,9 +512,9 @@ function openKitos() {
   p.classList.add('on');
 }
 function setupRobot() {
-  const cv = $('#fcCanvas'); if (!cv) return;
-  const free = t => t === cv || t === document.body || t === document.documentElement || t.classList?.contains('fc-wrap') || t.classList?.contains('fc-shade');
-  addEventListener('pointermove', ev => { cv.style.cursor = scene && free(ev.target) && scene.robotHit(ev.clientX, ev.clientY) ? 'pointer' : ''; document.body.style.cursor = cv.style.cursor; });
+  if (!$('#fcCanvas')) return;
+  const free = t => t.id === 'fcCanvas' || t === document.body || t === document.documentElement || t.classList?.contains('fc-wrap') || t.classList?.contains('fc-shade');
+  addEventListener('pointermove', ev => { const cv = $('#fcCanvas'); cv.style.cursor = scene && free(ev.target) && scene.robotHit(ev.clientX, ev.clientY) ? 'pointer' : ''; document.body.style.cursor = cv.style.cursor; });
   addEventListener('click', ev => { if (scene && free(ev.target) && scene.robotHit(ev.clientX, ev.clientY)) openKitos(); });
   const chip = document.createElement('button'); chip.type = 'button'; chip.id = 'fcKchip'; chip.textContent = 'Kitos'; chip.setAttribute('aria-label', 'Kitos yapay zekâyı aç'); chip.addEventListener('click', openKitos); document.body.appendChild(chip);
 }

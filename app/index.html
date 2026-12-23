@@ -1058,7 +1058,7 @@ body.rtl #menuPanel img.fl{margin-right:0;margin-left:8px}
 #gkwNews .bt .pri{background:var(--grad);border:0;color:#fff}
 .mbtn.gkw{border-color:rgba(45,212,255,.45)}
 body:not(.gkw-live) .mbtn.gkw{display:none}
-.mbtn.gkw b.nw{font-size:9.5px;padding:1px 6px;border-radius:999px;background:var(--grad);color:#fff;margin-left:2px}
+.mbtn b.nw{font-size:9.5px;padding:1px 6px;border-radius:999px;background:var(--grad);color:#fff;margin-left:2px}
 
 /* v32: deniz katmanları (dalga, ölü dalga, deniz suyu sıcaklığı) açıkken uydu/altlık kontrastı */
 body.sea-layer .base-tiles { filter: brightness(.78) saturate(.82); }
@@ -1132,6 +1132,8 @@ body.sea-layer .label-tiles, body.sea-layer .leaflet-marker-pane, body.sea-layer
     <button class="mbtn on" data-model="ecmwf" data-tip="ECMWF IFS — kendi veri hattımız (GRIB2), 15 gün, kota yok" title="ECMWF IFS — kendi veri hattımız (GRIB2), 15 gün, kota yok">ECMWF <small>15 gün<span class="hm"> · kendi veri</span></small></button>
     <button class="mbtn" data-model="gfs" data-tip="NOAA GFS — kendi veri hattımız (GRIB2), 15 gün, kota yok" title="NOAA GFS — kendi veri hattımız (GRIB2), 15 gün, kota yok">GFS <small>15 gün<span class="hm"> · NOAA</span></small></button>
     <button class="mbtn" data-model="icon" data-tip="DWD ICON — kendi veri hattımız (GRIB2), 5-7 gün, kota yok" title="DWD ICON — kendi veri hattımız (GRIB2), 5-7 gün, kota yok">ICON <small>5-7 gün<span class="hm"> · DWD</span></small></button>
+    <button class="mbtn" data-model="gem" data-tip="ECCC GEM (Kanada): 10 gün, küresel" title="ECCC GEM (Kanada): 10 gün, küresel">GEM <b class="nw">YENİ</b><small>10 gün<span class="hm"> · Kanada</span></small></button>
+    <button class="mbtn" data-model="fmi" data-tip="FMI HARMONIE (Finlandiya): 2,5 gün, Kuzey Avrupa" title="FMI HARMONIE (Finlandiya): 2,5 gün, Kuzey Avrupa">FMI <b class="nw">YENİ</b><small>2,5 gün<span class="hm"> · K. Avrupa</span></small></button>
     <button class="mbtn gkw" data-model="gkw" data-gkw="gkw" title="GKW — GakMaps yerli tahmin ürünü: Avrupa ve Avrupa kıyıları">GKW <b class="nw">YENİ</b><small><span class="hm">Avrupa</span></small></button>
     <button class="mbtn gkw" data-model="gkwme" data-gkw="gkwme" title="GKW-ME — GakMaps yerli tahmin ürünü: Orta Doğu ve Kuzey Afrika">GKW-ME <b class="nw">YENİ</b><small><span class="hm">Orta Doğu</span></small></button>
     <span id="modelHint">Tahmin modelini değiştir</span>
@@ -1224,10 +1226,12 @@ const GRIB_SETS = {
   ecmwf: { dir: '',      label: 'ECMWF IFS', credit: 'ECMWF IFS' },
   gfs:   { dir: 'gfs/',  label: 'NOAA GFS',  credit: 'NOAA GFS' },
   icon:  { dir: 'icon/', label: 'DWD ICON',  credit: 'DWD ICON' },
+  gem:   { dir: 'https://raw.githubusercontent.com/blucochin-sys/gakmaps-data/model-data/gem/', label: 'ECCC GEM', credit: 'ECCC GEM' },
+  fmi:   { dir: 'https://raw.githubusercontent.com/blucochin-sys/gakmaps-data/model-data/fmi/', label: 'FMI HARMONIE', credit: 'FMI HARMONIE' },
   gkw:   { dir: 'https://raw.githubusercontent.com/blucochin-sys/gakmaps-data/obs-data/gkw/',   label: 'GKW 9 km',    credit: 'GKW (GakMaps)' },        // v29: GakMaps bölgesel ürünü (Avrupa)
   gkwme: { dir: 'https://raw.githubusercontent.com/blucochin-sys/gakmaps-data/obs-data/gkwme/', label: 'GKW-ME 9 km', credit: 'GKW-ME (GakMaps)' }      // v29: Orta Doğu, Kuzey Afrika, Türk dünyası
 };
-const MODEL_LABEL = { ecmwf: 'ECMWF IFS', gfs: 'NOAA GFS', icon: 'DWD ICON', gkw: 'GKW 9 km', gkwme: 'GKW-ME 9 km' };
+const MODEL_LABEL = { ecmwf: 'ECMWF IFS', gfs: 'NOAA GFS', icon: 'DWD ICON', gem: 'ECCC GEM', fmi: 'FMI HARMONIE', gkw: 'GKW 9 km', gkwme: 'GKW-ME 9 km' };
 const GSET_KEY = 'gakmaps:gset';
 function readGset() { try { const k = localStorage.getItem(GSET_KEY); if (k && GRIB_SETS[k]) return k; } catch (_) {} return 'ecmwf'; }
 const SVG_ICON_PATHS = {
@@ -1413,6 +1417,13 @@ function ensureOfflineBase() {
    aynı karede jumpTo ile izler: #glbase (dolgular, hava katmanının altında) ve #glover (sınır, kıyı, Türkçe yazılar; hava katmanının üstünde).
    Hata olursa (WebGL/stil yok) eski Esri karoları ve çizgi katmanı olduğu gibi kalır. Kapatmak için adrese ?gl=0 ekle. */
 const GLB = { on: false, maps: [], styleUrl: 'https://tiles.openfreemap.org/styles/dark' };
+/* Harita dünyanın üst/alt kenarından taşamaz. Taşarsa MapLibre altlığı kendi sınırında durur, hava katmanı ise kaymaya devam ederdi (veri kıyıdan ayrılıyordu). */
+function poleClamp() {
+  const c = map.getCenter(), z = map.getZoom(), W = 256 * Math.pow(2, z), h = map.getSize().y / 2, y = map.project(c, z).y;
+  const y1 = W <= 2 * h ? W / 2 : Math.max(h, Math.min(W - h, y));
+  if (Math.abs(y1 - y) > .5 && !map.__pc) { map.__pc = 1; try { map.panBy([0, y1 - y], { animate: false }); } finally { map.__pc = 0; } return map.getCenter(); }
+  return c;
+}
 function glbApply() {
   try { const el = map && map.getContainer(); if (!el) return; const bi = window.__baseIdx | 0; el.classList.toggle('glb-on', !!(GLB.on && (bi === 0 || bi === 4))); el.classList.toggle('glb-ov', !!(GLB.on && bi === 5)); try { const m = GLB.maps && GLB.maps[0]; if (m && m.getLayer('gk-hill')) m.setPaintProperty('gk-hill', 'hillshade-exaggeration', bi === 4 ? ['interpolate', ['linear'], ['zoom'], 0, .3, 3, .65, 7, .95] : ['interpolate', ['linear'], ['zoom'], 0, 0, 2, .12, 5, .45, 9, .85, 12, 1]); } catch (_) {} } catch (_) {}
 }
@@ -1461,7 +1472,7 @@ async function initGLBase() {
       } catch (_) {}
     };
     try { map.on('movestart', () => { map.__mv = 1; seamMask(); }); map.on('moveend', () => { map.__mv = 0; seamMask(); }); } catch (_) {}
-    const sync = () => { seamMask(); try { const c = map.getCenter(), z = map.getZoom() - 1; for (const m of GLB.maps) { const ct = m.getContainer(), cv = m.getCanvas(); if (ct.clientWidth && (parseInt(cv.style.width) !== ct.clientWidth || parseInt(cv.style.height) !== ct.clientHeight)) m.resize(); m.jumpTo({ center: [c.lng, c.lat], zoom: z }); if (m.redraw) m.redraw(); } } catch (_) {} }; // redraw: ayni karede senkron cizim, kayma olmaz
+    const sync = () => { seamMask(); try { const c = poleClamp(), z = map.getZoom() - 1; for (const m of GLB.maps) { const ct = m.getContainer(), cv = m.getCanvas(); if (ct.clientWidth && (parseInt(cv.style.width) !== ct.clientWidth || parseInt(cv.style.height) !== ct.clientHeight)) m.resize(); m.jumpTo({ center: [c.lng, c.lat], zoom: z }); if (m.redraw) m.redraw(); } } catch (_) {} }; // redraw: ayni karede senkron cizim, kayma olmaz
     map.on('move zoom viewreset moveend zoomend', sync);
     map.on('resize', () => { for (const m of GLB.maps) m.resize(); sync(); });
     window.addEventListener('resize', () => { for (const m of GLB.maps) m.resize(); sync(); });
@@ -1475,7 +1486,7 @@ async function initGLBase() {
     });
     go.on('style.load', () => {
       for (const l of overLayers) {
-        if (isSym(l)) { try { go.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:tr'], ['get', 'name']]); go.setPaintProperty(l.id, 'text-color', '#f1f5fb'); go.setPaintProperty(l.id, 'text-halo-color', 'rgba(5,9,18,1)'); go.setPaintProperty(l.id, 'text-halo-width', 2.1); go.setPaintProperty(l.id, 'text-halo-blur', .25); go.setLayoutProperty(l.id, 'text-padding', 14); } catch (_) {} }
+        if (isSym(l)) { try { go.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:tr'], ['get', 'name']]); go.setPaintProperty(l.id, 'text-color', '#f1f5fb'); go.setPaintProperty(l.id, 'text-halo-color', 'rgba(5,9,18,1)'); go.setPaintProperty(l.id, 'text-halo-width', 2.1); go.setPaintProperty(l.id, 'text-halo-blur', .25); go.setLayoutProperty(l.id, 'text-padding', 14); if (/^place/.test(l.id)) { go.setLayoutProperty(l.id, 'text-anchor', 'center'); go.setLayoutProperty(l.id, 'text-offset', [0, 0]); go.setLayoutProperty(l.id, 'text-justify', 'center'); if (l.layout && l.layout['icon-image']) go.setLayoutProperty(l.id, 'icon-image', ''); } } catch (_) {} }   // stil, z8'de çapayı soldan ortaya çeviriyordu: Ankara/İstanbul yazısı yakınlaşınca kayıyordu
         if (/^boundary_country/.test(l.id)) { try { go.setPaintProperty(l.id, 'line-color', '#ffffff'); go.setPaintProperty(l.id, 'line-opacity', .72); } catch (_) {} }
         if (l.id === 'boundary_state') { try { go.setPaintProperty(l.id, 'line-color', '#ffffff'); go.setPaintProperty(l.id, 'line-opacity', .3); } catch (_) {} }
         if (l.id === 'gk-coast') { try { go.setPaintProperty(l.id, 'line-opacity', .7); } catch (_) {} }
@@ -1498,7 +1509,7 @@ function initMap() {
     scrollWheelZoom: false,
     touchZoom: false,
     maxBounds: [[-85, -540], [85, 540]],
-    maxBoundsViscosity: 0.8,
+    maxBoundsViscosity: 1,
     worldCopyJump: true,
     preferCanvas: true
   });
@@ -1640,6 +1651,7 @@ function initMap() {
   // Türkiye'yi başlangıçta olabildiğince geniş ama arayüz kontrollerine taşmadan göster.
   turkeyBoundaryLayer = makeTurkeyBoundary(TURKEY_GEOJSON).addTo(map);
   worldLines = new WorldLinesLayer().addTo(map);
+  hiBind();
   { const sb = window.__setBase; window.__setBase = i => { sb(i); glbApply(); }; }
   initGLBase();
   pickBindMove();
@@ -2085,22 +2097,31 @@ function gribTimeText(iso) {
   } catch (_) { return ''; }
 }
 function gribSetOfKey(key) { return gribSetOfFile(String(key || '').split('|')[1] || ''); }   // ızgara anahtarından model
-function gribSetOfFile(file) { const f = String(file || ''); return f.includes('/obs-data/gkwme/') ? 'gkwme' : f.includes('/obs-data/gkw/') ? 'gkw' : f.startsWith('gfs/') ? 'gfs' : f.startsWith('icon/') ? 'icon' : 'ecmwf'; }
+function gribSetOfFile(file) { const f = String(file || ''); return f.includes('/model-data/gem/') ? 'gem' : f.includes('/model-data/fmi/') ? 'fmi' : f.includes('/obs-data/gkwme/') ? 'gkwme' : f.includes('/obs-data/gkw/') ? 'gkw' : f.startsWith('gfs/') ? 'gfs' : f.startsWith('icon/') ? 'icon' : 'ecmwf'; }
 async function gribFetchJson(rel, opt = {}) {
   const order = GRIB_BASES.map((b, i) => GRIB_BASES[(i + gribBaseIdx) % GRIB_BASES.length]);
   let lastError = null;
   const absUrl = /^https:\/\//.test(rel);                                   // v35: GKW saatlik bağımsız ürün (obs-data dalı) mutlak adresten alınır
-  for (const base of (absUrl ? [''] : order)) {
+  const waits = opt.once ? [0] : [0, 1200, 3500, 9000];
+  for (const wt of waits) {
+  if (wt) await new Promise(r => setTimeout(r, wt * (.8 + Math.random() * .5)));
+  let retry = false;
+  const list = absUrl ? ['', '#cdn'] : order;
+  for (const base0 of list) {
+    let base = base0, relx = rel;
+    if (base0 === '#cdn') { const m = /^https:\/\/raw\.githubusercontent\.com\/([^/]+\/[^/]+)\/([^/]+)\/(.+)$/.exec(rel); if (!m) continue; base = ''; relx = 'https://cdn.jsdelivr.net/gh/' + m[1] + '@' + m[2] + '/' + m[3]; }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), opt.timeout || 30000);
     try {
-      const response = await fetch(base + rel, { cache: opt.cache || 'default', signal: controller.signal });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const response = await fetch(base + relx, { cache: opt.cache || 'default', signal: controller.signal });
+      if (!response.ok) { if (response.status === 429 || response.status >= 500 || response.status === 403) retry = true; throw new Error(`HTTP ${response.status}`); }
       const json = opt.buf ? await response.arrayBuffer() : await response.json();
-      gribBaseIdx = GRIB_BASES.indexOf(base);
+      if (!absUrl) gribBaseIdx = Math.max(0, GRIB_BASES.indexOf(base));
       return json;
-    } catch (e) { lastError = e; }
+    } catch (e) { lastError = e; if (e && e.name === 'TypeError') retry = true; }
     finally { clearTimeout(timer); }
+  }
+  if (!retry) break;                                                      // 404 gibi kalıcı hatada boşuna bekleme
   }
   throw lastError || new Error('ağ hatası');
 }
@@ -2134,6 +2155,7 @@ function refreshGribFromServer(set) {
       const m = await gribFetchJson(dir + 'manifest.json', { cache: 'no-cache', timeout: 20000 });
       if (!m || !Array.isArray(m.steps) || !m.steps.length) throw new Error('manifest boş');
       if (dir) for (const e of m.steps) if (!String(e.file).startsWith(dir)) e.file = dir + e.file;
+      if (dir) for (const k of ['t025', 'r025']) if (m[k] && m[k].steps) for (const q of Object.keys(m[k].steps)) m[k].steps[q] = dir + m[k].steps[q];
       const old = gribManifests[set];
       if (!old || old.run !== m.run) for (const k of [...gribStepCache.keys()]) if (gribSetOfFile(k) === set) gribStepCache.delete(k);
       gribManifests[set] = m; ok = true;
@@ -2238,6 +2260,7 @@ function applyGribItem(item, pick) {
   if (state.layer === 'snow') snowPrepare(item.grid);
   if (state.layer === 'temp') tfinePrepare();
   if (state.layer === 'rain') rfinePrepare();
+  try { hiPrepare(); } catch (_) {}
   if (AUXL[state.layer] && AUXL[state.layer].derive === 'feels') auxPrepare(true);
   if (forecastLayer && map?.hasLayer(forecastLayer)) forecastLayer.redraw();
   updateLegend(); updateWindParticles();
@@ -2281,7 +2304,7 @@ function blendGribItems(ia, ib, bl, pick) {
   } else if (ta.direction) typed.direction = ta.direction;
   const near = w < .5 ? ia : ib, iso = new Date(Date.parse(ia.grid.valid || ia.raw.validTime) + bl.m * 60000).toISOString();
   const grid = { ...near.grid, typed, valid: iso, key: near.grid.key + '|b' + bl.m };
-  return { grid, raw: { ...near.raw, validTime: iso }, blend: { w, m: bl.m, aStep: ia.raw.stepHours, bStep: ib.raw.stepHours } };
+  return { grid, raw: { ...near.raw, validTime: iso, __bl: { a: String(ia.raw.stepHours), b: String(ib.raw.stepHours), w, m: bl.m } }, blend: { w, m: bl.m, aStep: ia.raw.stepHours, bStep: ib.raw.stepHours } };
 }
 async function loadGribBlend(pick) {
   const seq = ++gribLoadSeq, bl = pick.blend, set = gribSetOfFile(pick.entry.file), key = bl.a.file + '|' + bl.b.file + '|' + bl.m;
@@ -2313,7 +2336,11 @@ async function loadGribPick(pick) {
     if (seq === gribLoadSeq && set === state.gset) applyGribItem(item, pick);
   } catch (error) {
     console.warn(`${GRIB_SETS[set].label} adımı yüklenemedi:`, error?.message || error);
-    if (seq === gribLoadSeq && !pick._retry) { pick._retry = 1; setTimeout(() => { if (seq === gribLoadSeq && set === state.gset) loadGribPick(pick); }, 2500); }   // v16: geçici ağ hatasında bir kez daha dene
+    if (seq === gribLoadSeq && (pick._retry | 0) < 5) {                      // geçici ağ / sunucu sınırı: sessizce yeniden dene; eski veri ekranda kalır, uyarı yalnız uzun kesintide çıkar
+      const nr = pick._retry = (pick._retry | 0) + 1;
+      setTimeout(() => { if (seq === gribLoadSeq && set === state.gset) loadGribPick(pick); }, Math.min(30000, 3000 * nr));
+      if (nr <= 3 && getCurrentDenseGrid()) return;
+    }
     if (seq === gribLoadSeq && set === state.gset) {
       const shown = denseWeatherGrid ? gribSetOfKey(gribActiveKey) : null;           // ekranda şu an hangi modelin verisi var?
       if (shown && shown !== set) {                                                  // yeni modelin adımı gelmedi: gösterilene dön
@@ -2680,6 +2707,7 @@ function bmOpen3(a) {
   return e;
 }
 function bmFetch(e) {
+  if (!BM.url) { e.st = 2; e.t = 8e15; BM.bad++; return Promise.resolve(); }   // karo kaynağı kaldırıldı: adres boşken kendi siteye /6/27/43 gibi yüzlerce 404 isteği gidiyordu (Rate Limit)
   return fetch(BM.url + e.z + '/' + e.y + '/' + e.x, { mode: 'cors' })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
     .then(b => createImageBitmap(b))
@@ -3550,8 +3578,12 @@ uniform float uDpr, uDpp;  // cihaz oranı, piksel başına derece
 uniform float uLon0, uMy0, uInvSq, uAlpha;
 uniform vec4 uGrid;        // lonStep, latStep, gridRef, xBase
 uniform ivec3 uSize;       // sütun, satır, bayraklar (1: sarma, 2: mercator)
-uniform vec2 uPatOff, uPatOff2;
-uniform float uCell, uCell2;
+uniform vec2 uPO[2];        // desen kaymaları (yakın düzey, komşu düzey); haritaya kilitli
+uniform vec2 uPC;           // aynı sırayla hücre boyu (px)
+uniform vec2 uPW;           // iki düzeyin ağırlığı
+uniform sampler2D uHi;      // 9 km kutu: sqrt(yağış), sqrt(kar), sıcaklık
+uniform vec4 uHiG;          // batı boylamı, güney enlemi, adım, ağırlık (0 = kapalı)
+uniform ivec2 uHiS;
 uniform sampler2D uMask;
 uniform int uUseMask;      // 0 yok, 1 yalnızca kara, 2 yalnızca deniz (altlık karolarından)
 uniform vec2 uMaskOff;     // v12: görünür alanın maske dokusundaki kaydırması (px)
@@ -3601,6 +3633,23 @@ float patD(int ty, vec2 p, vec2 id) {
   if (ty == 5) return abs(length(p) - 2.9) - .7;
   return min(abs(dropD((p + vec2(2.4, -.2)) * .8) / .8) - .72, flakeD(p - vec2(4.9, 2.4), 1.8));            // v13: donan yağmur = içi boş damla + küçük kar kristali
 }
+vec4 hiSample(float lonOff, float mY) {
+  if (uHiG.w <= 0.) return vec4(0.);
+  float x = mod(uLon0 + lonOff - uHiG.x, 360.) / uHiG.z, y = (degrees(atan(sinh(radians(mY)))) - uHiG.y) / uHiG.z;
+  float C = float(uHiS.x - 1), R = float(uHiS.y - 1);
+  if (x > C || y < 0. || y > R) return vec4(0.);
+  int c0 = min(uHiS.x - 2, int(floor(x))), r0 = min(uHiS.y - 2, int(floor(y)));
+  float fx = x - float(c0), fy = y - float(r0);
+  vec4 wx = vec4(mk(1. + fx), mk(fx), mk(1. - fx), mk(2. - fx)), wy = vec4(mk(1. + fy), mk(fy), mk(1. - fy), mk(2. - fy));
+  vec3 a = vec3(0.), lo = vec3(1e9), hi = vec3(-1e9);
+  for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {
+    vec3 t = texelFetch(uHi, ivec2(clamp(c0 + i - 1, 0, uHiS.x - 1), clamp(r0 + j - 1, 0, uHiS.y - 1)), 0).rgb;
+    a += t * wx[i] * wy[j];
+    if (i > 0 && i < 3 && j > 0 && j < 3) { lo = min(lo, t); hi = max(hi, t); }
+  }
+  float w = smoothstep(0., 1.5, min(min(x, C - x), min(y, R - y)) * uHiG.z) * uHiG.w;
+  return vec4(clamp(a, lo, hi), w);
+}
 vec4 coarseSample(float lonOff, float mY) {
   float x = mod(uGrid.w + lonOff, 360.) / uGrid.x;
   bool wrap = (uSize.z & 1) != 0, merc = (uSize.z & 2) != 0;
@@ -3624,6 +3673,19 @@ vec4 coarseSample(float lonOff, float mY) {
     acc += wy[j] * row;
   }
   return acc;
+}
+/* yağış örneği: 0,25° alan (taşmasız keskin çekirdek) + varsa 9 km kutu. Renk ve simge aynı örnekten çıkar. */
+vec4 rainSample(float lonOff, float mY) {
+  vec4 a = max(coarseSample(lonOff, mY), vec4(0., 0., -200., 0.));
+  float x = mod(uGrid.w + lonOff, 360.) / uGrid.x, y = (uSize.z & 2) != 0 ? (mY - uGrid.z) / uGrid.y : (degrees(atan(sinh(radians(mY)))) - uGrid.z) / uGrid.y;
+  if (y >= 0. && y <= float(uSize.y - 1) && x <= float(uSize.x - 1)) {
+    int c0 = min(uSize.x - 2, int(floor(x))), r0 = min(uSize.y - 2, int(floor(y)));
+    vec4 a0 = texelFetch(uData, ivec2(c0, r0), 0), a1 = texelFetch(uData, ivec2(c0 + 1, r0), 0), a2 = texelFetch(uData, ivec2(c0, r0 + 1), 0), a3 = texelFetch(uData, ivec2(c0 + 1, r0 + 1), 0);
+    a = clamp(a, min(min(a0, a1), min(a2, a3)), max(max(a0, a1), max(a2, a3)));
+  }
+  vec4 h = hiSample(lonOff, mY);
+  a.rgb = mix(a.rgb, h.rgb, h.w);
+  return a;
 }
 vec4 nearestSample(float lonOff, float mY) {
   float x = mod(uGrid.w + lonOff, 360.) / uGrid.x;
@@ -3700,6 +3762,8 @@ void main() {
   vec4 acc = vec4(0.);
   if (uMode == 9) {
     acc = ptypeSample(lonOff, mY);
+  } else if (uMode == 0) {
+    acc = rainSample(lonOff, mY);
   } else if (uMode >= 6 && uHRon == 1) {
     acc = hrSample(lonOff, mY);
     if (acc.g < .5) { oc = vec4(0.); return; }
@@ -3725,9 +3789,10 @@ void main() {
     for (int i = 0; i < 4; i++) row += wx[i] * texelFetch(uData, ivec2(cc[i], rr[j]), 0);
     acc += wy[j] * row;
   }
-  if (uMode == 8) {   // v35: Catmull-Rom taşmasını (halka/boşluk) önle: değer 4 komşu hücrenin aralığında kalsın
+  if (uMode == 8 || uMode == 4) {   // v35: Catmull-Rom taşmasını (halka/boşluk) önle: değer 4 komşu hücrenin aralığında kalsın
     vec4 a0 = texelFetch(uData, ivec2(c0, r0), 0), a1 = texelFetch(uData, ivec2(c0 + 1, r0), 0), a2 = texelFetch(uData, ivec2(c0, r0 + 1), 0), a3 = texelFetch(uData, ivec2(c0 + 1, r0 + 1), 0);
     acc = clamp(acc, min(min(a0, a1), min(a2, a3)), max(max(a0, a1), max(a2, a3)));
+    if (uMode == 4) { vec4 h = hiSample(lonOff, mY); acc.r = mix(acc.r, h.b, h.w); }
   }
   }
   float s = max(acc.r, 0.);
@@ -3749,12 +3814,10 @@ void main() {
   }
   float D = s;   // v35: 3 saatlik toplam (mm); kar ve sulu karda cm
   if (uMode == 0) {
-    float rat = clamp(7. - tc, 6., 18.);
-    // v35: tür sınırında renk sıçraması (kar/sulu kar "lekesi") olmasın: mm / cm geçişi frac ile sürekli karıştırılır
-    float dRain = rain * 3., dSleet = max(sw * 3., rain * 3. * .5) * min(rat, 8.) / 10., dSnow = rain * 3. * rat / 10.;
-    float wSl = smoothstep(${(PT.mix - .12).toFixed(2)}, ${(PT.sleet + .12).toFixed(2)}, frac);
-    float wSn = smoothstep(${(PT.snow - .2).toFixed(2)}, ${(PT.snow + .05).toFixed(2)}, frac) * (1. - smoothstep(${PT.snowTmax.toFixed(1)}, ${(PT.snowTmax + 1.5).toFixed(1)}, tc));
-    D = mix(mix(dRain, dSleet, wSl), dSnow, wSn);
+    // yağmur mm, kar cm: 10:1 oranında sayı aynı kaldığı için renk yağmurdan kara kesintisiz geçer; soğudukça (< -3 °C) kar kabarır
+    float rat = clamp(10. + (-3. - tc) * .8, 10., 18.) / 10.;
+    float wSn = smoothstep(${(PT.snow - .2).toFixed(2)}, ${(PT.snow + .05).toFixed(2)}, frac);
+    D = rain * 3. * mix(1., rat, wSn);
     D = sqrt(max(D, 0.));
   }
   float t;
@@ -3795,35 +3858,25 @@ void main() {
   if (uMode == 9) col.a *= smoothstep(.3, .75, acc.b);
   vec3 base = col.rgb * col.a;
   float a = col.a;
-  if (ty > 0) {
-    int gt = ty; bool snowG = ty == 3;
-    {   // hücre merkezindeki türe göre tek simge türü: önce kar ızgarası, sonra ana ızgara
-      vec2 qB = (css + uPatOff2) / uCell2; qB.x += mod(floor(qB.y), 2.) * .5;
-      vec2 idB = floor(qB); float oB = mod(idB.y, 2.) * .5;
-      vec2 cB = ((idB + .5) - vec2(oB, 0.)) * uCell2 - uPatOff2;
-      int tB = ptyOf(coarseSample(cB.x * uDpp, uMy0 - cB.y * uDpp));
-      if (tB == 3) { gt = 3; snowG = true; }
-      else {
-        vec2 qA = (css + uPatOff) / uCell; qA.x += mod(floor(qA.y), 2.) * .5;
-        vec2 idA = floor(qA); float oA = mod(idA.y, 2.) * .5;
-        vec2 cA = ((idA + .5) - vec2(oA, 0.)) * uCell - uPatOff;
-        gt = ptyOf(coarseSample(cA.x * uDpp, uMy0 - cA.y * uDpp)); snowG = false;
-        if (gt == 3) gt = 2;
-      }
-    }
-    float cellT = snowG ? uCell2 : uCell;                 // v11n: kar simgeleri daha sık
-    vec2 q = (css + (snowG ? uPatOff2 : uPatOff)) / cellT;
-    q.x += mod(floor(q.y), 2.) * .5;                       // şaşırtmalı (tuğla) dizilim
-    vec2 id = floor(q);
-    vec2 p = (fract(q) - .5) * cellT;
-    float sc = mix(.82, 1.18, smoothstep(.15, 4., rain));  // şiddet arttıkça işaret büyür
-    float d = gt > 0 ? patD(gt, p / sc, id) * sc : 1e3;
-    float cov = clamp(.5 - d * uDpr, 0., 1.);
-    vec3 tint = gt == 4 ? vec3(1., .87, .97) : gt == 5 ? vec3(1., .95, .75) : gt == 6 ? vec3(.79, 1., .96) : vec3(1.);
+  if (uMode == 0) {   // simgeler haritaya kilitli iki düzeyli ızgarada: yakınlaşırken yer değiştirmez, düzeyler birbirine yumuşak geçer
     float gate = smoothstep(.12, .45, col.a);
-    float pa = cov * gate * (gt == 3 ? .8 : .66);
-    base = base * (1. - pa) + tint * pa;
-    a = a * (1. - pa) + pa;
+    if (gate > 0.) for (int l = 0; l < 2; l++) {
+      float lw = uPW[l]; if (lw < .01) continue;
+      vec2 o = uPO[l]; float k = uPC[l];                     // bütün türler aynı ızgarada: tür sınırında simge yarım kesilmez
+      vec2 q = (css + o) / k; q.x += mod(floor(q.y), 2.) * .5;
+      vec2 id = floor(q), cn = ((id + .5) - vec2(mod(id.y, 2.) * .5, 0.)) * k - o;
+      vec4 sc4 = rainSample(cn.x * uDpp, uMy0 - cn.y * uDpp);
+      int gt = ptyOf(sc4);
+      if (gt == 0) continue;
+      float rc = sc4.r * uRK; rc *= rc;                      // boy ve şiddet simgenin merkezinden: simge içinde değişmez, kırpılmaz
+      vec2 p = (fract(q) - .5) * k;
+      float sc = mix(.82, 1.18, smoothstep(.15, 4., rc)) * min(1., k / 15.);
+      float cov = clamp(.5 - patD(gt, p / sc, id) * sc * uDpr, 0., 1.);
+      vec3 tint = gt == 4 ? vec3(1., .87, .97) : gt == 5 ? vec3(1., .95, .75) : gt == 6 ? vec3(.79, 1., .96) : vec3(1.);
+      float pa = cov * gate * lw * (gt == 3 ? .8 : .66);
+      base = base * (1. - pa) + tint * pa;
+      a = a * (1. - pa) + pa;
+    }
   }
   oc = vec4(base * msk, a * msk);
 }`;
@@ -3904,7 +3957,7 @@ const GLForecastLayer = L.Layer.extend({
     this._prog = glMakeProgram(gl);
     gl.useProgram(this._prog);
     const U = this._u = {};
-    ['uData', 'uLut', 'uView', 'uDpr', 'uDpp', 'uLon0', 'uMy0', 'uInvSq', 'uAlpha', 'uGrid', 'uSize', 'uPatOff', 'uCell', 'uMode', 'uHRdirect', 'uMin', 'uInvR', 'uRK', 'uPatOff2', 'uCell2', 'uMask', 'uUseMask', 'uMaskOff', 'uMaskSz', 'uMaskK', 'uHRtex', 'uHR', 'uHRBase', 'uHRon', 'uSqrtT', 'uNeon', 'uKB', 'uKC'].forEach(n => { U[n] = gl.getUniformLocation(this._prog, n); });
+    ['uData', 'uLut', 'uView', 'uDpr', 'uDpp', 'uLon0', 'uMy0', 'uInvSq', 'uAlpha', 'uGrid', 'uSize', 'uPO', 'uPC', 'uPW', 'uHi', 'uHiG', 'uHiS', 'uMode', 'uHRdirect', 'uMin', 'uInvR', 'uRK', 'uMask', 'uUseMask', 'uMaskOff', 'uMaskSz', 'uMaskK', 'uHRtex', 'uHR', 'uHRBase', 'uHRon', 'uSqrtT', 'uNeon', 'uKB', 'uKC'].forEach(n => { U[n] = gl.getUniformLocation(this._prog, n); });
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(this._prog, 'aPos');
@@ -3915,6 +3968,11 @@ const GLForecastLayer = L.Layer.extend({
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this._texHR);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(1));
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    this._texHi = gl.createTexture(); this._hiRef = null; gl.uniform1i(U.uHi, 4);
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this._texHi);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1, 1, 0, gl.RGBA, gl.FLOAT, new Float32Array(4));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     this._texMask = gl.createTexture();
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this._texMask);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
@@ -4228,12 +4286,26 @@ const GLForecastLayer = L.Layer.extend({
     gl.uniform1i(U.uMode, mode); gl.uniform1f(U.uRK, 1); gl.uniform1f(U.uMin, mode >= 8 ? 0 : lut.min); gl.uniform1f(U.uInvR, 1 / lut.range);
     gl.uniform4f(U.uGrid, lonStep, latStep, merc ? grid.minM : grid.minLat, xBase);
     gl.uniform3i(U.uSize, grid.cols, grid.rows, (wrap ? 1 : 0) | (merc ? 2 : 0));
-    gl.uniform2f(U.uPatOff, ((org.x % cell) + cell) % cell, ((org.y % cell) + cell) % cell);
-    gl.uniform1f(U.uCell, cell);
-    const cell2 = 15;
-    gl.uniform2f(U.uPatOff2, ((org.x % cell2) + cell2) % cell2, ((org.y % cell2) + cell2) % cell2); gl.uniform1f(U.uCell2, cell2);
+    if (mode === 0) {
+      const n0 = Math.round(zoom), f = zoom - n0, n1 = f >= 0 ? n0 + 1 : n0 - 1, w1 = .5 * smooth01(.36, .5, Math.abs(f)), po = [], pc = [];
+      for (const n of [n0, n1]) { const c = 17 * Math.pow(2, zoom - n), m = 2 * c; po.push(((org.x % m) + m) % m, ((org.y % m) + m) % m); pc.push(c); }
+      gl.uniform2fv(U.uPO, po); gl.uniform2fv(U.uPC, pc); gl.uniform2f(U.uPW, 1 - w1, w1);
+    }
+    const hiG = (mode === 0 && state.layer === 'rain') || mode === 4 ? hiNow() : null;
+    if (hiG) {
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this._texHi);
+      if (this._hiRef !== hiG) {
+        const n = hiG.rows * hiG.cols, d = new Float32Array(n * 4);
+        for (let i = 0, o = 0; i < n; i++, o += 4) { const r = hiG.rain[i], q = hiG.snow[i], t = hiG.temp[i]; d[o] = r > 0 ? Math.sqrt(r) : 0; d[o + 1] = q > 0 ? Math.sqrt(q) : 0; d[o + 2] = t === t ? t : 5; }
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, hiG.cols, hiG.rows, 0, gl.RGBA, gl.FLOAT, d);
+        this._hiRef = hiG;
+      }
+      const cpp = dpp / hiG.g;
+      gl.uniform4f(U.uHiG, hiG.minLon, hiG.minLat, hiG.g, 1 - smooth01(1.1, 1.9, cpp)); gl.uniform2i(U.uHiS, hiG.cols, hiG.rows);
+    } else gl.uniform4f(U.uHiG, 0, 0, 1, 0);
     gl.uniform1f(U.uSqrtT, lut.sqrt ? 1 : 0); gl.uniform1f(U.uNeon, (mode === 1 || mode === 2) ? 0 : 1);
-    { const sharp = mode === 0 || mode === 3, wsh = mode === 6 || mode === 7; gl.uniform1f(U.uKB, sharp ? 0 : .5); gl.uniform1f(U.uKC, sharp ? .5 : .25); }   // v35: ek katmanlar (toplam kar/yağış vb.) keskin Catmull-Rom + taşma sınırı   // v30: keskin çekirdek geri alındı (9 km rüzgâr dokusundaki benek gürültüsünü ortaya çıkarıyordu); Mitchell   // v30: sürekli alanlarda keskin çekirdek, yağış/şimşek/kar/dalga eskisi gibi
+    { const sharp = mode === 0 || mode === 3 || mode === 4, wsh = mode === 6 || mode === 7; gl.uniform1f(U.uKB, sharp ? 0 : .5); gl.uniform1f(U.uKC, sharp ? .5 : .25); }   // v35: ek katmanlar (toplam kar/yağış vb.) keskin Catmull-Rom + taşma sınırı   // v30: keskin çekirdek geri alındı (9 km rüzgâr dokusundaki benek gürültüsünü ortaya çıkarıyordu); Mitchell   // v30: sürekli alanlarda keskin çekirdek, yağış/şimşek/kar/dalga eskisi gibi
     if (mode === 7) hrGustEnsure();
     const hrDirect = mode === 7 && HR_OK ? hrGustCurrent(false) : null;
     const hr9 = hrDirect || (((mode === 6 || (mode === 7 && T.gustRatio)) && HR_OK) ? hrCurrent(false) : null);     // v11v: 9 km rüzgâr hız dokusu GPU'da (v14: ani rüzgâr da)
@@ -4829,7 +4901,7 @@ async function boot() {
   initSearch();
   tickClock(); setInterval(tickClock, 15000);
   document.querySelectorAll('[data-layer]').forEach(b => b.onclick = () => { setLayer(b.dataset.layer); closeMenu(); });
-  document.querySelectorAll('.mbtn[data-model]').forEach(b => b.onclick = () => setModel(b.dataset.model));
+  document.querySelectorAll('.mbtn[data-model]').forEach(b => b.onclick = () => { setModel(b.dataset.model); if (b.dataset.model === 'fmi' && state.gset === 'fmi') { const c = map.getCenter(); if (c.lat < 51 || c.lat > 71 || c.lng < -4 || c.lng > 39) try { map.flyToBounds([[54, 2], [70.5, 34]], { duration: 1.1 }); } catch (_) {} } });
   document.querySelectorAll('.mbtn[data-gkw]').forEach(b => b.onclick = () => selectGkw(b.dataset.gkw));   // GKW: bilgi penceresi + bölgeye yaklaşma
   if (window.GKW_LIVE) document.body.classList.add('gkw-live');
   try { initMapType(); } catch (e) { console.warn('harita türü', e); }
@@ -4866,12 +4938,13 @@ const SETTINGS_KEY = 'gakmaps:settings-v7';
 const settings = Object.assign({ wind: 'km/h', temp: '°C', rain: 'mm', wave: 'm', snow: 'cm', press: 'hPa', vis: 'km', conc: 'µg/m³', du: 'DU', aqi: 'AQI', code: '', pct: '%', sec: 'sn', dam: 'dam', jkg: 'J/kg', pmSub: 'pm25', particles: true, borders: true, fade: true, relief: true, lang: 'tr' },
   (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') || {}; } catch (_) { return {}; } })());
 function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (_) {} try { notifySync('settings'); } catch (_) {} }
-const UNIT_OPTS = { wind: ['km/h', 'm/s', 'kn', 'mph', 'Bft'], temp: ['°C', '°F'], rain: ['mm', 'in'], wave: ['m', 'ft'], snow: ['cm', 'in'], press: ['hPa', 'inHg', 'mmHg'], vis: ['km', 'mi'], conc: ['µg/m³'], du: ['DU'], aqi: ['AQI'], code: [''], pct: ['%'], sec: ['sn'], dam: ['dam'], jkg: ['J/kg'] };
+const UNIT_OPTS = { wind: ['km/h', 'm/s', 'kn', 'mph', 'Bft'], temp: ['°C', '°F'], rain: ['mm', 'in'], wave: ['m', 'ft'], snow: ['cm', 'in'], press: ['hPa', 'inHg', 'mmHg'], vis: ['km', 'mi'], conc: ['µg/m³'], du: ['DU'], aqi: ['AQI'], code: [''], pct: ['%'], sec: ['sn'], dam: ['dam'], jkg: ['J/kg'], cur: ['km/h', 'm/s', 'kn'] };
 function quantityOf(layer) { if (AUXL[layer]) return AUXL[layer].q; return layer === 'temp' ? 'temp' : (layer === 'rain' || layer === 'radar') ? 'rain' : layer === 'wave' ? 'wave' : layer === 'snow' ? 'snow' : 'wind'; }
 function beaufort(kmh) { const t = [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118]; let b = 0; while (b < t.length && kmh >= t[b]) b++; return b; }
 function convertUnit(q, v, u) {
   if (v == null || !Number.isFinite(v)) return NaN;
   if (q === 'wind') return u === 'm/s' ? v / 3.6 : u === 'kn' ? v / 1.852 : u === 'mph' ? v / 1.609344 : u === 'Bft' ? beaufort(v) : v;
+  if (q === 'cur') return u === 'm/s' ? v / 3.6 : u === 'kn' ? v / 1.852 : v;
   if (q === 'temp') return u === '°F' ? v * 9 / 5 + 32 : v;
   if (q === 'rain') return u === 'in' ? v / 25.4 : v;
   if (q === 'wave') return u === 'ft' ? v * 3.28084 : v;
@@ -4883,7 +4956,7 @@ function convertUnit(q, v, u) {
 function formatUnitValue(q, v, u, withUnit) {
   const c = convertUnit(q, v, u);
   if (!Number.isFinite(c)) return '–';
-  const dec = q === 'rain' ? (u === 'in' ? 2 : (Math.abs(c) < 10 ? 1 : 0)) : q === 'snow' ? (Math.abs(c) < 10 ? 1 : 0) : q === 'wave' ? 1 : (q === 'wind' && u === 'm/s') ? 1
+  const dec = q === 'rain' ? (u === 'in' ? 2 : (Math.abs(c) < 10 ? 1 : 0)) : q === 'snow' ? (Math.abs(c) < 10 ? 1 : 0) : q === 'wave' ? 1 : q === 'cur' ? 1 : (q === 'wind' && u === 'm/s') ? 1
     : q === 'press' ? (u === 'inHg' ? 2 : 0) : q === 'vis' ? (Math.abs(c) < 10 ? 1 : 0) : q === 'conc' ? (Math.abs(c) < 10 ? 1 : 0) : 0;
   const text = String(parseFloat(c.toFixed(dec))).replace('.', ',');
   return withUnit ? `${text} ${u}` : text;
@@ -4944,9 +5017,31 @@ const TFINE = { grid: null, key: '', busy: '', want: '', ver: 0, cache: new Map(
 function tfineMan() { const m = gribManifests[state.gset]; return (m && m.t025 && m.t025.steps && m.t025.run === m.run) ? m : null; }
 function tfineOk() { return !TFINE.no && !!tfineMan() && typeof DecompressionStream === 'function' && glRainSupported(); }
 function tfineStep() { const r = localGribMeta; return r && r.stepHours != null ? String(r.stepHours) : null; }
+function fineBl(sp) { const b = localGribMeta && localGribMeta.__bl; return b && sp.steps[b.a] && sp.steps[b.b] ? b : null; }
+function fineTag() { const b = localGribMeta && localGribMeta.__bl; return tfineStep() + (b ? '~' + b.a + '~' + b.m : ''); }
+function mixArr(x, y, w) { const o = new Float32Array(x.length), v = 1 - w; for (let i = 0; i < o.length; i++) { const p = x[i], q = y[i]; o[i] = p === p ? (q === q ? p * v + q * w : p) : q; } return o; }
+async function tfineFetch(man, step) {
+  const sp = man.t025, rel = sp.steps[step], ck = man.run + '|' + rel;
+  let out = TFINE.cache.get(ck);
+  if (out) return out;
+  const buf = await gribFetchJson(rel + '?r=' + encodeURIComponent(man.run), { buf: true, timeout: 90000 });
+  let u8 = new Uint8Array(buf);
+  if (u8[0] === 0x1f && u8[1] === 0x8b) u8 = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  const n = sp.rows * sp.cols;
+  if (u8.length !== 2 * n) throw new Error('t025 boyutu yanlış');
+  out = new Float32Array(n);
+  const sc = Number(sp.scale) || 10;
+  for (let r = 0; r < sp.rows; r++) {
+    let acc = 0;
+    for (let c = 0; c < sp.cols; c++) { const i = r * sp.cols + c; acc = (acc + ((u8[i] << 8) | u8[n + i])) & 0xFFFF; out[i] = acc === 0x8000 ? NaN : ((acc << 16) >> 16) / sc; }
+  }
+  TFINE.cache.set(ck, out);
+  while (TFINE.cache.size > 5) TFINE.cache.delete(TFINE.cache.keys().next().value);
+  return out;
+}
 function tempGridNow() {
   const f = TFINE.grid;
-  if (f && f.set === state.gset && tfineOk() && f.stepKey === tfineStep() && f.run === tfineMan().run) return f;
+  if (f && f.set === state.gset && tfineOk() && f.run === tfineMan().run && f.stepKey === state.gset + '|' + f.run + '|' + fineTag()) return f;
   return getCurrentDenseGrid();
 }
 function tfineRefresh() {
@@ -4960,37 +5055,18 @@ function tfinePrepare() {
   if (!man || step == null) return;
   const rel = man.t025.steps[step];
   if (!rel) return;
-  const key = state.gset + '|' + man.run + '|' + step;
+  const key = state.gset + '|' + man.run + '|' + fineTag();
   TFINE.want = key;
   if (TFINE.key === key || TFINE.busy === key) return;
   TFINE.busy = key;
   (async () => {
-    const sp = man.t025, ck = man.run + '|' + rel;
-    let out = TFINE.cache.get(ck);
-    if (!out) {
-      const buf = await gribFetchJson(rel + '?r=' + encodeURIComponent(man.run), { buf: true, timeout: 90000 });
-      let u8 = new Uint8Array(buf);
-      if (u8[0] === 0x1f && u8[1] === 0x8b) u8 = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-      const n = sp.rows * sp.cols;
-      if (u8.length !== 2 * n) throw new Error('t025 boyutu yanlış');
-      out = new Float32Array(n);
-      const sc = Number(sp.scale) || 10;
-      for (let r = 0; r < sp.rows; r++) {
-        let acc = 0;
-        for (let c = 0; c < sp.cols; c++) {
-          const i = r * sp.cols + c;
-          acc = (acc + ((u8[i] << 8) | u8[n + i])) & 0xFFFF;
-          out[i] = acc === 0x8000 ? NaN : ((acc << 16) >> 16) / sc;
-        }
-      }
-      TFINE.cache.set(ck, out);
-      while (TFINE.cache.size > 4) TFINE.cache.delete(TFINE.cache.keys().next().value);
-    }
-    TFINE.grid = { key: 't025|' + key, set: state.gset, run: man.run, stepKey: step, typed: { temp: out }, rows: sp.rows, cols: sp.cols, spec: { latStep: sp.grid, lonStep: sp.grid },
+    const sp = man.t025, bl = fineBl(sp);
+    const out = bl ? mixArr(await tfineFetch(man, bl.a), await tfineFetch(man, bl.b), bl.w) : await tfineFetch(man, step);
+    TFINE.grid = { key: 't025|' + key, set: state.gset, run: man.run, stepKey: key, typed: { temp: out }, rows: sp.rows, cols: sp.cols, spec: { latStep: sp.grid, lonStep: sp.grid },
       minLat: sp.minLat, minLon: sp.minLon, global: true, wrapLon: true, merc: false, glVer: ++TFINE.ver, valid: '', fine: true };
     TFINE.key = key;
   })().then(() => { if (TFINE.busy === key) TFINE.busy = ''; if (TFINE.want === key) tfineRefresh(); else tfinePrepare(); })
-    .catch(e => { if (TFINE.busy === key) TFINE.busy = ''; console.warn('0,25° sıcaklık alınamadı, 0,5° ile devam:', e?.message || e); TFINE.no = true; });
+    .catch(e => { if (TFINE.busy === key) TFINE.busy = ''; console.warn('0,25° sıcaklık alınamadı, yeniden denenecek:', e?.message || e); if ((TFINE.fail = (TFINE.fail | 0) + 1) < 8) setTimeout(tfinePrepare, 5000 * TFINE.fail); });
 }
 /* ================= v35: yağış 0,25° ince veri =================
    Veri hattı ECMWF yağış hızını (mm/sa) r025/sNNN.bin.gz olarak 0,25° yazar. Yağış katmanında o adımın ince yağışı iner;
@@ -5003,6 +5079,91 @@ function rainGridNow() {
   if (base && f && state.layer === 'rain' && f.base === base && f.set === state.gset && rfineOk() && f.stepKey === tfineStep() && f.run === rfineMan().run) return f;
   return base;
 }
+/* ================= 9 km (0,1°) yağış, kar ve sıcaklık =================
+   model-data dalı: hr/<bölge>/sNNN.bin.gz = yağış hızı + kar hızı + 2 m sıcaklık (ECMWF 0,1°). Görünen bölge (Avrupa-Akdeniz-Orta Doğu, Kuzey Amerika, Asya) inince
+   gölgelendirici küresel 0,25° alanın üstüne bindirir; kutu kenarında ve uzak zoomda yumuşakça 0,25°'ye döner. */
+const MODEL_DATA = 'https://raw.githubusercontent.com/blucochin-sys/gakmaps-data/model-data/';
+const HI = { man: null, mp: null, mt: 0, cur: null, want: '', busy: '', files: new Map(), ver: 0, fail: 0, tm: 0 };
+function hiManifest() {
+  if (HI.mp && (HI.man || Date.now() - HI.mt < 60000) && Date.now() - HI.mt < 36e5) return HI.mp;
+  HI.mt = Date.now();
+  return (HI.mp = gribFetchJson(MODEL_DATA + 'hr/manifest.json', { timeout: 20000, cache: 'no-cache' }).then(m => (HI.man = m && m.regions ? m : HI.man)).catch(() => HI.man));
+}
+async function hiFile(rel, rg) {
+  const ck = HI.man.run + '|' + rel, hit = HI.files.get(ck);
+  if (hit) return hit;
+  const buf = await gribFetchJson(MODEL_DATA + 'hr/' + rel + '?r=' + encodeURIComponent(HI.man.run), { buf: true, timeout: 90000 });
+  let u8 = new Uint8Array(buf);
+  if (u8[0] === 0x1f && u8[1] === 0x8b) u8 = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  const n = rg.rows * rg.cols, sc = HI.man.scale; if (u8.length !== n * 6) throw new Error('9 km boyutu yanlış');
+  const out = sc.map((k, f) => {
+    const o = new Float32Array(n), b = f * 2 * n;
+    for (let r = 0; r < rg.rows; r++) { let acc = 0; for (let c = 0; c < rg.cols; c++) { const i = r * rg.cols + c; acc = (acc + ((u8[b + i] << 8) | u8[b + n + i])) & 0xFFFF; o[i] = acc === 0x8000 ? NaN : ((acc << 16) >> 16) / k; } }
+    return o;
+  });
+  out[0] = softDrizzle(out[0], rg.rows, rg.cols); out[1] = softDrizzle(out[1], rg.rows, rg.cols);
+  HI.files.set(ck, out);
+  while (HI.files.size > 4) HI.files.delete(HI.files.keys().next().value);
+  return out;
+}
+/* Zayıf yağışın (çise) hücre hücre delikli görünmesini yumuşatır; orta ve kuvvetli çekirdek olduğu gibi keskin kalır. */
+function softDrizzle(a, R, C) {
+  const t = new Float32Array(a.length), o = new Float32Array(a.length), g = v => v > 0 ? v : 0;
+  for (let r = 0; r < R; r++) { const q = r * C; for (let c = 0; c < C; c++) t[q + c] = (g(a[q + (c ? c - 1 : 0)]) + 2 * g(a[q + c]) + g(a[q + (c < C - 1 ? c + 1 : c)])) * .25; }
+  for (let r = 0; r < R; r++) { const q = r * C, u = (r ? r - 1 : 0) * C, d = (r < R - 1 ? r + 1 : r) * C; for (let c = 0; c < C; c++) { const b = (t[u + c] + 2 * t[q + c] + t[d + c]) * .25, v = g(a[q + c]), m = Math.max(b, v), w = m <= .04 ? 0 : m >= .7 ? 1 : (m - .04) / .66; o[q + c] = b + (v - b) * w; } }
+  return o;
+}
+function hiRegion() {
+  if (!HI.man || !map) return null;
+  const c = map.getCenter(), lo = ((c.lng + 180) % 360 + 360) % 360 - 180;
+  let best = null, bd = 0;
+  for (const k of Object.keys(HI.man.regions)) {
+    const g = HI.man.regions[k], la1 = g.minLat + (g.rows - 1) * .1, lo1 = g.minLon + (g.cols - 1) * .1, d = Math.min(c.lat - g.minLat, la1 - c.lat, lo - g.minLon, lo1 - lo);
+    if (d > bd) { bd = d; best = k; }
+  }
+  return best;
+}
+function hiOn() { return state.gset === 'ecmwf' && (state.layer === 'rain' || state.layer === 'temp') && typeof DecompressionStream === 'function' && glRainSupported() && !!map && map.getZoom() >= 3.6; }
+function hiNow() {
+  const h = HI.cur; if (!h || state.gset !== 'ecmwf' || (state.layer !== 'rain' && state.layer !== 'temp')) return null;
+  const m = localGribMeta && Date.parse(localGribMeta.validTime);
+  return Number.isFinite(m) && Math.abs(m - h.ms) < 60000 ? h : null;      // başka zamanın verisi asla gösterilmez
+}
+function hiPrepare() {
+  if (!hiOn()) return;
+  const ms = localGribMeta && Date.parse(localGribMeta.validTime);
+  if (!Number.isFinite(ms)) return;
+  hiManifest().then(async man => {
+    if (!man || !hiOn()) return;
+    const rk = hiRegion(); if (!rk) return;
+    const rg = man.regions[rk], t = (ms - Date.parse(man.run)) / 36e5, st = Object.keys(rg.steps).map(Number).sort((a, b) => a - b);
+    if (t < -.01 || t > st[st.length - 1] + .01) return;
+    let i = 0; while (i < st.length - 1 && st[i + 1] <= t + 1e-6) i++;
+    const a = st[i], b = st[Math.min(i + 1, st.length - 1)], w = b > a ? (t - a) / (b - a) : 0, key = man.run + '|' + rk + '|' + ms;
+    HI.want = key;
+    if ((HI.cur && HI.cur.key === key) || HI.busy === key) return;
+    HI.busy = key;
+    try {
+      const A = await hiFile(rg.steps[a], rg), B = w > .002 ? await hiFile(rg.steps[b], rg) : null;
+      if (HI.want !== key) return;
+      const f = B ? A.map((x, k) => mixArr(x, B[k], w)) : A;
+      HI.cur = { key, ms, rows: rg.rows, cols: rg.cols, minLat: rg.minLat, minLon: rg.minLon, g: .1, rain: f[0], snow: f[1], temp: f[2], ver: ++HI.ver }; HI.fail = 0;
+      try { if (forecastLayer && map.hasLayer(forecastLayer)) forecastLayer.redraw(); updateLegend(); schedulePointer(150); } catch (_) {}
+    } catch (e) { console.warn('9 km:', e?.message || e); if (++HI.fail < 6) setTimeout(hiPrepare, 6000 * HI.fail); }
+    finally { if (HI.busy === key) HI.busy = ''; if (HI.want && HI.want !== key) hiPrepare(); }
+  });
+}
+function hiBind() { map.on('moveend zoomend', () => { clearTimeout(HI.tm); HI.tm = setTimeout(hiPrepare, 250); }); }
+/* noktadaki 9 km değeri (gölgelendiriciyle aynı ağırlık): [değer, ağırlık] */
+function hiAt(h, key, lat, lon) {
+  const x = (((lon - h.minLon) % 360) + 360) % 360 / h.g, y = (lat - h.minLat) / h.g;
+  if (!(y >= 0) || y > h.rows - 1 || x > h.cols - 1) return null;
+  const c = Math.min(h.cols - 2, x | 0), r = Math.min(h.rows - 2, y | 0), fx = x - c, fy = y - r, i = r * h.cols + c, A = h[key], S = key === 'temp' ? v => v : v => Math.sqrt(Math.max(v, 0));
+  let v = (S(A[i]) * (1 - fx) + S(A[i + 1]) * fx) * (1 - fy) + (S(A[i + h.cols]) * (1 - fx) + S(A[i + h.cols + 1]) * fx) * fy;
+  const w = smooth01(0, 1.5, Math.min(x, h.cols - 1 - x, y, h.rows - 1 - y) * h.g) * hiZoomW();
+  return Number.isFinite(v) ? [v, w] : null;
+}
+function hiZoomW() { const z = map.getZoom(), cpp = 360 / (256 * Math.pow(2, z)) / .1; return 1 - smooth01(1.1, 1.9, cpp); }
 function rfineRefresh() {
   if (state.layer !== 'rain') return;
   try { if (forecastLayer && map?.hasLayer(forecastLayer)) forecastLayer.redraw(); } catch (_) {}
@@ -5027,6 +5188,7 @@ async function rfineFetch(man, step) {
       out[i] = acc === 0x8000 ? NaN : ((acc << 16) >> 16) / sc;
     }
   }
+  out = softDrizzle(out, sp.rows, sp.cols);
   RFINE.cache.set(ck, out);
   while (RFINE.cache.size > 6) RFINE.cache.delete(RFINE.cache.keys().next().value);
   return out;
@@ -5052,21 +5214,23 @@ function rfinePrepare() {
   if ((RFINE.grid && RFINE.grid.key === 'r025|' + key) || RFINE.busy === key) return;
   RFINE.busy = key;
   (async () => {
-    const sp = man.r025, rain = await rfineFetch(man, step), T = base.typed;
-    if (sp.rows !== 2 * base.rows - 1 || sp.cols !== 2 * base.cols - 1 || base.minLat !== sp.minLat || base.minLon !== sp.minLon) throw new Error('r025 ızgarası kaba ızgarayla uyuşmuyor');
+    const sp = man.r025, bl = fineBl(sp), rain = bl ? mixArr(await rfineFetch(man, bl.a), await rfineFetch(man, bl.b), bl.w) : await rfineFetch(man, step), T = base.typed;
+    const kup = (sp.rows - 1) / (base.rows - 1);
+    if ((kup !== 2 && kup !== 4) || sp.cols - 1 !== kup * (base.cols - 1) || base.minLat !== sp.minLat || base.minLon !== sp.minLon) throw new Error('r025 ızgarası kaba ızgarayla uyuşmuyor');
+    const up = x => { let y = rfineUp2(x, base.rows, base.cols); if (kup === 4) y = rfineUp2(y, 2 * base.rows - 1, 2 * base.cols - 1); return y; };
     let err = 0, tot = 0;                                              // yön/hizalama denetimi: çift hücrelerde kaba yağışla uyumlu olmalı
-    for (let r = 0; r < base.rows; r += 2) for (let c = 0; c < base.cols; c += 3) { const a = base.typed.rain[r * base.cols + c], b = rain[2 * r * sp.cols + 2 * c]; if (a === a && b === b) { err += Math.abs(a - b); tot += Math.max(a, 0); } }
+    for (let r = 0; r < base.rows; r += 2) for (let c = 0; c < base.cols; c += 3) { const a = base.typed.rain[r * base.cols + c], b = rain[kup * r * sp.cols + kup * c]; if (a === a && b === b) { err += Math.abs(a - b); tot += Math.max(a, 0); } }
     if (err > tot * 1.2 + 5) throw new Error('r025 hizalaması hatalı');
     const typed = { rain };
-    typed.snowCm = T.snowCm ? rfineUp2(T.snowCm, base.rows, base.cols) : null;
-    typed.temp = T.temp ? rfineUp2(T.temp, base.rows, base.cols) : null;
-    typed.capeJ = T.capeJ ? rfineUp2(T.capeJ, base.rows, base.cols) : null;
+    typed.snowCm = T.snowCm ? up(T.snowCm) : null;
+    typed.temp = T.temp ? up(T.temp) : null;
+    typed.capeJ = T.capeJ ? up(T.capeJ) : null;
     if (!typed.snowCm) delete typed.snowCm; if (!typed.temp) delete typed.temp; if (!typed.capeJ) delete typed.capeJ;
     RFINE.grid = { key: 'r025|' + key, base, set: state.gset, run: man.run, stepKey: step, typed, rows: sp.rows, cols: sp.cols, spec: { latStep: sp.grid, lonStep: sp.grid },
       minLat: sp.minLat, minLon: sp.minLon, global: true, wrapLon: true, merc: false, glVer: ++RFINE.ver, valid: '', fine: true };
     try { const ks = Object.keys(sp.steps).map(Number).sort((a, b) => a - b), nx = ks[ks.indexOf(Number(step)) + 1]; if (nx != null) rfineFetch(man, String(nx)).catch(() => {}); } catch (_) {}
   })().then(() => { if (RFINE.busy === key) RFINE.busy = ''; if (RFINE.want === key) rfineRefresh(); else rfinePrepare(); })
-    .catch(e => { if (RFINE.busy === key) RFINE.busy = ''; console.warn('0,25° yağış alınamadı, 0,5° ile devam:', e?.message || e); RFINE.no = true; });
+    .catch(e => { if (RFINE.busy === key) RFINE.busy = ''; console.warn('0,25° yağış alınamadı, yeniden denenecek:', e?.message || e); if ((RFINE.fail = (RFINE.fail | 0) + 1) < 8) setTimeout(rfinePrepare, 5000 * RFINE.fail); });
 }
 function snowRefresh() {
   if (state.layer !== 'snow') return;
@@ -5189,6 +5353,7 @@ function glPrecipSample(g, lat, lon) {
     }
     a0 += wy[j] * b0; a1 += wy[j] * b1; a2 += wy[j] * b2; a3 += wy[j] * b3;
   }
+  { const h = hiNow(); if (h) { const hr = hiAt(h, 'rain', lat, lon), hs = hiAt(h, 'snow', lat, lon), ht = hiAt(h, 'temp', lat, lon); if (hr && hs && ht) { const w = hr[1]; a0 = Math.max(a0, 0) * (1 - w) + hr[0] * w; a1 = Math.max(a1, 0) * (1 - w) + hs[0] * w; a2 = a2 * (1 - w) + ht[0] * w; } } }
   const sr = Math.max(a0, 0), sw = Math.max(a1, 0);
   return { rain: sr * sr, snowWE: sw * sw, t: a2, cape: a3 * 1000 };
 }
@@ -5210,12 +5375,12 @@ function localPrecipInfo(lat, lon) {
   const type = classifyPrecip(o);
   return { type, rain, t: o.t, snowWE: o.snowWE, cape: o.cape };
 }
-/* v14: kar ve sulu karda yağış, su eşdeğeri (mm) yerine kar kalınlığı (cm) olarak gösterilir. Oran sıcaklığa bağlı yaklaşık değerdir (0 °C ≈ 7:1, -3 °C ≈ 10:1, -11 °C ≈ 18:1). */
-function snowRatioAt(t) { return clamp(7 - (Number.isFinite(t) ? t : -3), 6, 18); }
+/* v14: kar ve sulu karda yağış, su eşdeğeri (mm) yerine kar kalınlığı (cm) olarak gösterilir. Oran: -3 °C ve üstünde 10:1, soğudukça 18:1'e kadar (haritadaki renkle aynı formül). */
+function snowRatioAt(t) { return clamp(10 + (-3 - (Number.isFinite(t) ? t : -3)) * .8, 10, 18); }
 function snowCmFromPrecip(v, info, k) {
   if (!info || !Number.isFinite(v)) return null;
   if (info.type === 'snow') return v * snowRatioAt(info.t) / 10;
-  if (info.type === 'sleet') return Math.max((info.snowWE || 0) * (k || 1), v * .5) * Math.min(snowRatioAt(info.t), 8) / 10;
+  if (info.type === 'sleet') return v;
   return null;
 }
 function precipDisp(v, info, k) { k = k || 1; const cm = snowCmFromPrecip(v * k, info, k); return cm == null ? v * k : cm; }
@@ -5350,7 +5515,7 @@ function localLayerValue(lat, lon, key) {
       return (key === 'lightning' ? lightningSmooth : stormSmooth)(Math.max(r, 0), Math.max(g, 0), Math.max(c, 0));
     }
     if (key === 'snow') return interpolateDenseValue(lat, lon, 'snowNew', snowGridNow() || undefined);
-    if (key === 'temp') return interpolateDenseValue(lat, lon, 'temp', tempGridNow() || undefined);
+    if (key === 'temp') { const v0 = interpolateDenseValue(lat, lon, 'temp', tempGridNow() || undefined), h = hiNow(), q = h && v0 != null ? hiAt(h, 'temp', lat, lon) : null; return q ? v0 * (1 - q[1]) + q[0] * q[1] : v0; }
     if (key === 'rain') {                                                                  // v13: yağış değeri de haritadaki rengi/simgeyi veren GPU hesabıyla aynı
       const g = rainGridNow();
       if (g && g.typed && g.typed.rain) { try { const o = glPrecipSample(g, lat, lon); if (o) return o.rain; } catch (_) {} }
@@ -5692,7 +5857,7 @@ function resizeWindParticleCanvas() {
 }
 function particlesWanted() {
   const l = state.layer;
-  return ((l === 'wind' || l === 'gust') && !!settings.particles) || (l === 'wave' && settings.wavePart !== false);
+  return ((l === 'wind' || l === 'gust' || l === 'current') && !!settings.particles) || (l === 'wave' && settings.wavePart !== false);
 }
 function updateWindParticles() {
   const enabled = particlesWanted();
@@ -5707,6 +5872,7 @@ function updateWindParticles() {
   if (windAnimationFrame === null) windAnimationFrame = requestAnimationFrame(drawWindParticles);
 }
 function particleGrid() {
+  if (state.layer === 'current') { const a = auxGridNow(); return a && a.typed && a.typed.u ? a : null; }
   const g = getCurrentDenseGrid();
   return g && g.typed && g.typed.u ? g : null;
 }
@@ -8140,6 +8306,12 @@ const AUXL = {
   cape: { mode: 8, f: ['cape'], title: 'Konvektif enerji (CAPE)', q: 'jkg', st: { min: 0, max: 4000, sqrt: true },
     ramp: [[0, 40, 60, 150], [100, 40, 150, 200], [300, 60, 200, 120], [800, 240, 220, 60], [1500, 245, 140, 40], [2500, 225, 50, 60], [4000, 170, 40, 160]],
     al: v => v < 50 ? 0 : clamp(.35 + v / 2000 * .5, .35, .88), ticks: [100, 300, 800, 1500, 2500, 4000], note: 'En kararsız CAPE (J/kg): fırtına ve sağanak için atmosferdeki yükselme enerjisi. 1000 üstü güçlü, 2500 üstü çok güçlü konveksiyon demektir.' },
+  current: { mode: 8, f: ['tpacc'], load: 'cur', title: 'Deniz akıntısı', q: 'cur', st: { min: 0, max: 7, sqrt: true }, mask: 'sea',
+    ramp: [[0, 62, 74, 160], [.35, 58, 110, 190], [.8, 60, 150, 150], [1.3, 70, 165, 80], [2, 165, 150, 60], [3, 175, 95, 60], [4.2, 150, 60, 100], [7, 215, 200, 220]],
+    al: () => .88, ticks: [0, .5, 1, 2, 3, 4.5, 6], fade: 'wave', note: 'Deniz yüzeyi akıntı hızı ve yönü (ECMWF okyanus modeli). Çizgiler suyun gittiği yönü gösterir.' },
+  snowd: { mode: 8, f: ['sfacc'], load: 'snow', title: 'Kar kalınlığı', q: 'snow', st: { min: 0, max: 300, sqrt: true }, mask: 'land',
+    ramp: [[0, 120, 170, 215], [1, 108, 172, 220], [5, 70, 130, 205], [15, 66, 80, 180], [30, 52, 30, 130], [50, 150, 20, 150], [80, 215, 40, 185], [120, 225, 150, 215], [200, 245, 235, 250], [300, 255, 255, 255]],
+    al: v => v < .15 ? 0 : clamp(.4 + v / 12 * .48, .4, .9) * smooth01(.15, 3, v), ticks: [1, 5, 15, 30, 60, 120, 200], note: 'Yerde duran kar örtüsünün kalınlığı (cm).' },
   tprec: { mode: 8, f: ['tpacc'], hi: 'tpaccH', title: 'Toplam yağış', q: 'rain', st: { min: 0, max: 800, sqrt: true },
     ramp: [[0, 40, 60, 150], [1, 90, 170, 255], [5, 40, 120, 240], [10, 30, 180, 170], [25, 90, 215, 100], [50, 230, 225, 60], [100, 250, 150, 40], [200, 235, 70, 50], [400, 200, 40, 130], [800, 150, 50, 200]],
     al: v => v < .04 ? 0 : clamp(.5 + v / 60 * .38, .5, .88) * Math.min(1, v / .5), ticks: [1, 5, 10, 25, 50, 100, 200, 400], note: 'Model başlangıcından seçilen zamana kadar biriken toplam yağış (mm).' },
@@ -8184,8 +8356,8 @@ const AUXL = {
 };
 for (const k of Object.keys(AUXL)) { const A = AUXL[k]; LAYER_STYLE[k] = Object.assign({ sqrt: false }, A.st); RASTER_RAMPS[k] = A.ramp; SCALE_TICKS[k] = A.ticks || null; LAYER_TITLE[k] = A.title; if (A.fade && FADE_CFG[A.fade]) FADE_CFG[k] = FADE_CFG[A.fade]; if (!A.ticks) delete SCALE_TICKS[k]; }
 /* v15: ek katmanlar da renk paleti düzenleyicisinde; Windy tarzı hazır palet */
-Object.assign(PAL_NAMES, { tprec: 'Toplam Yağış', tsnow: 'Toplam Kar', sst: 'Deniz Sıcaklığı', t850: '850 hPa', feels: 'Hissedilen', pressure: 'Basınç', shear: 'Makas', swell: 'Ölü Dalga', ozone: 'Ozon', pm: 'Partikül', aqi: 'Hava Kalitesi', fog: 'Sis' });
-Object.assign(PAL_UNITS, { tprec: 'mm', tsnow: 'cm', sst: '°C', t850: '°C', feels: '°C', pressure: 'hPa', shear: 'km/sa', swell: 'm', ozone: 'DU', pm: 'µg/m³', aqi: 'AKİ', fog: 'm' });
+Object.assign(PAL_NAMES, { current: 'Akıntı', snowd: 'Kar Kalınlığı', tprec: 'Toplam Yağış', tsnow: 'Toplam Kar', sst: 'Deniz Sıcaklığı', t850: '850 hPa', feels: 'Hissedilen', pressure: 'Basınç', shear: 'Makas', swell: 'Ölü Dalga', ozone: 'Ozon', pm: 'Partikül', aqi: 'Hava Kalitesi', fog: 'Sis' });
+Object.assign(PAL_UNITS, { current: 'km/sa', snowd: 'cm', tprec: 'mm', tsnow: 'cm', sst: '°C', t850: '°C', feels: '°C', pressure: 'hPa', shear: 'km/sa', swell: 'm', ozone: 'DU', pm: 'µg/m³', aqi: 'AKİ', fog: 'm' });
 for (const k of Object.keys(AUXL)) {
   if (RASTER_RAMPS[k] && !RAMP_DEFAULTS[k]) RAMP_DEFAULTS[k] = JSON.parse(JSON.stringify(RASTER_RAMPS[k]));
   const sv = settings.palettes && settings.palettes[k];
@@ -8275,7 +8447,34 @@ function aqiOf(c, bp) {
   return 500;
 }
 function auxLayerField(L) { return L.sub ? (settings.pmSub === 'pm10' ? 'pm10' : 'pm25') : L.f[0]; }
+if (!settings.cur) settings.cur = 'km/h';
+const SEA2 = { man: null, mt: 0, files: new Map() };
+async function sea2File(rel, nf, sc) {
+  const m = SEA2.man, ck = m.run + '|' + rel, hit = SEA2.files.get(ck); if (hit) return hit;
+  let u8 = new Uint8Array(await gribFetchJson(MODEL_DATA + 'cur/' + rel + '?r=' + encodeURIComponent(m.run), { buf: true, timeout: 120000 }));
+  if (u8[0] === 0x1f && u8[1] === 0x8b) u8 = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  const n = m.rows * m.cols, out = []; if (u8.length !== 2 * n * nf) throw new Error('boyut yanlış');
+  for (let f = 0; f < nf; f++) { const o = new Float32Array(n), b = f * 2 * n; for (let r = 0; r < m.rows; r++) { let acc = 0; for (let c = 0; c < m.cols; c++) { const i = r * m.cols + c; acc = (acc + ((u8[b + i] << 8) | u8[b + n + i])) & 0xFFFF; o[i] = acc === 0x8000 ? NaN : ((acc << 16) >> 16) / sc; } } out.push(o); }
+  SEA2.files.set(ck, out); while (SEA2.files.size > 3) SEA2.files.delete(SEA2.files.keys().next().value);
+  return out;
+}
+async function sea2Build(layer, ms) {
+  if (!SEA2.man || Date.now() - SEA2.mt > 36e5) { SEA2.man = await gribFetchJson(MODEL_DATA + 'cur/manifest.json', { timeout: 20000, cache: 'no-cache' }); SEA2.mt = Date.now(); }
+  const m = SEA2.man, cur = layer === 'current', S = cur ? m.cur : m.snow, st = Object.keys(S).map(Number).sort((a, b) => a - b), f = { run: m.run, steps: st, src: 'ECMWF IFS (CC BY 4.0)' };
+  const b = auxBracket(f, ms); if (!b) throw new Error('zaman');
+  const A = await sea2File(S[st[b.i0]], cur ? 2 : 1, cur ? m.curScale : m.snowScale), B = b.i1 !== b.i0 && b.w > .02 ? await sea2File(S[st[b.i1]], cur ? 2 : 1, cur ? m.curScale : m.snowScale) : null;
+  const v = B ? A.map((x, i) => mixArr(x, B[i], b.w)) : A.map(x => Float32Array.from(x));
+  const typed = {};
+  if (cur) {
+    for (const x of v) dilateNaN(x, m.rows, m.cols, 3, true);
+    const n = v[0].length, sp = new Float32Array(n), u = new Float32Array(n), w = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const p = v[0][i] * 3.6, q = v[1][i] * 3.6; sp[i] = Math.hypot(p, q); u[i] = p * 11; w[i] = q * 11; }
+    typed.current = sp; typed.u = u; typed.v = w;
+  } else typed.snowd = v[0];
+  return { grid: { key: 'sea2|' + layer + '|' + ms, typed, rows: m.rows, cols: m.cols, spec: { latStep: m.grid, lonStep: m.grid }, minLat: -90, minLon: -180, wrapLon: true, global: true, glVer: 0 }, f, off: b.off };
+}
 async function auxBuild(layer, ms) {
+  if (AUXL[layer].load) return sea2Build(layer, ms);
   const L = AUXL[layer], man = await auxFetchManifest();
   if (!man) throw new Error('nodata');
   const keys = L.sub ? [auxLayerField(L)] : L.f;
@@ -8385,6 +8584,7 @@ function auxPrepare(force) {
     if (AUX.warn) auxStatus(AUX.warn, true);
     try { if (forecastLayer && map.hasLayer(forecastLayer)) forecastLayer.redraw(); } catch (_) {}
     try { auxIsoUpdate(); } catch (e) { console.warn('İzobar:', e?.message || e); }
+    if (layer === 'current') try { updateWindParticles(); } catch (_) {}
     try { setDataInfo(auxInfoText()); updateLegend(); pickRefresh(); schedulePointer(120); } catch (_) {}
   }).catch(e => {
     if (AUX.want !== sig) return;
@@ -8663,7 +8863,7 @@ async function gkCapture(maxW) {
   const root = document.getElementById('map'), R = root.getBoundingClientRect(), k = maxW ? Math.min(1, maxW / R.width) : 1, dpr = Math.min(window.devicePixelRatio || 1, 2) * k;
   const cv = document.createElement('canvas'); cv.width = Math.round(R.width * dpr); cv.height = Math.round(R.height * dpr);
   const c = cv.getContext('2d'); c.fillStyle = '#1b2027'; c.fillRect(0, 0, cv.width, cv.height);
-  for (const q of [...document.querySelectorAll('#glbase canvas'), ...document.querySelectorAll('#map canvas'), ...document.querySelectorAll('#glover canvas')]) { try { const r = q.getBoundingClientRect(); if (r.width > 4) c.drawImage(snaps.get(q) || q, (r.left - R.left) * dpr, (r.top - R.top) * dpr, r.width * dpr, r.height * dpr); } catch (_) {} }
+  for (const q of [...document.querySelectorAll('#glbase canvas'), ...[...document.querySelectorAll('#map canvas')].filter(x => !x.closest('#glbase, #glover')), ...document.querySelectorAll('#glover canvas')]) { try { const r = q.getBoundingClientRect(); if (r.width > 4) c.drawImage(snaps.get(q) || q, (r.left - R.left) * dpr, (r.top - R.top) * dpr, r.width * dpr, r.height * dpr); } catch (_) {} }
   c.font = '700 ' + Math.round(16 * dpr) + 'px system-ui'; c.fillStyle = 'rgba(255,255,255,.85)'; c.fillText('GakMaps', 14 * dpr, 26 * dpr);
   return cv;
 }
@@ -9266,6 +9466,8 @@ const PREV_PAL = {
   fog: [[0, [18, 28, 44]], [.5, [110, 125, 145]], [1, [235, 240, 248]]],
   aqi: [[0, [70, 200, 100]], [.3, [240, 220, 70]], [.55, [245, 140, 50]], [.8, [220, 50, 60]], [1, [120, 30, 80]]],
   radar: [[0, [20, 40, 70]], [.3, [34, 160, 90]], [.55, [234, 190, 20]], [.8, [249, 115, 22]], [1, [220, 38, 38]]],
+  current: [[0, [58, 80, 170]], [.35, [60, 150, 150]], [.6, [70, 165, 80]], [.8, [175, 140, 60]], [1, [165, 60, 90]]],
+  snowd: [[0, [95, 100, 110]], [.4, [110, 172, 220]], [.65, [60, 70, 170]], [.85, [200, 40, 180]], [1, [250, 240, 252]]],
   tc: [[0, [20, 50, 110]], [.4, [60, 170, 230]], [.6, [235, 240, 250]], [.8, [255, 140, 60]], [1, [220, 40, 60]]],
   ptype: [[0, [30, 40, 70]], [.3, [40, 140, 240]], [.55, [230, 120, 200]], [.8, [200, 220, 255]], [1, [255, 255, 255]]]
 };
@@ -9305,7 +9507,12 @@ const LAYER_CATALOG = [
     { k: 'swell', n: 'Ölü Dalga', d: 'Uzak fırtınalardan gelen dalga', ok: 1 },
     { k: 'swell1', n: 'Ölü Dalga 1', d: 'Birincil ölü dalga sistemi', ok: 1 },
     { k: 'swell2', n: 'Ölü Dalga 2', d: 'İkincil ölü dalga sistemi', ok: 1 },
-    { k: 'swellp', n: 'Ölü Dalga Periyodu', d: 'Dalga periyodu (saniye)', isNew: 1, ok: 1 }] },
+    { k: 'swellp', n: 'Ölü Dalga Periyodu', d: 'Dalga periyodu (saniye)', isNew: 1, ok: 1 },
+    { k: 'current', n: 'Akıntı', d: 'Deniz yüzeyi akıntı hızı ve yönü', isNew: 1, ok: 1 }] },
+  { cat: 'Canlı Takip', items: [
+    { k: 'planes', n: 'Uçak Takipçisi', d: 'Havadaki uçaklar, uçuş no, hız, irtifa, ülke', isNew: 1, ok: 1, live: 1 },
+    { k: 'ships', n: 'Gemi Takipçisi', d: 'Gemiler ve bayrak ülkeleri', isNew: 1, ok: 1, live: 1 },
+    { k: 'stations', n: 'İstasyonlar', d: 'İstasyon, şamandıra, uydu, radyosonde, sensör, kamera', isNew: 1, ok: 1, live: 1 }] },
   { cat: 'Yağış ve Şimşek', items: [
     { k: 'radar', n: 'Radar', d: 'Gerçek zamanlı yağış radarı (RainViewer)', isNew: 1, ok: 1 },
     { k: 'rain', n: 'Yağmur', d: 'Saatlik yağış şiddeti', ok: 1 },
@@ -9314,6 +9521,7 @@ const LAYER_CATALOG = [
     { k: 'snow', n: 'Yeni Kar', d: 'Günlük toplam yeni kar', ok: 1 },
     { k: 'tprec', n: 'Toplam Yağış', d: 'Model başlangıcından beri biriken yağış (mm)', isNew: 1, ok: 1 },
     { k: 'tsnow', n: 'Toplam Kar', d: 'Model başlangıcından beri biriken kar (cm)', isNew: 1, ok: 1 },
+    { k: 'snowd', n: 'Kar Kalınlığı', d: 'Yerdeki kar örtüsü (cm)', isNew: 1, ok: 1 },
     { k: 'ptype', n: 'Yağış Türü', d: 'Yağmur, dolu, donan yağmur, kar', isNew: 1, ok: 1, kids: 1 }] },
   { cat: 'Kasırga', items: [
     { k: 'tc', n: 'Kasırga Takipçisi', d: 'Oluşan gerçek kasırgalar, tayfunlar ve siklonlar', isNew: 1, ok: 1 },
@@ -9337,13 +9545,15 @@ let lpBuilt = false;
 function lpThumb(it, idx) {
   const th = document.createElement('div'); th.className = 'th';
   const src = LAYER_THUMBS[it.k === 'scen' ? 'storm' : it.k];
+  if (it.live || (AUXL[it.k] && AUXL[it.k].load)) { th.appendChild(window.gkLiveThumb ? gkLiveThumb(it.k) : previewCanvas(it.k, 2)); return th; }
   if (it.ok && src) { const im = new Image(); im.src = src; im.alt = ''; im.loading = 'lazy'; th.appendChild(im); }
   else if (it.ok && AUXL[it.k]) {                                   // v15: gerçek model verisinden üretilen önizleme (aux/thumbs); olmazsa sade renk geçişi
     const fb = () => { th.textContent = ''; th.appendChild(previewCanvas((it.k === 'swell1' || it.k === 'swell2') ? 'swell' : it.k, 1.3 + idx * 1.9)); };
     const im = new Image(); im.alt = ''; im.loading = 'lazy'; im.decoding = 'async';
     im.onerror = it.k === 'swellp' && !im.dataset.alt ? () => { im.dataset.alt = 1; im.onerror = fb; im.src = im.src.replace('/swellp.png', '/swell.png'); } : fb;   // v29: kendi önizlemesi üretilene kadar ölü dalga görüntüsü
     const base = (typeof GRIB_BASES !== 'undefined' && GRIB_BASES.length) ? GRIB_BASES[(typeof gribBaseIdx === 'number' ? gribBaseIdx : 0) % GRIB_BASES.length] : '';
-    im.src = base + 'aux/thumbs/' + it.k + '.png?t=' + Math.floor(Date.now() / 36e5);
+    const tu = base + 'aux/thumbs/' + it.k + '.png?t=' + Math.floor(Date.now() / 216e5);      // yalnız ekrana gelince iner (açılışta 20+ gereksiz istek gidiyordu)
+    if (window.IntersectionObserver) { const io = window.__thIO || (window.__thIO = new IntersectionObserver(es => { for (const x of es) if (x.isIntersecting) { io.unobserve(x.target); const i = x.target.__im; if (i && !i.src) i.src = i.__u; } }, { rootMargin: '120px' })); im.__u = tu; th.__im = im; io.observe(th); } else im.src = tu;
     th.appendChild(im);
   }
   else th.appendChild(previewCanvas((it.k === 'swell1' || it.k === 'swell2') ? 'swell' : it.k, 1.3 + idx * 1.9));
@@ -9403,6 +9613,7 @@ function buildLayersPanel() {
 }
 function lpPick(it, card) {
   if (it.kids) { $('ptypesBox').classList.toggle('on'); return; }
+  if (it.live) { closeLayersPanel(); try { closeMenu(); } catch (_) {} if (window.GKLIVE) GKLIVE.toggle(it.k); else toast('Canlı takip yüklenemedi, sayfayı yenile.'); return; }
   if (it.k === 'tc') { closeLayersPanel(); tcOpen(); return; }
   if (it.k === 'scen') { closeLayersPanel(); try { closeMenu(); } catch (_) {} if (window.SCEN) SCEN.open(); else toast('Kasırga Senaryosu yüklenemedi.'); return; }
   if (!it.ok) { toast(`${it.n} katmanı için veri hattı hazırlanıyor; çok yakında.`, 3600); return; }
@@ -9410,7 +9621,7 @@ function lpPick(it, card) {
 }
 function openLayersPanel() {
   buildLayersPanel();
-  document.querySelectorAll('#layersWrap .lcard').forEach(c => c.classList.toggle('on', c.dataset.k === state.layer));
+  document.querySelectorAll('#layersWrap .lcard').forEach(c => c.classList.toggle('on', c.dataset.k === state.layer || !!(window.GKLIVE && GKLIVE.on && GKLIVE.on[c.dataset.k])));
   $('layersWrap').classList.add('on');
   try { $('layersPanel').scrollTop = 0; } catch (_) {}
 }
@@ -9744,6 +9955,8 @@ try { notifySchedule(); notifySync('init'); } catch (e) { console.warn(e); }
 
 </script>
 <script src="assets/scen.js" defer></script>
+<script src="assets/gklive.js" defer></script>
+<script>if ('serviceWorker' in navigator && /(^|\.)gakmap\.online$/.test(location.hostname)) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 <script>
 (function(){
 const CF={gak:['https://fooomakmkcyunxhhrdus.supabase.co','sb_publishable_NEdom2JneMddDeDJcerOpA_GQUeGkwd'],own:['https://gvfwxpxvufdvsfylimio.supabase.co','sb_publishable_Y1MFntG1xGEIiywm7ElZGg_jvPivwjE']};

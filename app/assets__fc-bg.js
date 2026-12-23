@@ -3,6 +3,7 @@
 import { clamp, lerp, hex, rgbOf, mix, css, shade, rng, hs, poly, rect, circ, ell, lg, rg, line, drawTree } from './fc-bg-lib.js';
 import { BUILD, HZ, SETTLEMENTS, settlementOf, bigCityOf, LM_KEYS } from './fc-bg-places.js';
 export { SETTLEMENTS, settlementOf, bigCityOf, LM_KEYS };
+export { loadPop, waterOf } from './fc-bg-places.js';
 
 const IN = (la, lo, a, b, c, d) => la >= a && la <= b && lo >= c && lo <= d;
 export function regionOf(lat, lon, name = '') {
@@ -39,11 +40,11 @@ const MUSLIM = 'TR AZ PK BD ID IR IQ SA EG DZ MA TN LY JO SY AE KW QA OM YE AF U
 
 /* hava olayları: cloud bulut örtüsü, dark kararma, sun güneş görünürlüğü, p yağış türü, rate yoğunluk, wind rüzgâr, bolt şimşek, wave dalga, bank ufuk kara bulutu, snow kar örtüsü */
 export const WX = {
-  gunesli: { n: 'Güneşli', cloud: .08, dark: 0, sun: 1 }, parcali: { n: 'Parçalı Bulutlu', cloud: .36, dark: .04, sun: .85 }, cokbulutlu: { n: 'Çok Bulutlu', cloud: .62, dark: .14, sun: .45 },
-  bulutlu: { n: 'Bulutlu', cloud: .9, dark: .3, sun: .1 }, kara: { n: 'Kara Bulutlu', cloud: 1, dark: .66, sun: 0, bank: 1 },
-  yagmur: { n: 'Yağmurlu', cloud: .94, dark: .42, sun: 0, p: 'rain', rate: .42, wind: .12, bank: .25 }, saganak: { n: 'Sağanak Yağmurlu', cloud: 1, dark: .68, sun: 0, p: 'rain', rate: 1, wind: .3, bank: .5 },
-  gokgurultulu: { n: 'Gök Gürültülü Sağanak Yağmurlu', cloud: 1, dark: .82, sun: 0, p: 'rain', rate: 1, wind: .4, bolt: .55, bank: .7 },
-  firtinali: { n: 'Fırtınalı', cloud: 1, dark: .88, sun: 0, p: 'rain', rate: .8, wind: 1, bolt: .3, wave: 1, bank: .8 },
+  gunesli: { n: 'Güneşli', cloud: .08, dark: 0, sun: 1 }, parcali: { n: 'Parçalı Bulutlu', cloud: .36, dark: .04, sun: .85 }, cokbulutlu: { n: 'Çok Bulutlu', cloud: .74, dark: .2, sun: 0 },
+  bulutlu: { n: 'Bulutlu', cloud: .96, dark: .36, sun: 0 }, kara: { n: 'Kara Bulutlu', cloud: 1, dark: .74, sun: 0, bank: 1.2 },
+  yagmur: { n: 'Yağmurlu', cloud: .94, dark: .42, sun: 0, p: 'rain', rate: .42, wind: .12, bank: .25 }, saganak: { n: 'Sağanak Yağmurlu', cloud: 1, dark: .68, sun: 0, p: 'rain', rate: 1, wind: .3, bank: .85 },
+  gokgurultulu: { n: 'Gök Gürültülü Sağanak Yağmurlu', cloud: 1, dark: .82, sun: 0, p: 'rain', rate: 1, wind: .4, bolt: .55, bank: 1.2 },
+  firtinali: { n: 'Fırtınalı', cloud: 1, dark: .88, sun: 0, p: 'rain', rate: .8, wind: 1, bolt: .3, wave: 1, bank: 1.25 },
   ruzgarli: { n: 'Rüzgarlı', cloud: .5, dark: .12, sun: .5, wind: .8, wave: .35 },
   karlakarisik: { n: 'Karla Karışık Yağmurlu', cloud: .96, dark: .45, sun: 0, p: 'mix', rate: .65, snow: .3, wind: .2, bank: .2 },
   sulukar: { n: 'Sulu Kar', cloud: .96, dark: .4, sun: 0, p: 'sleet', rate: .6, snow: .55, wind: .1, bank: .15 }, kar: { n: 'Kar', cloud: .96, dark: .3, sun: 0, p: 'snow', rate: .7, snow: 1, wind: .1 },
