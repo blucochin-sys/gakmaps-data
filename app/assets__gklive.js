@@ -55,6 +55,8 @@
         : [s.n || 'MMSI ' + s.m, TIP(s.ty), [['Bayrak', ulke(MID[s.m.slice(0, 3)])], ['Hız', n1(s.sog * 1.852, 1) + ' km/sa (' + n1(s.sog, 1) + ' kn)'], ['Rota', Math.round(s.cog) + '°'], ['Varış', s.to], ['MMSI', s.m], ['Son sinyal', ago(s.t)]], s.src] }));
   }
   const tCol = t => t == null ? '#d6dfec' : t < -10 ? '#b79bff' : t < 0 ? '#7d9bff' : t < 10 ? '#4fc3e8' : t < 20 ? '#62d47c' : t < 28 ? '#ffd24d' : '#ff7a4d';
+  const SATS = { m: new Map(), t: 0, p: null, early: 0 };
+  try { const j = JSON.parse(localStorage.getItem('gk_tle') || 'null'); if (j) { for (const x of j[1]) SATS.m.set(x.satelliteId, x); SATS.t = j[0]; } } catch (_) {}
   const S = {
     planes: { n: 'Uçak', ms: 18e4, get: () => ucaklar(false) },
     ships: { n: 'Gemi', ms: 9e4, get: gemiler },
@@ -62,8 +64,15 @@
     buoys: { n: 'Şamandıralar', ms: 6e5, get: async () => (await branch('live-data', 'buoys.json')).d.map(b => ({ id: b[0], lat: b[1], lon: b[2], ic: 'b', c: '#ffcf3f', lab: b[11] != null ? Math.round(b[11]) + '°' : '', info: () => [b[0], 'Şamandıra / kıyı istasyonu', [['Su sıcaklığı', b[11] == null ? '' : n1(b[11], 1) + ' °C'], ['Hava', b[10] == null ? '' : n1(b[10], 1) + ' °C'], ['Dalga', b[7] == null ? '' : n1(b[7], 1) + ' m' + (b[8] ? ', ' + n1(b[8]) + ' sn' : '')], ['Rüzgâr', b[5] == null ? '' : n1(b[5] * 3.6) + ' km/sa'], ['Hamle', b[6] == null ? '' : n1(b[6] * 3.6) + ' km/sa'], ['Basınç', b[9] == null ? '' : n1(b[9]) + ' hPa'], ['Gözlem', ago(Date.parse(b[3].replace(/-(\d)-/, '-0$1-')) / 1000)]], 'NOAA NDBC'] })) },
     sats: { n: 'Uydular', ms: 216e5, fast: 1, get: async () => {
       if (!window.satellite) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js'; s.onload = ok; s.onerror = () => no(new Error('kitaplık')); document.head.appendChild(s); });
-      const P = await Promise.allSettled([1, 2].map(p => js('https://tle.ivanstanojevic.me/api/tle/?page-size=100&page=' + p + '&sort=popularity&sort-dir=desc')).concat(['METEOSAT', 'METOP', 'GOES', 'SENTINEL', 'NOAA', 'HIMAWARI', 'TURKSAT', 'GOKTURK', 'FENGYUN'].map(q => js('https://tle.ivanstanojevic.me/api/tle/?page-size=20&search=' + q))));
-      const seen = new Map(); for (const r of P) if (r.status === 'fulfilled') for (const x of r.value.member) if (!/\bDEB\b|R\/B/.test(x.name)) seen.set(x.satelliteId, x);
+      const seen = SATS.m, full = Date.now() - SATS.t < 432e5;                  // yörünge verisi 12 saat cihazda durur
+      if (!full && !SATS.p) {
+        const U = 'https://tle.ivanstanojevic.me/api/tle/?', add = r => { for (const x of r.member) if (!/\bDEB\b|R\/B/.test(x.name)) seen.set(x.satelliteId, { satelliteId: x.satelliteId, name: x.name, line1: x.line1, line2: x.line2 }); };
+        SATS.p = Promise.allSettled([1, 2].map(p => js(U + 'page-size=100&page=' + p + '&sort=popularity&sort-dir=desc').then(add)).concat(['METEOSAT', 'METOP', 'GOES', 'SENTINEL', 'NOAA', 'HIMAWARI', 'TURKSAT', 'GOKTURK', 'FENGYUN'].map(q => js(U + 'page-size=20&search=' + q).then(add))))
+          .then(r => { SATS.p = null; if (r.every(x => x.status === 'fulfilled')) { SATS.t = Date.now(); try { localStorage.setItem('gk_tle', JSON.stringify([SATS.t, [...seen.values()]])); } catch (_) {} } });
+        SATS.p.then(() => { if (SATS.early) { SATS.early = 0; load('sats', true); } });
+      }
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      if (SATS.p) { const all = SATS.p; let done = 0; all.then(() => { done = 1; }); while (!done && !seen.size) await Promise.race([all, wait(250)]); if (!done) SATS.early = 1; }
       const pos = (rec, d) => { const e = satellite.propagate(rec, d); if (!e || !e.position) return null; const g = satellite.eciToGeodetic(e.position, satellite.gstime(d)); return [g.latitude * 180 / Math.PI, g.longitude * 180 / Math.PI, g.height, Math.hypot(e.velocity.x, e.velocity.y, e.velocity.z)]; };
       if (!seen.size) throw new Error('uydu yok');
       return [...seen.values()].map(x => {
