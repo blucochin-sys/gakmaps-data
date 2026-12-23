@@ -9,32 +9,65 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
-      - name: 0.1 derece dizinindeki alanlar
+      - name: Kaynaklari yokla
         run: |
-          python3 - <<'PY'
-          import urllib.request, json, datetime as dt
-          roots = {"aws": "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com", "ecmwf": "https://data.ecmwf.int/forecasts"}
-          now = dt.datetime.utcnow()
-          for back in range(0, 4):
-              for hh in (12, 0):
-                  t = (now - dt.timedelta(days=back)).replace(hour=hh, minute=0, second=0, microsecond=0)
-                  if t > now: continue
-                  d = t.strftime("%Y%m%d"); h = t.strftime("%H")
-                  for name, root in roots.items():
-                      for step in (24, 120):
-                          for kind in ("fc-sfc", "fc"):
-                              u = f"{root}/{d}/{h}z/ifs/0p1/oper/{d}{h}0000-{step}h-oper-{kind}.index"
-                              try:
-                                  raw = urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "gakmaps"}), timeout=30).read().decode()
-                              except Exception as e:
-                                  print("yok", u, getattr(e, "code", e)); continue
-                              rows = [json.loads(x) for x in raw.splitlines() if x.strip()]
-                              print("VAR", u, len(rows))
-                              print(sorted(set((r.get("param"), r.get("levtype"), r.get("type")) for r in rows)))
-                              for r in rows:
-                                  if r.get("param") in ("tp", "sf", "10u", "10fg", "msl"):
-                                      print(r.get("param"), r.get("_length"), r.get("step"))
-                              raise SystemExit
+          pip install -q numpy eccodes requests
+          cat > p.py <<'PY'
+          import datetime as dt, json, re, requests, time
+          S=requests.Session(); S.headers['User-Agent']='gakmap.online probe'
+          def g(u,**k):
+              t=time.time()
+              try:
+                  r=S.get(u,timeout=60,**k); return r, round(time.time()-t,1)
+              except Exception as e: print('ERR',u,e); return None,0
+          now=dt.datetime.now(dt.timezone.utc)
+          for root in ('https://data.ecmwf.int/forecasts','https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com','https://storage.googleapis.com/ecmwf-open-data'):
+              for back in (0,1):
+                  d=(now-dt.timedelta(days=back)).strftime('%Y%m%d')
+                  for res,suf in (('0p25',''),('0p1','-sfc')):
+                      u=f'{root}/{d}/00z/ifs/{res}/oper/{d}000000-24h-oper-fc{suf}.index'
+                      r,t=g(u)
+                      if r is not None and r.ok:
+                          L=[json.loads(x) for x in r.text.splitlines() if x.strip()]
+                          print('OK',root,res,d,t,sorted({(m['param'],m.get('levtype'),m['_length']) for m in L if m.get('levtype')!='pl'}))
+                      else: print('NO',root,res,d,r and r.status_code)
+          r,t=g('https://data.ecmwf.int/forecasts/'+(now-dt.timedelta(days=1)).strftime('%Y%m%d')+'/00z/ifs/0p25/'); print(re.findall(r'href="([^"]+)"',r.text)[:40] if r is not None else None)
+          r,t=g('https://dd.weather.gc.ca/today/model_gdps/15km/00/024/')
+          if r is not None:
+              n=re.findall(r'href="(\d[^"]+grib2)"',r.text); print('GDPS',r.status_code,len(n),[x for x in n if 'IsbL' not in x and 'Isbl' not in x])
+              for v in ('AirTemp_AGL-2m','Precip-Accum_Sfc'):
+                  f=[x for x in n if v in x]
+                  if f:
+                      q,t=g(r.url+f[0]); print(v,q.status_code,len(q.content),t)
+          r,t=g('https://dd.weather.gc.ca/today/model_gdps/15km/00/240/'); print('GDPS240',r and r.status_code)
+          r,t=g('https://dd.weather.gc.ca/today/model_gdps/15km/12/240/'); print('GDPS12-240',r and r.status_code)
+          st=now.replace(minute=0,second=0,microsecond=0); et=st+dt.timedelta(hours=66)
+          f=lambda x:x.strftime('%Y-%m-%dT%H:%M:%SZ')
+          for gs in ('500,400',):
+              u=f'https://opendata.fmi.fi/download?producer=harmonie_scandinavia_surface&param=Temperature,WindUMS,WindVMS,WindGust,PrecipitationAmount,CAPE&bbox=-5,50,40,72&format=grib2&projection=EPSG:4326&gridsize={gs}&starttime={f(st)}&endtime={f(et)}&timestep=180'
+              r,t=g(u)
+              if r is not None:
+                  print('FMI',r.status_code,len(r.content),t,dict(r.headers)); b=r.content
+                  if r.ok:
+                      open('f.grb','wb').write(b)
+                      import eccodes as ec
+                      with open('f.grb','rb') as fh:
+                          i=0
+                          while True:
+                              h=ec.codes_grib_new_from_file(fh)
+                              if h is None: break
+                              if i<9 or i%25==0:
+                                  v=ec.codes_get_values(h); print(i,[str(ec.codes_get(h,k)) for k in ('shortName','paramId','discipline','parameterCategory','parameterNumber','gridType','Ni','Nj','dataDate','dataTime','stepRange','validityDate','validityTime','latitudeOfFirstGridPointInDegrees','longitudeOfFirstGridPointInDegrees','latitudeOfLastGridPointInDegrees','longitudeOfLastGridPointInDegrees','missingValue')],round(float(v.min()),2),round(float(v.max()),2),round(float(v.mean()),2))
+                              i+=1; ec.codes_release(h)
+                          print('msg',i)
+                  else: print(r.text[:500])
+          for n,u in dict(ndbc='https://www.ndbc.noaa.gov/data/latest_obs/latest_obs.txt',ships='https://www.ndbc.noaa.gov/ship_obs.php?uom=M&time=2',adsb='https://api.adsb.lol/v2/mil',airl='https://api.airplanes.live/v2/point/50/10/250',opensky='https://opensky-network.org/api/states/all',celes='https://celestrak.org/NORAD/elements/gp.php?GROUP=weather&FORMAT=json',cel2='https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=json',vis='https://celestrak.org/NORAD/elements/gp.php?GROUP=visual&FORMAT=json',sens='https://data.sensor.community/static/v2/data.temp.min.json').items():
+              r,t=g(u); print(n,r and r.status_code,r is not None and len(r.content),t,r is not None and r.text[:200].replace('\n',' '))
+          import socket
+          try:
+              s=socket.create_connection(('153.44.253.27',5631),15); s.settimeout(15); print('AIS-NO',s.recv(400))
+          except Exception as e: print('AIS-NO ERR',e)
           PY
+          python p.py
