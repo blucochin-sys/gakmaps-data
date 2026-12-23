@@ -338,6 +338,17 @@ def build_fmi(out):
         log(f"  FMI {par}: {n} adım, {len(buf) / 1e6:.1f} MB")
     if run is None or sum("t2m" in x and "u10" in x and "v10" in x for x in data.values()) < 8:
         raise SystemExit("FMI: yeterli adım yok")
+    # PrecipitationAmount bu üründe çalıştırma başından beri birikimlidir: ardışık adım farkından saatlik hız
+    acc = [vd for vd in sorted(data) if "rain" in data[vd]]
+    m = [float(np.nanmean(data[x]["rain"])) for x in acc]
+    cumul = len(m) > 4 and sum(b >= a - 1e-3 for a, b in zip(m, m[1:])) >= .9 * (len(m) - 1)
+    log(f"  FMI yağış birikimli: {cumul}, ortalamalar {[round(x, 2) for x in m[:6]]}")
+    if cumul:
+        raw = {x: data[x]["rain"] for x in acc}
+        for i, x in enumerate(acc):
+            if i:
+                data[x]["rain"] = np.clip(raw[x] - raw[acc[i - 1]], 0, None) / ((x - acc[i - 1]).total_seconds() / 3600)
+        data[acc[0]]["rain"] = data[acc[1]]["rain"].copy()
     d = out / "fmi"
     entries, used = [], set()
     cum, pv = None, None

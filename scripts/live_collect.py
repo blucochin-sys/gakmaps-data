@@ -49,6 +49,12 @@ def circles():
 
 def planes():
     ac, fail, n = {}, 0, 0
+    try:                                                          # yanıt vermeyen çemberlerde 15 dakikadan yeni önceki konumlar kalsın
+        for a in json.loads((OUT / "planes.json").read_text(encoding="utf-8"))["ac"]:
+            if time.time() - a[10] < 900:
+                ac[a[0]] = a
+    except Exception:
+        pass
     for la, lo in circles():
         n += 1
         for k in range(2):
@@ -60,15 +66,15 @@ def planes():
                         continue
                     alt = a.get("alt_baro")
                     alt = 0 if alt == "ground" else (alt if isinstance(alt, (int, float)) else a.get("alt_geom") or -1)
-                    ac[a["hex"]] = [a["hex"].strip("~"), (a.get("flight") or "").strip(), a.get("r") or "", a.get("t") or "", round(a["lat"], 4), round(a["lon"], 4), int(alt),
+                    ac[a["hex"].strip("~")] = [a["hex"].strip("~"), (a.get("flight") or "").strip(), a.get("r") or "", a.get("t") or "", round(a["lat"], 4), round(a["lon"], 4), int(alt),
                                     round(a.get("gs") or 0), round(a.get("track") or a.get("true_heading") or 0), int(a.get("baro_rate") or 0), int(now - a.get("seen_pos", 0))]
                 break
             except Exception as e:
                 if k:
                     fail += 1
                     print("planes", la, lo, e)
-                time.sleep(2)
-        time.sleep(.3)
+                time.sleep(6)
+        time.sleep(1.1)
     print("uçak", len(ac), "istek", n, "hata", fail)
     if len(ac) < 300:
         raise RuntimeError("çok az uçak")
