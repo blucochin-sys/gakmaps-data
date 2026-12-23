@@ -27,8 +27,8 @@ async function data(e) {
 async function page(e, nav) {
   const u = new URL(e.request.url), key = u.origin + u.pathname, c = await caches.open(PAGES);
   let r = null;
-  try { r = await fetch(e.request); } catch (_) { r = null; }
-  if (r && r.status === 200 && r.type === 'basic') { const k = r.clone(); e.waitUntil(c.put(key, k).catch(() => {})); return r; }
+  try { r = await (nav ? fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(e.request)); } catch (_) { r = null; }   // sayfa: 10 dk'lık tarayıcı kopyası yerine sunucuya sorulur (değişmediyse 304)
+  if (r && r.status === 200 && r.type === 'basic') { const k = r.clone(); e.waitUntil(c.put(key, k).catch(() => {})); return nav && r.redirected ? Response.redirect(r.url, 302) : r; }
   if (r && r.status !== 429 && r.status < 500) return r;
   const hit = await c.match(key);
   if (hit) return hit;

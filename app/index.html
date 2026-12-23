@@ -8466,9 +8466,7 @@ async function sea2Build(layer, ms) {
   const v = B ? A.map((x, i) => mixArr(x, B[i], b.w)) : A.map(x => Float32Array.from(x));
   const typed = {};
   if (cur) {
-    { const U = v[0], W = v[1], C = m.cols, z = i => U[i] === 0 && W[i] === 0, kill = [];      // modelin çözmediği iç denizler (Hazar, Aral) tam sıfır gelir: veri yok say
-      for (let i = C + 1, e = U.length - C - 1; i < e; i++) if (z(i) && z(i - 1) && z(i + 1) && z(i - C) && z(i + C)) kill.push(i - C, i - 1, i, i + 1, i + C);
-      for (const i of kill) U[i] = W[i] = NaN; }
+    for (let i = 0; i < v[0].length; i++) if (v[0][i] === 0 && v[1][i] === 0) v[0][i] = v[1][i] = NaN;      // modelin çözmediği iç denizler (Hazar, Aral) tam sıfır gelir: veri yok say
     for (const x of v) dilateNaN(x, m.rows, m.cols, 3, true);
     const n = v[0].length, sp = new Float32Array(n), u = new Float32Array(n), w = new Float32Array(n);
     for (let i = 0; i < n; i++) { const p = v[0][i] * 3.6, q = v[1][i] * 3.6; sp[i] = Math.hypot(p, q); u[i] = p * 11; w[i] = q * 11; }
