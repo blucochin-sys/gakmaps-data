@@ -125,7 +125,7 @@ def write_field(out, key, spec, run, grids):
     steps = sorted(grids)
     rows, cols = grids[steps[0]].shape
     blobs = [pack_step(quantize(grids[s], spec["scale"], spec["off"])) for s in steps]
-    data = gzip.compress(b"".join(blobs), 9, mtime=0)
+    data = gzip.compress(b"".join(blobs), 7, mtime=0)
     name = f"{key}.bin.gz"
     Path(out).mkdir(parents=True, exist_ok=True)
     (Path(out) / name).write_bytes(data)
@@ -701,19 +701,25 @@ def finish(out, produced, now, max_mb):
     max_mb = max(max_mb, 330.0)   # v35: düşük öncelikli alanlar (rh, tcc, tpacc, sfacc) bütçe yüzünden sessizce atılıyordu
     """produced: {alan: (run, {adım: dizi})} -> manifest. Kontrolden geçmeyen alan yazılmaz; bütçe aşılırsa düşük öncelikliler atılır."""
     entries = {}
-    for key, (run, grids) in produced.items():
+    import concurrent.futures as cf
+
+    def one(item):                                                 # v35: alanlar 4 çekirdekte aynı anda sıkıştırılır (yazma 11 dk -> ~3 dk)
+        key, (run, grids) = item
         spec = FIELDS[key]
         need = max(2, int(0.6 * len(EC_STEPS if spec["src"] != "gefs" else GEFS_STEPS) * (0.5 if key in ("ptype", "vis") else 1)))
         if len(grids) < min(need, 6):
             log(f"  {key}: yeterli adım yok ({len(grids)}), atlandı")
-            continue
+            return key, None
         ok, why = mean_ok(key, grids)
         log(f"  {key}: {len(grids)} adım, {why}" + ("" if ok else "  -> ATLANDI"))
         if not ok:
-            continue
-        ent = write_field(out, key, spec, run, grids)
-        if ent:
-            entries[key] = ent
+            return key, None
+        return key, write_field(out, key, spec, run, grids)
+
+    with cf.ThreadPoolExecutor(4) as ex:
+        for key, ent in ex.map(one, list(produced.items())):
+            if ent:
+                entries[key] = ent
     total = sum(e["bytes"] for e in entries.values())
     for key in sorted(entries, key=lambda k: FIELDS[k]["prio"]):
         if total <= max_mb * 1e6:

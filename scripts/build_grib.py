@@ -797,7 +797,7 @@ def hr_predict(a):
 
 def hr_encode(code):
     res = ((code.astype(np.int16) - hr_predict(code)) & 255).astype(np.uint8)
-    return gzip.compress(res.tobytes(), 9, mtime=0)
+    return gzip.compress(res.tobytes(), 6, mtime=0)
 
 
 def hr_codes_from_grib(path, eccodes=None):
