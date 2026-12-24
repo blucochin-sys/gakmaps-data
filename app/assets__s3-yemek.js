@@ -5,8 +5,8 @@ import { levha, sigdir, duzlem, Duran, kur, kaplar, at, mlz } from './s3-ulasim.
 const W1 = [1, 1, 1];
 export const MARKA = [
   { ad: 'Burger Master', z: '#1f2a44', y: '#ffb347', v: '#ffb347', t: 'burger', menu: [['Usta Burger', 'burger', 9], ['Çifte Usta', 'cift', 13], ['Patates', 'patates', 4], ['Soğan halkası', 'halka', 5], ['Kola', 'kola', 3]] },
-  { ad: 'McDomald', z: '#2f6b4f', y: '#ffe9b8', v: '#f0c987', t: 'burger', menu: [['Büyük Domald', 'cift', 12], ['Peynirli burger', 'burger', 7], ['Patates', 'patates', 4], ['Tavuk lokma', 'nugget', 7], ['Kola', 'kola', 3]] },
-  { ad: 'CFK', z: '#4b2e83', y: '#ffffff', v: '#c9b6f2', t: 'tavuk', menu: [['Çıtır kova', 'kova', 16], ['Kanat', 'kanat', 9], ['Tavuk lokma', 'nugget', 7], ['Patates', 'patates', 4], ['Kola', 'kola', 3]] },
+  { ad: 'MekDoymaz', z: '#2f6b4f', y: '#ffe9b8', v: '#f0c987', t: 'burger', menu: [['Doymaz Burger', 'cift', 12], ['Peynirli burger', 'burger', 7], ['Patates', 'patates', 4], ['Tavuk lokma', 'nugget', 7], ['Kola', 'kola', 3]] },
+  { ad: 'Kentakıtır', z: '#4b2e83', y: '#ffffff', v: '#c9b6f2', t: 'tavuk', menu: [['Çıtır kova', 'kova', 16], ['Kanat', 'kanat', 9], ['Tavuk lokma', 'nugget', 7], ['Patates', 'patates', 4], ['Kola', 'kola', 3]] },
   { ad: 'PopNose', z: '#0f7c8c', y: '#fff3d9', v: '#ffd58a', t: 'tavuk', menu: [['Baharatlı kova', 'kova', 15], ['Acılı kanat', 'kanat', 9], ['Tavuk burger', 'burger', 8], ['Patates', 'patates', 4], ['Limonata', 'limon', 4]] },
   { ad: 'StarBag', z: '#5b3a29', y: '#f3dfc1', v: '#c89b6c', t: 'kahve', menu: [['Sütlü kahve', 'kahve', 5], ['Buzlu kahve', 'buzlu', 6], ['Çikolatalı pasta', 'pasta', 6], ['Kurabiye', 'kurabiye', 3], ['Su', 'su', 1]] },
   { ad: 'Tavuk Lezzeti', z: '#c25b1a', y: '#ffffff', v: '#ffd9a8', t: 'izgara', menu: [['Izgara tavuk tabağı', 'tabak', 11], ['Tavuk dürüm', 'durum', 8], ['Kanat', 'kanat', 9], ['Salata', 'salata', 5], ['Ayran', 'ayran', 2]] },
