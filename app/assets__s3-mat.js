@@ -202,7 +202,7 @@ export function patch(mt, o = {}) {
       ${o.leaf ? 'diffuseColor.rgb*=mix(.34,1.05,vAO);' : o.sway ? 'diffuseColor.rgb*=mix(.6,1.,vAO);' : ''}
       ${o.ao ? 'diffuseColor.rgb*=mix(.62,1.,smoothstep(-1.,14.,vWP.y))*(.93+.14*texture2D(uNoise,vWP.xz*.004+vWP.y*.002).a);' : ''}
       gWet=uWet*(${o.leaf ? '.35' : 'mix(.35,1.,up)'});float pud=${o.pud ? 'gWet*smoothstep(.9,.99,vWN.y)*smoothstep(.40,.58,nz+nz2*.10+uWet*.10)' : '0.'};
-      ${o.ince ? 'diffuseColor.rgb*=.88+.16*texture2D(uNoise,vWP.xz*.23+vWP.y*.31).b+.10*texture2D(uNoise,vWP.zy*.07+vWP.x*.05).a;' : ''}diffuseColor.rgb*=mix(1.,.62,gWet)*mix(1.,.75,pud);roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.34),gWet*${o.leaf ? '.5' : '.8'});roughnessFactor=mix(roughnessFactor,.035,pud);
+      ${o.ince ? '{vec2 iq=abs(vWN.y)>.5?vWP.xz:vec2(vWP.x+vWP.z,vWP.y);diffuseColor.rgb*=.91+.10*texture2D(uNoise,iq*.23).b+.08*texture2D(uNoise,iq*.05).a;}' : ''}diffuseColor.rgb*=mix(1.,.62,gWet)*mix(1.,.75,pud);roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.34),gWet*${o.leaf ? '.5' : '.8'});roughnessFactor=mix(roughnessFactor,.035,pud);
       gSn=uSnow*${o.leaf ? 'smoothstep(.1,.95,vWN.y+vAO*.2)*.72' : 'smoothstep(.55,.85,vWN.y+(nz2-.5)*.35)'}*${o.road ? 'smoothstep(.15,.9,uSnow*.95+nz*.5-.45+nz2*.15)' : 'smoothstep(-.1,.35,uSnow*1.4-nz*.6)'};
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.95)*(.93+.1*nz2),gSn);roughnessFactor=mix(roughnessFactor,.82,gSn);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
