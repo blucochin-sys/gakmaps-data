@@ -269,6 +269,7 @@ async function photon(q) {
     const x = fmtPlace(f); if (al && FOLD(x.name) === FOLD(al.en)) x.name = al.tr;
     const k = x.name + '|' + x.sub; if (seen.has(k)) continue; seen.add(k); out.push(x);
   }
+  if (/^(izmir |balcova )*dede ?dag/.test(FOLD(q))) out.unshift({ name: 'Dede Dağı', sub: 'Balçova, İzmir, Türkiye', lat: 38.3736, lon: 27.0468, type: 'peak', key: 'natural', cc: 'TR' });   // OSM'de zirve kaydı yok
   if (al) out.sort((a, b) => (FOLD(b.name) === FOLD(al.tr)) - (FOLD(a.name) === FOLD(al.tr)));
   return out;
 }
