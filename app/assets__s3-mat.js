@@ -7,7 +7,13 @@ export function hs(s) { let h = 2166136261; s = String(s); for (let i = 0; i < s
 export function rng(a) { a >>>= 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 /* bütün malzemelerin paylaştığı değerler */
+/* deniz ve göl yüzeyi için ortak dalga (parça gölgelendiricide) */
+export const WAV = `const float WA[5]=float[5](.38,.25,.16,.09,.26);const vec3 WD[5]=vec3[5](vec3(.86,.5,1.),vec3(.62,.78,.63),vec3(.98,.17,.41),vec3(.35,.94,.27),vec3(.74,.67,1.55));
+/* xy eğim, z tepe (-1..1); w: ağ dalgasının bittiği yerde devralır */
+vec3 wav5(vec2 p,float D,float nv,float own){vec3 r=vec3(0.);float fp=D*.0011/max(nv,.06);for(int i=0;i<5;i++){float L=uWl*WD[i].z;float k=6.2832/L;float w=(own>.5?1.-smoothstep(.55,.16,D*.055/L):1.)*(1.-smoothstep(.12,.5,fp/L));if(w<=0.)continue;float a=uWv*.625*WA[i]*w;float f=k*dot(WD[i].xy,p)-sqrt(9.81*k)*uT+float(i)*2.1;r.xy+=WD[i].xy*k*a*sin(f);r.z+=WA[i]*w*cos(f);}return r;}
+`;
 export const U = {
+  uWv: { value: 0 }, uWl: { value: 60 },
   uT: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uWind: { value: .2 }, uNight: { value: 0 }, uLit: { value: .1 }, uRip: { value: 0 },
   uLamp: { value: 0 }, uLampP: { value: new THREE.Vector4(90, 30, 7.4, 0) }, uFlash: { value: 0 }, uFlood: { value: new THREE.Vector4(0, 0, 0, 0) }, uNoise: { value: null }, uCam: { value: new THREE.Vector3() }
 };
@@ -174,14 +180,14 @@ export function patch(mt, o = {}) {
       vec3 di=mix(texture2D(tD,p*.17).rgb,texture2D(tD,p*.043).rgb,.4)*1.9;vec3 an=abs(vWN);an/=an.x+an.y+an.z;vec3 q=vWP*.017;vec3 ro=texture2D(tR,q.zy).rgb*an.x+texture2D(tR,q.xz).rgb*an.y+texture2D(tR,q.xy).rgb*an.z;{vec3 q2=q*.21;ro=mix(ro,texture2D(tR,q2.zy).rgb*an.x+texture2D(tR,q2.xz).rgb*an.y+texture2D(tR,q2.xy).rgb*an.z,.35+.2*smoothstep(400.,1500.,length(vWP-uCam)));}ro*=.75+.5*texture2D(uNoise,vec2(vWP.x+vWP.z,vWP.y*3.)*.004).a;vec3 sa=texture2D(tS,p*.11).rgb*(.88+.24*mic);
       vec4 w=vW;w.x=w.x+.0001;w*=1.;float tw=w.x+w.y+w.z+w.w;w/=tw;diffuseColor.rgb*=1.;vec3 cc=gr*diffuse*w.x*min(vColor,vec3(1.6))+di*w.y+ro*w.z+sa*w.w;cc=mix(cc,vec3(.80,.86,.94),smoothstep(2.,6.,vColor.r)*(1.-.75*smoothstep(.55,.8,w.z)));diffuseColor.rgb=cc;}`).replace('#include <color_fragment>', '')
       .replace('#include <normal_fragment_maps>', `{float d=length(vWP-uCam);float k=smoothstep(140.,10.,d);vec3 a=texture2D(nS,vWP.xz*.11).xyz*2.-1.;vec3 b=texture2D(nR,vWP.xz*.024+vWP.y*.02).xyz*2.-1.;vec2 g=a.xy*vW.w*.7*k+b.xy*vW.z*.9*smoothstep(900.,20.,d);g+=(vec2(texture2D(uNoise,vWP.xz*.31).b,texture2D(uNoise,vWP.zx*.29).b)-.5)*vW.x*.9*k;normal=normalize(normal+(viewMatrix*vec4(g.x,0.,-g.y,0.)).xyz);}`);
-    if (o.geo) { Object.assign(s.uniforms, o.geo); f = f.replace('#include <common>', '#include <common>\nuniform sampler2D tSat,tMk,tG,tD,tR,nR;uniform vec3 uRc,uIn;float gWa;')
+    if (o.geo) { Object.assign(s.uniforms, o.geo, { uWv: U.uWv, uWl: U.uWl }); f = f.replace('#include <common>', '#include <common>\nuniform sampler2D tSat,tMk,tG,tD,tR,nR;uniform vec3 uRc,uIn;float gWa;vec3 gWv;uniform float uWv,uWl;').replace('void main() {', WAV + 'void main() {')
       .replace('#include <map_fragment>', `{vec2 p=vWP.xz;${o.gi ? 'vec2 q0=abs(p-uIn.xy);if(max(q0.x,q0.y)<uIn.z)discard;' : ''}vec2 gu=(p-uRc.xy)/(2.*uRc.z)+.5;vec4 mk=texture2D(tMk,gu);vec3 st=texture2D(tSat,gu).rgb;float lm=dot(st,vec3(.3,.6,.1));st=max(st-vec3(0.,.003,.0085),vec3(.002));st=mix(vec3(lm),st,mix(.92,.74,smoothstep(.06,.22,lm)))*1.95/(1.+lm*4.6);float dk=smoothstep(.075,.03,lm);st=mix(st,vec3(.052,.078,.030)*(.7+lm*9.),dk*.6);
         float veg=clamp(max(mk.g*.8,smoothstep(.0,.035,st.g-.52*(st.r+st.b))),0.,1.);float d=length(vWP-uCam);float mac=texture2D(uNoise,p*.0023).a,mic=texture2D(uNoise,p*.019).a;st*=.86+.28*mic;st*=mix(1.,.5+1.*texture2D(uNoise,p*.031).g,dk*veg*smoothstep(150.,500.,d)*smoothstep(9000.,2500.,d));
         ${o.gi ? 'st*=.92+.18*texture2D(uNoise,p*.0009).a;' : `vec3 gr=mix(texture2D(tG,p*.23).rgb,texture2D(tG,p*.051).rgb,.45)/max(textureLod(tG,p*.05,9.).rgb,vec3(.02));vec3 di=mix(texture2D(tD,p*.19).rgb,texture2D(tD,p*.045).rgb,.45)/max(textureLod(tD,p*.05,9.).rgb,vec3(.02));vec3 dt=mix(di,gr,veg);st=mix(st,mix(st,vec3(.075,.115,.032)*(.8+.6*mac),.45),veg*smoothstep(260.,20.,d));st*=mix(vec3(1.),clamp(dt,.25,2.2),smoothstep(900.,60.,d));`}
         float sl=smoothstep(.80,.62,vWN.y);vec3 an=abs(vWN);an/=an.x+an.y+an.z;vec3 q=vWP*.021;vec3 ro=texture2D(tR,q.zy).rgb*an.x+texture2D(tR,q.xz).rgb*an.y+texture2D(tR,q.xy).rgb*an.z;st=mix(st,st*ro/.26,sl*.8);
-        gWa=smoothstep(.35,.65,mk.r);st=mix(st,vec3(.018,.045,.05),gWa);diffuseColor.rgb=st;}`)
+        gWa=smoothstep(.35,.65,mk.r);gWv=vec3(0.);if(gWa>.01){vec3 vv=uCam-vWP;gWv=wav5(p,d,abs(vv.y)/max(d,1.),0.);float fm=smoothstep(.3,.75,gWv.z)*smoothstep(.02,.07,uWv/uWl)+smoothstep(2.,8.,uWv)*.35;st=mix(st,mix(vec3(.018,.045,.05)*(1.+.5*gWv.z*min(uWv,2.)),vec3(.62,.66,.68),clamp(fm*smoothstep(.45,.75,texture2D(uNoise,p*.05+uT*.01).b*.6+texture2D(uNoise,p*.013).g*.5),0.,.85)),gWa);}diffuseColor.rgb=st;}`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.06,gWa);')
-      .replace('#include <normal_fragment_maps>', `{float d=length(vWP-uCam);vec2 g=vec2(0.);if(gWa>.01)g=(vec2(texture2D(uNoise,vWP.xz*.06+uT*.012).a,texture2D(uNoise,vWP.zx*.055-uT*.01).a)-.5)*.08*gWa;${o.gi ? '' : 'g+=(vec2(texture2D(uNoise,vWP.xz*.31).b,texture2D(uNoise,vWP.zx*.29).b)-.5)*.8*(1.-gWa)*smoothstep(220.,10.,d);'}normal=normalize(normal+(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz);}`); }
+      .replace('#include <normal_fragment_maps>', `{float d=length(vWP-uCam);vec2 g=vec2(0.);if(gWa>.01)g=(vec2(texture2D(uNoise,vWP.xz*.06+uT*.012).a,texture2D(uNoise,vWP.zx*.055-uT*.01).a)-.5)*.08*gWa+gWv.xy*gWa;${o.gi ? '' : 'g+=(vec2(texture2D(uNoise,vWP.xz*.31).b,texture2D(uNoise,vWP.zx*.29).b)-.5)*.8*(1.-gWa)*smoothstep(220.,10.,d);'}normal=normalize(normal+(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz);}`); }
     if (o.terr) Object.assign(s.uniforms, o.terr);
     if (o.leaf) f = f.replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;');
     s.fragmentShader = f;
