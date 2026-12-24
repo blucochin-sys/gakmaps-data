@@ -13,37 +13,63 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - run: pip install -q pillow requests rasterio numpy
+      - run: pip install -q pillow requests rasterio numpy scipy
       - name: indir
         run: |
           mkdir -p out && cat > a.py <<'PY'
-          import requests,zipfile,io,numpy as np,rasterio
-          from rasterio.warp import reproject,Resampling
+          import requests,zipfile,io,re,numpy as np,rasterio
+          from rasterio.warp import reproject,Resampling,transform_bounds
+          from rasterio.windows import from_bounds
           from rasterio.transform import from_origin
+          from scipy import ndimage as nd
           from PIL import Image
+          import concurrent.futures as cf
           W,E,S,N,d=26.15,28.50,37.82,39.45,.001
           w,h=round((E-W)/d),round((N-S)/d); tr=from_origin(W,N,d,d)
-          B='https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/'
-          def al(name,kind,rs):
-              for base in (B,B.replace('https://jeodpp.jrc.ec.europa.eu/ftp/','https://data.jrc.ec.europa.eu/ftp/')):
-                  u=f'{base}{kind}/{name}/V1-0/tiles/{name}_V1_0_R5_C21.zip'
-                  try:
-                      r=requests.get(u,timeout=240,headers={'User-Agent':'GakMaps/1.0'}); print(u,r.status_code,len(r.content))
-                      if not r.ok: continue
+          PT=(('Kordon',38.4305,27.1365),('Alsancak',38.438,27.143),('Bayrakli kule',38.4525,27.176),('Kadifekale',38.4135,27.146),('Esrefpasa',38.408,27.128),('Karsiyaka sahil',38.455,27.108),('Guzelyali',38.396,27.083),('Balcova',38.389,27.05),('Bornova',38.465,27.217),('Buca',38.386,27.175),('Orman',38.36,27.03),('Cesme',38.323,26.305))
+          def rapor(a,ad):
+              print('==',ad,'en yuksek',round(float(a.max()),1),'dolu',round(float((a>1).mean()),3))
+              for n,la,lo in PT:
+                  y,x=int((N-la)/d),int((lo-W)/d); print('  ',n,np.round(a[y-1:y+2,x-1:x+2],1).tolist())
+          def yaz(a,f,k=4): Image.fromarray(np.clip(np.round(np.nan_to_num(a)*k),0,255).astype('uint8')).save('out/'+f,optimize=True)
+          def warp(b,src,rs): o=np.zeros((h,w),'float32'); reproject(b,o,src_transform=src[0],src_crs=src[1],dst_transform=tr,dst_crs='EPSG:4326',resampling=rs,dst_nodata=0); return o
+          H={'User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130 Safari/537.36','Accept':'*/*'}
+          def ghsl():
+              b='https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_BUILT_H_GLOBE_R2023A/'
+              for u in (b,b+'GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100/V1-0/',b+'GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100/V1-0/tiles/GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100_V1_0_R5_C21.zip'):
+                  r=requests.get(u,headers=H,timeout=120); print('GHSL',r.status_code,r.headers.get('content-type'),len(r.content),re.sub(r'\s+',' ',re.sub(r'<[^>]+>',' ',r.text[:3000] if 'html' in r.headers.get('content-type','') else ''))[:300])
+                  if r.content[:2]==b'PK':
                       z=zipfile.ZipFile(io.BytesIO(r.content)); t=[n for n in z.namelist() if n.endswith('.tif')][0]; open('t.tif','wb').write(z.read(t))
-                      with rasterio.open('t.tif') as s:
-                          print(s.crs,s.res,s.bounds,s.nodata,s.dtypes); o=np.zeros((h,w),'float32'); reproject(rasterio.band(s,1),o,dst_transform=tr,dst_crs='EPSG:4326',resampling=rs,src_nodata=s.nodata,dst_nodata=0); return o
-                  except Exception as e: print(u,e)
-              return None
-          a=al('GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100','GHS_BUILT_H_GLOBE_R2023A',Resampling.bilinear)
-          if a is not None:
-              a=np.nan_to_num(a); a[a>200]=0
-              print('en yuksek',a.max(),'dolu',(a>1).mean())
-              for n,la,lo in (('Kordon',38.4305,27.1365),('Alsancak',38.438,27.143),('Bayrakli kule',38.4525,27.176),('Kadifekale',38.4135,27.146),('Esrefpasa',38.408,27.128),('Karsiyaka sahil',38.455,27.108),('Guzelyali',38.396,27.083),('Balcova',38.389,27.05),('Bornova',38.465,27.217),('Buca',38.386,27.175)):
-                  y,x=int((N-la)/d),int((lo-W)/d); print(n,np.round(a[y-1:y+2,x-1:x+2],1).tolist())
-              Image.fromarray(np.clip(np.round(a*4),0,255).astype('uint8')).save('out/yukseklik.png',optimize=True)
+                      with rasterio.open('t.tif') as s: a=s.read(1).astype('float32'); a[a==s.nodata]=0; a[a>200]=0; o=warp(a,(s.transform,s.crs),Resampling.bilinear); rapor(o,'GHSL'); yaz(o,'ghsl.png')
+          def dlr():
+              for u in ('https://download.geoservice.dlr.de/WSF3D/files/global/WSF3D_V02_BuildingHeight.tif','https://download.geoservice.dlr.de/WSF3D/files/WSF3D_V02_BuildingHeight.tif'):
+                  try:
+                      with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR',GDAL_HTTP_TIMEOUT='60',GDAL_HTTP_USERAGENT='Mozilla/5.0'):
+                          with rasterio.open('/vsicurl/'+u) as s:
+                              print('DLR',u,s.crs,s.res,s.dtypes,s.scales,s.nodata,s.tags()); wn=from_bounds(W,S,E,N,s.transform); a=s.read(1,window=wn).astype('float32'); a[a==(s.nodata if s.nodata is not None else -1)]=0
+                              print('ham en buyuk',a.max()); a=a*(.1 if a.max()>300 else 1); o=warp(a,(s.window_transform(wn),s.crs),Resampling.bilinear); rapor(o,'DLR'); yaz(o,'dlr.png'); return
+                  except Exception as e: print('DLR',u,e)
+          def cop():
+              A=None; T=[]
+              for la in (37,38,39):
+                  for lo in (26,27,28):
+                      n=f'Copernicus_DSM_COG_10_N{la:02d}_00_E{lo:03d}_00_DEM'
+                      try:
+                          r=requests.get(f'https://copernicus-dem-30m.s3.amazonaws.com/{n}/{n}.tif',timeout=180)
+                          if not r.ok: print(n,r.status_code); continue
+                          open(n+'.tif','wb').write(r.content)
+                          with rasterio.open(n+'.tif') as s: T.append((lo,la,s.read(1).astype('float32')))
+                      except Exception as e: print(n,e)
+              big=np.zeros((3*3600,3*3600),'float32')
+              for lo,la,a in T: big[(39-la)*3600:(39-la)*3600+3600,(lo-26)*3600:(lo-26)*3600+3600]=a[:3600,:3600]
+              t0=from_origin(26,40,1/3600,1/3600); g=nd.minimum_filter(big,13); g=nd.maximum_filter(g,13); g=nd.uniform_filter(g,5); sm=nd.gaussian_filter(g,6); gy,gx=np.gradient(sm,30.9,24.2); sl=np.hypot(gx,gy); nd_=np.clip(big-g-sl*70,0,None); nd_=nd.maximum_filter(nd.gaussian_filter(nd_,.7),3)
+              o=warp(nd_,(t0,'EPSG:4326'),Resampling.bilinear); rapor(o,'COP'); yaz(o,'cop.png')
+          with cf.ThreadPoolExecutor(3) as x:
+              for f in [x.submit(ghsl),x.submit(dlr),x.submit(cop)]:
+                  try: f.result()
+                  except Exception as e: print('HATA',repr(e))
           PY
-          python3 a.py | tee out/log.txt; ls -la out
+          python3 -u a.py 2>&1 | tee out/log.txt; ls -la out
       - name: gonder
         run: |
           cd out && git init -q -b izmir-data2 && git config user.name gakmaps && git config user.email actions@github.com && git add -A && git commit -qm "izmir bina yuksekligi"
