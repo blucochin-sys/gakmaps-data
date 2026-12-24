@@ -10,17 +10,18 @@ permissions:
 
 concurrency:
   group: live
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   topla:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: scripts/live_collect.py
           sparse-checkout-cone-mode: false
+      # Zamanlayıcı pratikte saatte bir tetiklendiği için aynı iş yaklaşık 48 dakika boyunca art arda toplar ve her turda yayınlar.
       - name: Topla ve yaz
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -29,9 +30,17 @@ jobs:
           URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           mkdir -p dal
           if git ls-remote --exit-code --heads "$URL" live-data >/dev/null 2>&1; then git clone -q --depth 1 --branch live-data "$URL" dal && rm -rf dal/.git; fi
-          [ -n "$AISSTREAM_KEY" ] && pip install -q websockets
-          python3 scripts/live_collect.py dal
-          cd dal && git init -q -b live-data
-          git config user.name "gakmaps-live" && git config user.email "obs@users.noreply.github.com"
-          git add -A && git commit -q -m "live $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push -q --force "$URL" live-data
+          if [ -n "$AISSTREAM_KEY" ]; then pip install -q websockets; fi
+          BAS=$(date +%s)
+          while :; do
+            if python3 scripts/live_collect.py dal; then
+              rm -rf git && mkdir git
+              G="git --git-dir=$PWD/git/.git --work-tree=$PWD/dal"
+              git init -q -b live-data git
+              $G config user.name "gakmaps-live"; $G config user.email "obs@users.noreply.github.com"
+              $G add -A && $G commit -q -m "live $(date -u +%Y-%m-%dT%H:%MZ)"
+              $G push -q --force "$URL" live-data || echo "yayin hatasi"
+            fi
+            [ $(( $(date +%s) - BAS )) -gt 2700 ] && break
+            sleep 60
+          done
