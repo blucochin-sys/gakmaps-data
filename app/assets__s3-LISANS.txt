@@ -9,6 +9,7 @@ Canlı 3B sahne: üçüncü taraf bileşenler
   - Ülke sınırları: Natural Earth (kamu malı)
 - İzmir ayrıntı katmanı:
   - Ağaç, bank, çöp kutusu, meydan kayıtları: © OpenStreetMap katkıcıları (ODbL)
+  - Kule, alışveriş merkezi, otopark, şerit sayısı, dönel kavşak ve Adnan Menderes Havalimanı konumları: © OpenStreetMap katkıcıları (ODbL)
   - Bina yükseklikleri: WSF3D v02 (TanDEM-X), © DLR, CC BY 4.0, https://geoservice.dlr.de/web/maps/eoc:wsf3d
   - Zemin ve duvar dokuları: Poly Haven (CC0), https://polyhaven.com
   - İnsan modelleri ve yürüyüşü: Microsoft Rocketbox Avatar Library, MIT, © Microsoft Corporation, https://github.com/microsoft/Microsoft-Rocketbox
