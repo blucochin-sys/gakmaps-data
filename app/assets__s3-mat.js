@@ -138,8 +138,8 @@ export function patch(mt, o = {}) {
       #ifdef USE_INSTANCING
       ip=instanceMatrix[3].xyz;
       #endif
-      float hh=max(0.,position.y);float sw=uWind*(.018+.03*uWind)*hh*hh;float ph=ip.x*.13+ip.z*.17;transformed.x+=sw*(1.1+sin(uT*(1.3+uWind)+ph)+.4*sin(uT*3.1+ph*2.));transformed.z+=sw*.5*sin(uT*1.7+ph*1.7);
-      ${o.leaf ? 'float fl=(.0025+.006*uWind)*uv.y;transformed+=fl*vec3(sin(uT*5.+position.y*40.+ph),cos(uT*6.1+position.x*47.),sin(uT*5.7+position.z*43.));' : ''}}` : ''}
+      float hh=max(0.,position.y);float uW2=min(uWind,2.2);float sw=uW2*(.018+.03*uW2)*hh*hh;float ph=ip.x*.13+ip.z*.17;transformed.x+=sw*(1.1+sin(uT*(1.3+uWind)+ph)+.4*sin(uT*3.1+ph*2.));transformed.z+=sw*.5*sin(uT*1.7+ph*1.7);
+      ${o.leaf ? 'float fl=(.0025+.006*min(uWind,1.8))*uv.y;transformed+=fl*vec3(sin(uT*5.+position.y*40.+ph),cos(uT*6.1+position.x*47.),sin(uT*5.7+position.z*43.));' : ''}}` : ''}
       ${o.terr ? 'vW=aW;' : ''}
       {vec4 wp=vec4(transformed,1.);vec3 wn=objectNormal;
       #ifdef USE_INSTANCING
@@ -174,11 +174,19 @@ export function patch(mt, o = {}) {
       vec3 di=mix(texture2D(tD,p*.17).rgb,texture2D(tD,p*.043).rgb,.4)*1.9;vec3 an=abs(vWN);an/=an.x+an.y+an.z;vec3 q=vWP*.017;vec3 ro=texture2D(tR,q.zy).rgb*an.x+texture2D(tR,q.xz).rgb*an.y+texture2D(tR,q.xy).rgb*an.z;{vec3 q2=q*.21;ro=mix(ro,texture2D(tR,q2.zy).rgb*an.x+texture2D(tR,q2.xz).rgb*an.y+texture2D(tR,q2.xy).rgb*an.z,.35+.2*smoothstep(400.,1500.,length(vWP-uCam)));}ro*=.75+.5*texture2D(uNoise,vec2(vWP.x+vWP.z,vWP.y*3.)*.004).a;vec3 sa=texture2D(tS,p*.11).rgb*(.88+.24*mic);
       vec4 w=vW;w.x=w.x+.0001;w*=1.;float tw=w.x+w.y+w.z+w.w;w/=tw;diffuseColor.rgb*=1.;vec3 cc=gr*diffuse*w.x*min(vColor,vec3(1.6))+di*w.y+ro*w.z+sa*w.w;cc=mix(cc,vec3(.80,.86,.94),smoothstep(2.,6.,vColor.r)*(1.-.75*smoothstep(.55,.8,w.z)));diffuseColor.rgb=cc;}`).replace('#include <color_fragment>', '')
       .replace('#include <normal_fragment_maps>', `{float d=length(vWP-uCam);float k=smoothstep(140.,10.,d);vec3 a=texture2D(nS,vWP.xz*.11).xyz*2.-1.;vec3 b=texture2D(nR,vWP.xz*.024+vWP.y*.02).xyz*2.-1.;vec2 g=a.xy*vW.w*.7*k+b.xy*vW.z*.9*smoothstep(900.,20.,d);g+=(vec2(texture2D(uNoise,vWP.xz*.31).b,texture2D(uNoise,vWP.zx*.29).b)-.5)*vW.x*.9*k;normal=normalize(normal+(viewMatrix*vec4(g.x,0.,-g.y,0.)).xyz);}`);
+    if (o.geo) { Object.assign(s.uniforms, o.geo); f = f.replace('#include <common>', '#include <common>\nuniform sampler2D tSat,tMk,tG,tD,tR,nR;uniform vec3 uRc,uIn;float gWa;')
+      .replace('#include <map_fragment>', `{vec2 p=vWP.xz;${o.gi ? 'vec2 q0=abs(p-uIn.xy);if(max(q0.x,q0.y)<uIn.z)discard;' : ''}vec2 gu=(p-uRc.xy)/(2.*uRc.z)+.5;vec4 mk=texture2D(tMk,gu);vec3 st=texture2D(tSat,gu).rgb;float lm=dot(st,vec3(.3,.6,.1));st=max(st-vec3(0.,.003,.0085),vec3(.002));st=mix(vec3(lm),st,mix(.92,.74,smoothstep(.06,.22,lm)))*1.95/(1.+lm*4.6);float dk=smoothstep(.075,.03,lm);st=mix(st,vec3(.052,.078,.030)*(.7+lm*9.),dk*.6);
+        float veg=clamp(max(mk.g*.8,smoothstep(.0,.035,st.g-.52*(st.r+st.b))),0.,1.);float d=length(vWP-uCam);float mac=texture2D(uNoise,p*.0023).a,mic=texture2D(uNoise,p*.019).a;st*=.86+.28*mic;st*=mix(1.,.5+1.*texture2D(uNoise,p*.031).g,dk*veg*smoothstep(150.,500.,d)*smoothstep(9000.,2500.,d));
+        ${o.gi ? 'st*=.92+.18*texture2D(uNoise,p*.0009).a;' : `vec3 gr=mix(texture2D(tG,p*.23).rgb,texture2D(tG,p*.051).rgb,.45)/max(textureLod(tG,p*.05,9.).rgb,vec3(.02));vec3 di=mix(texture2D(tD,p*.19).rgb,texture2D(tD,p*.045).rgb,.45)/max(textureLod(tD,p*.05,9.).rgb,vec3(.02));vec3 dt=mix(di,gr,veg);st=mix(st,mix(st,vec3(.075,.115,.032)*(.8+.6*mac),.45),veg*smoothstep(260.,20.,d));st*=mix(vec3(1.),clamp(dt,.25,2.2),smoothstep(900.,60.,d));`}
+        float sl=smoothstep(.80,.62,vWN.y);vec3 an=abs(vWN);an/=an.x+an.y+an.z;vec3 q=vWP*.021;vec3 ro=texture2D(tR,q.zy).rgb*an.x+texture2D(tR,q.xz).rgb*an.y+texture2D(tR,q.xy).rgb*an.z;st=mix(st,st*ro/.26,sl*.8);
+        gWa=smoothstep(.35,.65,mk.r);st=mix(st,vec3(.018,.045,.05),gWa);diffuseColor.rgb=st;}`)
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.06,gWa);')
+      .replace('#include <normal_fragment_maps>', `{float d=length(vWP-uCam);vec2 g=vec2(0.);if(gWa>.01)g=(vec2(texture2D(uNoise,vWP.xz*.06+uT*.012).a,texture2D(uNoise,vWP.zx*.055-uT*.01).a)-.5)*.08*gWa;${o.gi ? '' : 'g+=(vec2(texture2D(uNoise,vWP.xz*.31).b,texture2D(uNoise,vWP.zx*.29).b)-.5)*.8*(1.-gWa)*smoothstep(220.,10.,d);'}normal=normalize(normal+(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz);}`); }
     if (o.terr) Object.assign(s.uniforms, o.terr);
     if (o.leaf) f = f.replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;');
     s.fragmentShader = f;
   };
-  mt.customProgramCacheKey = () => 's3' + JSON.stringify({ ...o, terr: !!o.terr });
+  mt.customProgramCacheKey = () => 's3' + JSON.stringify({ ...o, terr: !!o.terr, geo: !!o.geo });
   return mt;
 }
 
@@ -200,6 +208,8 @@ export class Mats {
       case 'stone': case 'plaster': m = P(k, {}, { ao: 0 }); break;
       case 'tile': m = P('tile', { roughness: .85 }); break;
       case 'lawn': { m = patch(new S({ map: this.img('grass'), roughness: .95, vertexColors: true, color: new THREE.Color(2.6, 2.6, 2.6) }), {}); break; }
+      case 'g_kal': case 'g_yol0': case 'g_yol1': case 'g_yol2': case 'g_cizgi': case 'g_ray': { const i = ['g_kal', 'g_yol0', 'g_yol1', 'g_yol2', 'g_cizgi', 'g_ray'].indexOf(k), po = { polygonOffset: true, polygonOffsetFactor: -1 - i * .8, polygonOffsetUnits: -6 - i * 6 }; m = i > 3 ? patch(new S({ color: 0xffffff, vertexColors: true, roughness: i > 4 ? .4 : .7, metalness: i > 4 ? .7 : 0, ...po }), { road: 1 }) : P(i === 0 ? 'pave' : i === 1 ? 'gravel' : 'asphalt', { roughness: .92, ...po }, { pud: i > 1 ? 1 : 0, road: 1, noLamp: 1 }); break; }
+      case 'g_isik': { const c = cvs(128), x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 2, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.3, '#8a8a8a'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); m = new THREE.MeshBasicMaterial({ map: tex(c, false), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -60 }); break; }
       case 'gravel': m = P('gravel', { roughness: .97 }); break;
       case 'metal': m = P('metal', { roughness: .42, metalness: .75 }); break;
       case 'steel': m = patch(new S({ roughness: .5, metalness: .45, vertexColors: true })); break;

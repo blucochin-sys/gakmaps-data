@@ -383,7 +383,7 @@ function render() {
   $('#fcList').addEventListener('click', ev => { const li = ev.target.closest('.fc-day[data-i]'); if (li) choose(+li.dataset.i); });
   $('#fcList').addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { const li = ev.target.closest('.fc-day[data-i]'); if (li) { ev.preventDefault(); choose(+li.dataset.i); } } });
   $('#fcNight')?.addEventListener('click', () => { const o = ['auto', 'day', 'night'], i = (o.indexOf(bgPref.night || 'auto') + 1) % 3; bgPref.night = o[i]; saveBg(); toast('Gece / gündüz: ' + NIGHT_LBL[o[i]]); $('#fcNight').textContent = o[i] === 'auto' ? 'Gece/gündüz: otomatik' : NIGHT_LBL[o[i]]; applyScene(); });
-  $('#fcGez')?.addEventListener('click', () => { tour?.open(false); if (tour?.on) toast(matchMedia('(pointer:coarse)').matches ? 'Çubukla yürü, ekranı sürükleyerek bak' : 'WASD ile yürü, fareyle bak, Shift ile koş, Esc ile çık'); }); $('#fcSen')?.addEventListener('click', () => tour?.open(true));
+  $('#fcGez')?.addEventListener('click', () => { tour?.open(false); if (tour?.on) toast(matchMedia('(pointer:coarse)').matches ? 'Çubukla yürü, ekranı sürükleyerek bak' : 'WASD ile yürü, fareyle bak, Shift ile koş, E ile arabaya bin, Esc ile çık'); }); $('#fcSen')?.addEventListener('click', () => tour?.open(true));
   $('#fcTrial')?.addEventListener('click', () => { if (startTrial()) { toast('Deneme başladı: 7 gün.'); render(); } else toast('Deneme daha önce kullanılmış. Premium için GakMaps menüsüne bak.'); });
   detail(); applyScene();
 }
@@ -489,7 +489,7 @@ function applyScene() {
   const hour = selH != null ? selH : 14, nm = bgPref.night || 'auto';
   const night = nm === 'night' ? true : nm === 'day' ? false : isNightAt(p.lat, p.lon, r.key, cur.tz, hour);
   const d = envScene(settleInfo(reg), envFor(p)), settle = d.s, big = d.big;
-  scene.set({ kind, night, settle, big, water: d.water, name: p.name, lat: p.lat, lon: p.lon, cc: p.cc || '', region: reg, wind: h && Number.isFinite(h.w) ? h.w : r.wmax, gust: h && Number.isFinite(h.g) ? h.g : r.gmax, tempC: h ? h.t : (r.tmax + r.tmin) / 2, snowCm: r.snow, hour, doy: Math.floor((r.key * 864e5 - Date.UTC(new Date(r.key * 864e5).getUTCFullYear(), 0, 0)) / 864e5), robot: bgPref.robot !== false });
+  scene.set({ kind, night, settle, big, water: d.water, name: p.name, lat: p.lat, lon: p.lon, cc: p.cc || '', region: reg, wind: h && Number.isFinite(h.w) ? h.w : r.wmax, gust: h && Number.isFinite(h.g) ? h.g : r.gmax, tempC: h ? h.t : (r.tmax + r.tmin) / 2, snowCm: r.snow, tz: cur.tz, type: p.type || '', key: p.key || '', hour, doy: Math.floor((r.key * 864e5 - Date.UTC(new Date(r.key * 864e5).getUTCFullYear(), 0, 0)) / 864e5), robot: bgPref.robot !== false });
 }
 window.GAK_AI_URL = 'https://gvfwxpxvufdvsfylimio.supabase.co/functions/v1/gak-ai';   // Kitos uç noktası (ana sayfadakiyle aynı)
 function setRobot(on) {

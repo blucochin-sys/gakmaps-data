@@ -2,4 +2,9 @@ Canlı 3B sahne: üçüncü taraf bileşenler
 - three.js 0.170: MIT, © three.js authors
 - Ağaç geometrileri, yaprak, kabuk, çim ve toprak dokuları: ez-tree (@dgreenheck/ez-tree), MIT, © 2024 Daniel Greenheck. Kabuk dokuları: Poly Haven (CC0) ve TextureCan.
 - s3-pop.bin (yerleşim nüfusları): GeoNames, CC BY 4.0, https://www.geonames.org/ (all-the-cities paketinden derlendi; konumlar yuvarlandı)
+- Gerçek konum sahnesi (10 ülke), veriler canlı olarak kaynağından okunur:
+  - Bina, yol, su, arazi kullanımı: © OpenStreetMap katkıcıları (ODbL), https://www.openstreetmap.org/copyright ; OpenMapTiles şeması (© OpenMapTiles); sunum: OpenFreeMap
+  - Yer renkleri: Sentinel-2 cloudless 2016, EOX IT Services GmbH (değiştirilmiş Copernicus Sentinel verisi 2016 içerir), CC BY 4.0, https://s2maps.eu
+  - Yükseklik: Terrain Tiles (AWS Open Data; SRTM, GMTED2010, ETOPO1, EU-DEM vb.), https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+  - Ülke sınırları: Natural Earth (kamu malı)
 Diğer bütün geometri ve dokular GakMaps için kodla üretilmiştir.
