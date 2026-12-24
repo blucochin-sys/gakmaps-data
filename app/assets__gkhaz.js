@@ -77,16 +77,23 @@
   const num = s => { if (!s) return null; s = s.toLowerCase(); if (WN[s]) return WN[s]; if (/million/.test(s)) return Math.round(parseFloat(s) * 1e6); const v = parseInt(s.replace(/[,.]/g, ''), 10); return Number.isFinite(v) ? v : null; };
   const txt = h => new DOMParser().parseFromString(String(h || '').replace(/<\/(p|li|h\d|td|tr|div)>/g, '. </$1>'), 'text/html').body.textContent.replace(/[\s\u00a0\u202f\u2009]+/g, ' ').replace(/(\d) (?=\d{3}(?!\d))/g, '$1').trim();
   const lands = (t, max) => { const l = ' ' + t.toLowerCase().replace(/’/g, "'") + ' ', out = [], seen = new Set(), all = Object.assign({}, en, ALI); for (const n of Object.keys(all).sort((a, b) => b.length - a.length)) { let i = l.search(new RegExp('[^a-z]' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[^a-z]')); if (i < 0) continue; if (out.some(o => i >= o[0] && i < o[1])) continue; if (!seen.has(all[n])) { seen.add(all[n]); out.push([i, i + n.length, all[n]]); } else out.push([i, i + n.length, '']); } return out.filter(o => o[2] && W[o[2]]).sort((a, b) => a[0] - b[0]).slice(0, max || 12).map(o => o[2]); };
-  function counts(t) {
-    let best = [null, null]; const yr = x => x.replace(/\b(?:19|20)\d\d\b/g, ' '); const P = [new RegExp('cumulative number of (?:laboratory-)?(?:confirmed )?cases (?:had |has )?(?:reached|was|is|of|stood at) ' + NU + '(?:,? (?:including|and|with) (?:at least )?' + NU + ' (?:confirmed )?deaths?)?', 'gi'),
+  /* own: olayın ülkesi. Başka ülkeyi, geçmiş yılları ya da dünya toplamını anlatan cümleler sayılmaz. */
+  function counts(t, own) {
+    const yr = x => x.replace(/\b(?:19|20)\d\d\b/g, ' '), P = [new RegExp('cumulative number of (?:laboratory-)?(?:confirmed )?cases (?:had |has )?(?:reached|was|is|of|stood at) ' + NU + '(?:,? (?:including|and|with) (?:at least )?' + NU + ' (?:confirmed )?deaths?)?', 'gi'),
       new RegExp(NU + ' (?:laboratory[- ]confirmed |confirmed |suspected |probable |human |fatal )*(?:human )?(?:[a-z-]+ ){0,4}?(?:\\([a-z0-9-]+\\) )?cases?\\b(?:[^.;]{0,90}?(?:and|including|with|,) (?:at least )?' + NU + ' (?:confirmed |associated |related |reported |of them )?(?:deaths?|fatal))?', 'gi')];
-    for (const s of t.split(/(?<=[.;]) (?=[A-Z])/)) { if (/since 20(1\d|2[0-5])|globally|worldwide|global total|previous(ly)? (outbreak|year)|in 20(1\d|2[0-5])\b|contacts? /i.test(s) && !/2026|cumulative/.test(s)) continue; const s2 = yr(s); for (const p of P) { p.lastIndex = 0; let m; while ((m = p.exec(s2))) { const a = num(m[1]), b = num(m[2]); if (a != null && (best[0] == null || a > best[0] || (a === best[0] && b != null))) best = [a, b != null && b <= a ? b : null]; } } }
-    return best;
+    let best = null, first = null;
+    for (const s of t.split(/(?<=[.;]) (?=[A-Z])/)) {
+      if (/\bsince (?:\w+ )?(?:19|20(?:0|1|2[0-5]))\d*|globally|worldwide|global(?:ly)? total|in 20(?:1\d|2[0-5])\b|imported|travel[- ]associated|\bcontacts\b/i.test(s) || (own !== 'GB' && /\b(?:UK|England)\b/.test(s))) continue;
+      if (own) { const l = lands(s, 8); if (l.length && !l.includes(own)) continue; }
+      const s2 = yr(s), cum = /cumulative|total of|as of|so far|in total/i.test(s);
+      for (const p of P) { p.lastIndex = 0; let m; while ((m = p.exec(s2))) { const a = num(m[1]), b = num(m[2]), v = [a, b != null && b <= a ? b : null]; if (a == null) continue; if (!first) first = v; if (cum && (!best || a > best[0] || (a === best[0] && v[1] != null))) best = v; } }
+    }
+    return best && first && first[0] > best[0] ? first : best || first || [null, null];
   }
   function addEv(list, title, body, date, url, src) {
     if (/intelligence|food safety|medical product|falsified|substandard|antimicrobial/i.test(title)) return; const d = DIS.find(x => x[0].test(title)); if (!d) return;
     const nm = d[1] || title.split(/ [-–] |[-–](?=[A-Z])/)[0].trim(), cut = title.replace(/^[^-–]*?(?=[-–] ?[A-Z])/, ''); let c = lands(cut !== title ? cut : title, 6), multi = 0; if (!c.length) { c = lands(body.slice(0, 1800), 10); multi = 1; }
-    const n = counts(body.slice(0, 3200)); list.push({ d: nm, col: d[2], how: d[3], c, multi, cases: n[0], deaths: n[1], t: Date.parse(date) / 1000, url, src });
+    const n = counts(body.slice(0, 3200), multi && src === 'WHO' ? '' : c[0]); const lone = multi && src !== 'WHO' && !/ebola|bundibugyo/i.test(title); if (lone) n[0] = n[1] = null; list.push({ d: nm, col: d[2], how: d[3], c, multi, cases: n[0], deaths: n[1], t: Date.parse(date) / 1000, url, src });
   }
   async function loadV(force) {
     if (busyV || (!force && EV.length && Date.now() - lastV < 36e5)) return; busyV = 1; errV = 0; list();
@@ -96,11 +103,11 @@
     const R = await Promise.allSettled([
       js('https://www.who.int/api/news/diseaseoutbreaknews?$orderby=PublicationDateAndTime%20desc&$top=70&$select=Title,OverrideTitle,Overview,Summary,ItemDefaultUrl,PublicationDateAndTime', 45000).then(j => { for (const v of j.value) { const t = Date.parse(v.PublicationDateAndTime); if (t < from) continue; addEv(L, v.OverrideTitle || v.Title, txt(v.Overview || v.Summary), v.PublicationDateAndTime, 'https://www.who.int/emergencies/disease-outbreak-news/item' + v.ItemDefaultUrl, 'WHO'); } }),
       (async () => { const G = 'https://www.gov.uk/api/content/government/publications/', y = new Date().getFullYear(); let a = null; for (const q of [y, y - 1]) { try { a = (await js(G + 'outbreaks-under-monitoring-in-' + q)).details.attachments.filter(x => /week-\d+/.test(x.url || '')); } catch (_) {} if (a && a.length) break; } const B = await Promise.allSettled(a.slice(0, 4).map(x => js('https://www.gov.uk/api/content' + x.url)));
-        B.forEach((r, i) => { if (r.status !== 'fulfilled') return; const doc = new DOMParser().parseFromString(r.value.details.body, 'text/html'); doc.querySelectorAll('table').forEach(tb => { const o = {}; tb.querySelectorAll('tr').forEach(tr => { const c = tr.querySelectorAll('th,td'); if (c.length > 1) o[c[0].textContent.trim().toLowerCase()] = c[1]; }); const dz = o['disease or pathogen'], lc = o.location, sm = o.summary; if (!dz || !sm) return; const place = lc ? lc.textContent.trim() : ''; addEv(L, dz.textContent.trim() + ' - ' + (/multi/i.test(place) ? '' : place), txt(sm.innerHTML), r.value.public_updated_at || r.value.first_published_at, 'https://www.gov.uk' + a[i].url, 'UKHSA'); }); }); })(),
+        B.forEach((r, i) => { if (r.status !== 'fulfilled') return; const doc = new DOMParser().parseFromString(r.value.details.body, 'text/html'); doc.querySelectorAll('table').forEach(tb => { const o = {}; tb.querySelectorAll('tr').forEach(tr => { const c = tr.querySelectorAll('th,td'); if (c.length > 1) o[c[0].textContent.trim().toLowerCase()] = c[1]; }); const dz = o['disease or pathogen'], lc = o.location, sm = o.summary; if (!dz || !sm) return; const place = lc ? lc.textContent.trim() : ''; addEv(L, dz.textContent.trim() + ' - ' + (/multi/i.test(place) ? '' : place), txt(sm.innerHTML), ((/ending-(\d+)-([a-z]+)-(\d{4})/.exec(a[i].url) || []).slice(1).join(' ') || r.value.public_updated_at), 'https://www.gov.uk' + a[i].url, 'UKHSA'); }); }); })(),
       js("https://xmart-api-public.who.int/FLUMART/VIW_FNT?$filter=ISOYW%20ge%20" + wk(Date.now() - 77 * 864e5) + '&$select=ISO2,ISOYW,SPEC_PROCESSED_NB,INF_A,INF_B,INF_ALL,RSV,RSV_PROCESSED', 45000).then(j => { const C = {}; for (const v of j.value) { if (!v.ISO2) continue; const w = (C[v.ISO2] || (C[v.ISO2] = {})), o = w[v.ISOYW] || (w[v.ISOYW] = { n: 0, a: 0, b: 0, all: 0, rn: 0, r: 0 }); if (v.SPEC_PROCESSED_NB > 0 && v.INF_ALL != null) { o.n += v.SPEC_PROCESSED_NB; o.a += v.INF_A || 0; o.b += v.INF_B || 0; o.all += Math.min(v.INF_ALL, v.SPEC_PROCESSED_NB); } const q = v.RSV_PROCESSED || v.SPEC_PROCESSED_NB; if (v.RSV != null && q > 0) { o.rn += q; o.r += Math.min(v.RSV, q); } } FLU = C; }),
       js(RAW + 'covid.json?t=' + Math.floor(Date.now() / 36e5)).then(j => { COV = j; })]);
     busyV = 0; lastV = Date.now(); if (R[0].status !== 'fulfilled' && R[1].status !== 'fulfilled') { errV = 1; if (!EV.length) lastV = 0; }
-    const G = new Map(); L.sort((a, b) => b.t - a.t); for (const e of L) { if (!e.c.length) continue; const k = e.d + '|' + e.c[0]; const g = G.get(k); if (!g) G.set(k, Object.assign({ id: k, h: [[e.t, e.cases, e.deaths]] }, e)); else { g.h.push([e.t, e.cases, e.deaths]); if (g.cases == null && e.cases != null) { g.cases = e.cases; g.deaths = e.deaths; g.ct = e.t; } } }
+    const G = new Map(); L.sort((a, b) => b.t - a.t); for (const e of L) { if (!e.c.length) continue; const k = e.d + '|' + e.c[0]; const g = G.get(k); if (!g) G.set(k, Object.assign({ id: k, h: [[e.t, e.cases, e.deaths]] }, e)); else { g.h.push([e.t, e.cases, e.deaths]); if (e.cases != null && (g.cases == null || (g.deaths == null && e.deaths != null && g.t - e.t < 21 * 86400 && e.cases >= g.cases))) { g.cases = e.cases; g.deaths = e.deaths; g.ct = e.t; } } }
     EV = [...G.values()]; draw(); list();
   }
   const evs = () => { const lim = Date.now() / 1000 - 92 * 86400; return EV.filter(e => V.old || e.t >= lim); };
@@ -118,7 +125,7 @@
       if (c.width !== w || c.height !== h) { c.width = w; c.height = h; c.style.width = s.x + 'px'; c.style.height = s.y + 'px'; }
       L.DomUtil.setPosition(c, m.containerPointToLayerPoint([0, 0])); const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, s.x, s.y); hits = [];
       const z = m.getZoom(), S0 = 256 * Math.pow(2, z), k = S0 / K, ct = m.project(m.getCenter(), z), ox = ct.x - s.x / 2, oy = ct.y - s.y / 2, now = Date.now() / 1000, w0 = Math.floor(ox / S0), w1 = Math.floor((ox + s.x) / S0);
-      const world = fn => { for (let i = w0; i <= w1; i++) { g.setTransform(dpr * k, 0, 0, dpr * k, dpr * (i * S0 - ox), dpr * -oy); fn(i); } g.setTransform(dpr, 0, 0, dpr, 0, 0); };
+      const world = fn => { for (let i = w0 - 1; i <= w1; i++) { g.setTransform(dpr * k, 0, 0, dpr * k, dpr * (i * S0 - ox), dpr * -oy); fn(i); } g.setTransform(dpr, 0, 0, dpr, 0, 0); };
       const pt = (la, lo, fn) => { const y = my(la) * k - oy; if (y < -80 || y > s.y + 80) return; for (let x = ((mx(lo) * k - ox) % S0 + S0) % S0 - S0; x < s.x + 80; x += S0) if (x > -80) fn(x, y); };
       const ring = (la, lo, r, st, lw, dash) => { const y = my(la) * k - oy, R = r / 40075 * S0 / Math.cos(la * Math.PI / 180); if (R < 6) return; for (let x = ((mx(lo) * k - ox) % S0 + S0) % S0 - S0; x < s.x + R; x += S0) if (x > -R) { g.beginPath(); g.arc(x, y, R, 0, 6.3); g.lineWidth = lw; g.strokeStyle = st; g.setLineDash(dash || []); g.stroke(); } g.setLineDash([]); };
       g.fillStyle = on.virus ? 'rgba(12,19,33,.66)' : 'rgba(12,19,33,.5)'; g.fillRect(0, 0, s.x, s.y);
@@ -215,5 +222,5 @@
   }
   function mark() { document.querySelectorAll('[data-live]').forEach(b => { const k = b.dataset.live; b.classList.toggle('on', !!(on[k] || (window.GKLIVE && GKLIVE.on[k]))); }); }
   setInterval(() => { if (document.hidden) return; if (on.quake) { loadQ(); if (!sel) list(); } if (on.virus) loadV(); }, 30000);
-  window.GKHAZ = { on, toggle, mark, _: { F, V, get Q() { return Q; }, get EV() { return EV; }, get FLU() { return FLU; }, list, counts, txt } };
+  window.GKHAZ = { on, toggle, mark, _: { F, V, get Q() { return Q; }, get EV() { return EV; }, get FLU() { return FLU; }, list, counts, lands, txt } };
 })();
