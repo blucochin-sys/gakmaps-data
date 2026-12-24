@@ -47,7 +47,7 @@ jobs:
                       with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR',GDAL_HTTP_TIMEOUT='60',GDAL_HTTP_USERAGENT='Mozilla/5.0'):
                           with rasterio.open('/vsicurl/'+u) as s:
                               print('DLR',u,s.crs,s.res,s.dtypes,s.scales,s.nodata,s.tags()); wn=from_bounds(W,S,E,N,s.transform); a=s.read(1,window=wn).astype('float32'); a[a==(s.nodata if s.nodata is not None else -1)]=0
-                              print('ham en buyuk',a.max()); a=a*(.1 if a.max()>300 else 1); o=warp(a,(s.window_transform(wn),s.crs),Resampling.bilinear); rapor(o,'DLR'); yaz(o,'dlr.png'); return
+                              print('ham en buyuk',a.max()); a=a*(.1 if a.max()>300 else 1); o=warp(a,(s.window_transform(wn),s.crs),Resampling.bilinear); rapor(o,'DLR'); yaz(o,'dlr.png',2); return
                   except Exception as e: print('DLR',u,e)
           def cop():
               A=None; T=[]
@@ -65,7 +65,7 @@ jobs:
               t0=from_origin(26,40,1/3600,1/3600); g=nd.minimum_filter(big,13); g=nd.maximum_filter(g,13); g=nd.uniform_filter(g,5); sm=nd.gaussian_filter(g,6); gy,gx=np.gradient(sm,30.9,24.2); sl=np.hypot(gx,gy); nd_=np.clip(big-g-sl*70,0,None); nd_=nd.maximum_filter(nd.gaussian_filter(nd_,.7),3)
               o=warp(nd_,(t0,'EPSG:4326'),Resampling.bilinear); rapor(o,'COP'); yaz(o,'cop.png')
           with cf.ThreadPoolExecutor(3) as x:
-              for f in [x.submit(ghsl),x.submit(dlr),x.submit(cop)]:
+              for f in [x.submit(dlr)]:
                   try: f.result()
                   except Exception as e: print('HATA',repr(e))
           PY
