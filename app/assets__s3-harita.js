@@ -1,5 +1,5 @@
 /* GakMaps: 3B gezintide mini harita ve ulaşım haritası. Veri © OpenStreetMap katkıcıları (OpenFreeMap). */
-import { adim } from './s3-geo.js';
+import { adim, boluk } from './s3-geo.js';
 const NS = 'http://www.w3.org/2000/svg', HR = { M1: '#ff4d64', T1: '#36a9ff', T2: '#39cf74', T3: '#c07bff' };
 const BOYA = `const boya=(g,o)=>{const n=1024;g.fillStyle='#141d2b';g.fillRect(0,0,n,n);g.lineCap=g.lineJoin='round';const S=[0];for(const l of o.R)S.push(S[S.length-1]+l*2);for(const [t,c,w,r,m,d] of o.O){g.beginPath();for(let q=r;q<r+m;q++){const a=S[q],b=S[q+1];for(let i=a;i<b;i+=2)i===a?g.moveTo(o.P[i],o.P[i+1]):g.lineTo(o.P[i],o.P[i+1]);if(!t)g.closePath()}if(t){g.strokeStyle=c;g.lineWidth=w;g.setLineDash(d?[7,5]:[]);g.stroke()}else{g.fillStyle=c;g.fill('evenodd')}}}`;
 export class Harita {
@@ -13,7 +13,7 @@ export class Harita {
   *karo(d, m, k) {
     const n = 1024, P = [], R = [], O = []; let s9 = 0; const ek = (f, tur, renk, kal = 0, tire = 0) => { O.push([tur, renk, kal, R.length, f.g.length, tire]); for (const r of f.g) { R.push(r.length); for (const p of r) P.push(p[0] * n, p[1] * n); } return (s9 += f.g.length + 1) % 60 < 3; };
     for (const L of [d.landcover, d.landuse, d.park]) for (const f of L || []) if (f.t === 3) { const q = f.p.class || f.p.subclass, c = /wood|forest|grass|park|cemetery|garden|pitch|meadow/.test(q) || L === d.park ? '#1d3a2c' : /school|university|college|kindergarten/.test(q) ? '#33304a' : /hospital/.test(q) ? '#46303a' : null; if (c && ek(f, 0, c)) yield; }
-    for (const f of d.water || []) if (f.t === 3) { ek(f, 0, '#17456b'); yield; } for (const f of d.building || []) if (f.t === 3 && ek(f, 0, '#2b374a')) yield; const w = { motorway: 11, trunk: 10, primary: 9, secondary: 8, tertiary: 6.5, minor: 4.6, service: 2.6, path: 1.5, track: 1.5 };
+    for (const f of d.water || []) if (f.t === 3) { ek(f, 0, '#17456b'); yield; } for (const f0 of d.building || []) for (const f of boluk(f0)) if (f.t === 3) { ek(f, 0, '#2b374a'); yield; } const w = { motorway: 11, trunk: 10, primary: 9, secondary: 8, tertiary: 6.5, minor: 4.6, service: 2.6, path: 1.5, track: 1.5 };
     for (const s of [['path', 'track', 'service'], ['minor'], ['tertiary', 'secondary'], ['primary', 'trunk', 'motorway']]) for (const f of d.transportation || []) if (f.t === 2 && s.includes(f.p.class) && f.p.brunnel !== 'tunnel' && ek(f, 1, s[0] === 'path' ? '#3d4a5f' : s[0] === 'minor' ? '#6c7c94' : s[0] === 'tertiary' ? '#a9b4c4' : '#e6b65c', Math.max(1.6, w[f.p.class] * m))) yield;
     for (const f of d.transportation || []) if (f.t === 2 && f.p.class === 'rail' && f.p.brunnel !== 'tunnel') ek(f, 1, '#8f98a8', 2, 1); yield; const o = { k, P: new Float32Array(P), R: new Uint32Array(R), O }; yield; this.boya(o);
   }
