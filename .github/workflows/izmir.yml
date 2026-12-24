@@ -11,7 +11,7 @@ concurrency:
 jobs:
   al:
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 25
     steps:
       - run: pip install -q requests
       - name: indir
@@ -31,15 +31,20 @@ jobs:
                   except Exception as x: print(ad,u.split('/')[2],repr(x)[:120])
                   time.sleep(8)
               return []
-          bb='(38.28,26.88,38.56,27.32)'; uc='(around:1150,38.4050,27.1200)'
-          json.dump(ov('gecit',f'(node[highway~"^(crossing|traffic_signals|bus_stop)$"]{bb};);out body qt;'),open('out/gecit.json','w'))
-          json.dump(ov('ucyol',f'(nwr[shop]{uc};nwr[amenity]{uc};nwr[leisure]{uc};nwr[office]{uc};nwr[healthcare]{uc};nwr[tourism]{uc};nwr[historic]{uc};nwr[man_made]{uc};nwr[advertising]{uc};nwr[barrier]{uc};nwr[landuse]{uc};nwr[natural]{uc};nwr[emergency]{uc};nwr[public_transport]{uc};node[highway]{uc};);out geom tags;'),open('out/ucyol.json','w'))
-          json.dump(ov('ucyolyol',f'way[highway]{uc};out geom tags;'),open('out/ucyolyol.json','w'))
-          json.dump(ov('ucyolbina',f'way[building]{uc};out geom tags;'),open('out/ucyolbina.json','w'))
-          json.dump(ov('dukkan',f'(node[shop][name]{bb};node[amenity~"^(pharmacy|bank|cafe|restaurant|fast_food|post_office|fuel|police|kindergarten|library|theatre|cinema)$"][name]{bb};);out body qt;'),open('out/dukkan.json','w'))
+          IL='(37.85,26.18,39.42,28.55)'; bb='(38.28,26.75,38.56,27.36)'; hv='(38.258,27.120,38.326,27.190)'
+          json.dump(ov('hava',f'(nwr[aeroway]{hv};nwr[building]{hv};nwr[man_made]{hv};nwr[amenity=parking]{hv};nwr[railway~"station|halt"]{hv};);out geom tags;'),open('out/hava.json','w'))
+          json.dump(ov('havayol',f'way[highway]{hv};out geom tags;'),open('out/havayol.json','w'))
+          json.dump(ov('avm',f'(nwr[shop=mall]{IL};nwr[building=retail][name]{bb};nwr[name~"stinye"]{bb};);out geom tags;'),open('out/avm.json','w'))
+          json.dump(ov('kule',f'(nwr[building]["building:levels"~"^(1[2-9]|[2-9][0-9])"]{IL};nwr[building][height~"^([4-9][0-9]|[12][0-9][0-9])"]{IL};nwr["building:part"]["building:levels"~"^(1[2-9]|[2-9][0-9])"]{IL};nwr["building:part"][height~"^([4-9][0-9]|[12][0-9][0-9])"]{IL};nwr[name~"(Tower|Kule|Folkart|Mistral|Mahall|Perla|Biva|Novus|Ventus|Hilton|Plaza|Megapol)"][building]{bb};);out geom tags;'),open('out/kule.json','w'))
+          json.dump(ov('okul',f'(nwr[name~"[Tt]icaret"]["amenity"~"school|college"]{IL};nwr[name~"D.. T.caret"]{bb};);out geom tags;'),open('out/okul.json','w'))
+          json.dump(ov('kavsak',f'way[highway][junction~"roundabout|circular"]{IL};out geom tags;'),open('out/kavsak.json','w'))
+          json.dump(ov('serit',f'way[highway~"^(motorway|trunk|primary|secondary|tertiary)(_link)?$"][lanes]{bb};out center tags;'),open('out/serit.json','w'))
+          json.dump(ov('otopark',f'way[amenity=parking]{bb};out geom tags;'),open('out/otopark.json','w'))
+          json.dump(ov('balcova','(way[building](38.372,27.015,38.408,27.080);relation[building](38.372,27.015,38.408,27.080););out geom tags;'),open('out/balcova.json','w'))
+          json.dump(ov('bayrakli','(way[building](38.440,27.155,38.468,27.200);way["building:part"](38.440,27.155,38.468,27.200););out geom tags;'),open('out/bayrakli.json','w'))
           PY
           python3 -u a.py 2>&1 | tee out/log.txt; ls -la out
       - name: gonder
         run: |
-          cd out && git init -q -b izmir-data4 && git config user.name gakmaps && git config user.email actions@github.com && git add -A && git commit -qm "izmir sokak verisi"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" izmir-data4
+          cd out && git init -q -b izmir-data5 && git config user.name gakmaps && git config user.email actions@github.com && git add -A && git commit -qm "izmir havalimani avm kule verisi"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" izmir-data5
