@@ -19,6 +19,7 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -244,9 +245,11 @@ def erviss(rows_sent, rows_non, rows_sev):
     return out
 
 
-def ecdc():
+def ecdc(prev):
+    """Sayfa adresi tarih içerir ve değişmez: daha önce okunan sayfa yeniden istenmez. Sunucu 429 derse o tur bırakılır, eldekiler korunur."""
     B, seen, ev = "https://www.ecdc.europa.eu", set(), []
-    for pg in range(4):
+    have = {e["u"]: e for e in prev}
+    for pg in range(2):
         h = get(f"{B}/en/public-health-events" + (f"?page={pg}" if pg else "")).decode("utf-8", "replace")
         for u, i, d, t in re.findall(r'<a href="(/en/public-health-events/(20[\w-]+)/(20\d\d-\d\d-\d\d))"[^>]*>(.*?)</a>', h, re.S):
             t = html.unescape(re.sub(r"<[^>]+>", "", t)).strip()
@@ -256,13 +259,27 @@ def ecdc():
             if re.search(r"variant classification|HIV|Overview of respiratory|botulism|Salmonella|listeri|escherichia|foodborne|gathering", t, re.I):
                 continue
             ev.append([i, t, d, u])
-        time.sleep(1)
-    out = []
+        time.sleep(6)
+    out, new = [], 0
     for i, t, d, u in ev:
+        if B + u in have:
+            out.append(have[B + u])
+            continue
+        old = next((e for e in prev if e["i"] == i), None)
+        if new < 0 or new >= 8:
+            if old:
+                out.append(old)
+            continue
         try:
+            time.sleep(8)
             h = get(B + u).decode("utf-8", "replace")
-        except Exception as e:
+            new += 1
+        except urllib.error.HTTPError as e:
             print("ecdc", u, e)
+            if e.code == 429:
+                new = -1
+            if old:
+                out.append(old)
             continue
         m = re.search(r"<main.*?</main>", h, re.S)
         x = re.sub(r"<(script|style|nav)\b.*?</\1>", " ", m.group(0) if m else h, flags=re.S)
@@ -284,34 +301,35 @@ def ecdc():
                 p = re.search(r"\bIn ([A-Z][a-z]+ 20\d\d)", x)
                 per = p.group(1) if p else ""
         out.append({"i": i, "ti": t, "d": d, "u": B + u, "by": [[n] + v for n, v in by.items()], "per": per, "b": x[:1500]})
-        time.sleep(.7)
-    print("ecdc olay", len(out), [(e["ti"][:30], len(e["by"])) for e in out])
-    if len(out) < 8:
+    print("ecdc yeni", new, "olay", len(out), [(e["ti"][:30], len(e["by"])) for e in out])
+    if not out:
         raise RuntimeError("ecdc az olay")
     return out
 
 
 def health():
     f = OUT / "health.json"
-    old = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
-    if time.time() - old.get("t", 0) < 21600:
-        return
-    new = dict(old)
-    try:
-        new["ev"] = ecdc()
-    except Exception as e:
-        print("HATA ecdc", e)
-    try:
-        R = "https://raw.githubusercontent.com/EU-ECDC/Respiratory_viruses_weekly_data/main/data/"
-        rd = lambda n: csv.DictReader(io.StringIO(get(R + n, 180).decode("utf-8")))
-        new["eu"] = erviss(rd("sentinelTestsDetectionsPositivity.csv"), rd("nonSentinelTestsDetections.csv"), rd("nonSentinelSeverity.csv"))
-        print("erviss ülke", len(new["eu"]), {c: {k: v.get("p") for k, v in new["eu"].get(c, {}).items()} for c in ("GR", "BG", "IT")})
-    except Exception as e:
-        print("HATA erviss", e)
-    if not new.get("ev") and not new.get("eu"):
-        raise RuntimeError("sağlık verisi yok")
-    new["t"] = int(time.time())
-    save("health.json", new)
+    new = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    now, did = int(time.time()), 0
+    if now - new.get("te", 0) > (3600 if new.get("ev") else 900):
+        new["te"] = now
+        did = 1
+        try:
+            new["ev"] = ecdc(new.get("ev") or [])
+        except Exception as e:
+            print("HATA ecdc", e)
+    if now - new.get("t", 0) > 21600:
+        try:
+            R = "https://raw.githubusercontent.com/EU-ECDC/Respiratory_viruses_weekly_data/main/data/"
+            rd = lambda n: csv.DictReader(io.StringIO(get(R + n, 180).decode("utf-8")))
+            new["eu"] = erviss(rd("sentinelTestsDetectionsPositivity.csv"), rd("nonSentinelTestsDetections.csv"), rd("nonSentinelSeverity.csv"))
+            new["t"] = now
+            did = 1
+            print("erviss ülke", len(new["eu"]), {c: {k: v.get("p") for k, v in new["eu"].get(c, {}).items()} for c in ("GR", "BG", "IT")})
+        except Exception as e:
+            print("HATA erviss", e)
+    if did:
+        save("health.json", new)
 
 
 OUT.mkdir(parents=True, exist_ok=True)
