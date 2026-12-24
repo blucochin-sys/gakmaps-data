@@ -11,7 +11,7 @@ concurrency:
 jobs:
   al:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - run: pip install -q pillow requests
       - name: indir
@@ -21,18 +21,20 @@ jobs:
           from PIL import Image
           H={'User-Agent':'GakMaps/1.0 (gakmap.online; iletisim@gakweather.online)'}
           def ov(q):
-              for i in range(4):
+              for i in range(8):
                   for u in ('https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter'):
                       try:
                           r=requests.post(u,data={'data':q},headers=H,timeout=170)
                           if r.ok: return r.json()['elements']
-                          print(u,r.status_code)
+                          print(u,r.status_code,r.text[-200:])
                       except Exception as e: print(e)
-                  time.sleep(12)
+                  time.sleep(15)
               return []
           bb='(37.82,26.15,39.45,28.50)'
           def osm():
-              N=ov(f'[out:json][timeout:150];(node[natural=tree]{bb};node[amenity=bench]{bb};node[highway=street_lamp]{bb};node[amenity=waste_basket]{bb};node[amenity=fountain]{bb};node[highway=bus_stop]{bb};);out;')
+              N=[]
+              for f in ('node[natural=tree]','node[amenity=bench]','node[amenity=waste_basket]','node[highway=street_lamp]','node[highway=bus_stop]'):
+                  e=ov(f'[out:json][timeout:120];{f}{bb};out;'); print(f,len(e)); N+=e; time.sleep(4)
               K={'bench':'b','waste_basket':'w','fountain':'f'}; P={k:[] for k in 'tblwfs'}
               for e in N:
                   t=e.get('tags',{}); p=[round(e['lon'],6),round(e['lat'],6)]
@@ -46,16 +48,16 @@ jobs:
                       d=t.get('direction'); 
                       if d and d.isdigit(): p.append(int(d))
                       P[K[t['amenity']]].append(p)
-              R=ov(f'[out:json][timeout:150];way[natural=tree_row]{bb};out geom;')
+              time.sleep(5); R=ov(f'[out:json][timeout:150];way[natural=tree_row]{bb};out geom;')
               P['r']=[[[round(g['lon'],6),round(g['lat'],6)] for g in e['geometry']] for e in R]
-              A=ov(f'[out:json][timeout:150];(way[highway=pedestrian][area=yes]{bb};way[place=square]{bb};way["area:highway"~"footway|pedestrian"]{bb};way[man_made=pier]{bb};);out geom;')
+              time.sleep(5); A=ov(f'[out:json][timeout:150];(way[highway=pedestrian][area=yes]{bb};way[place=square]{bb};way["area:highway"~"footway|pedestrian"]{bb};way[man_made=pier]{bb};);out geom;')
               P['a']=[[[round(g['lon'],6),round(g['lat'],6)] for g in e['geometry']] for e in A if len(e['geometry'])>3]
-              B=ov(f'[out:json][timeout:150];(way["building:colour"]{bb};way["roof:colour"]{bb};way["building:levels"]{bb};);out center tags;')
+              time.sleep(5); B=ov(f'[out:json][timeout:150];(way["building:colour"]{bb};way["roof:colour"]{bb};way["building:levels"]{bb};);out center tags;')
               P['y']=[[round(e['center']['lon'],6),round(e['center']['lat'],6),t.get('building:levels',''),t.get('building:colour',''),t.get('roof:colour',''),t.get('roof:shape',''),t.get('height','')] for e in B for t in [e['tags']] if 'center' in e]
               print({k:len(v) for k,v in P.items()}); json.dump(P,open('out/osm.json','w'),separators=(',',':'))
           L=list(requests.get('https://api.polyhaven.com/assets?t=textures',headers=H,timeout=60).json())
           open('out/list.txt','w').write('\n'.join(L))
-          W={'kaldirim':['concrete_pavers','concrete_pavers_02','pavement_03','pavement_02','concrete_tiles_02','brick_pavement_02'],'meydan':['large_square_pattern_01','grey_cartago_01','granite_tile','marble_mosaic_tiles','cobblestone_square','cobblestone_floor_08'],'asfalt':['asphalt_02'],'siva':['white_rough_plaster','white_plaster_rough_01','white_plaster_02','beige_wall_001'],'cim':['leafy_grass','grass_path_2','aerial_grass_rock','forrest_ground_01'],'beton':['concrete_wall_008','concrete_wall_006','brushed_concrete']}
+          W={'kaldirim':['concrete_pavers','concrete_pavers_02','pavement_03','pavement_02','concrete_tiles_02','brick_pavement_02'],'meydan':['large_square_pattern_01','grey_cartago_01','granite_tile','marble_mosaic_tiles','cobblestone_square','cobblestone_floor_08'],'asfalt':['asphalt_02'],'siva':['white_stucco','white_plaster_02','white_plaster_rough_01','white_plaster_02','beige_wall_001'],'cim':['grass_ground','leafy_grass','grass_path_2','aerial_grass_rock','forrest_ground_01'],'beton':['concrete_wall_008','concrete_wall_006','brushed_concrete']}
           def tex(k):
               for n in W[k]:
                   if n not in L: continue
