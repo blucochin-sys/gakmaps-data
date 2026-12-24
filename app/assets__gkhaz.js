@@ -79,11 +79,12 @@
   const lands = (t, max) => { const l = ' ' + t.toLowerCase().replace(/’/g, "'") + ' ', out = [], seen = new Set(), all = Object.assign({}, en, ALI); for (const n of Object.keys(all).sort((a, b) => b.length - a.length)) { let i = l.search(new RegExp('[^a-z]' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[^a-z]')); if (i < 0) continue; if (out.some(o => i >= o[0] && i < o[1])) continue; if (!seen.has(all[n])) { seen.add(all[n]); out.push([i, i + n.length, all[n]]); } else out.push([i, i + n.length, '']); } return out.filter(o => o[2] && W[o[2]]).sort((a, b) => a[0] - b[0]).slice(0, max || 12).map(o => o[2]); };
   /* own: olayın ülkesi. Başka ülkeyi, geçmiş yılları ya da dünya toplamını anlatan cümleler sayılmaz. */
   function counts(t, own) {
+    if (own !== 'GB') t = t.split(/(?<=[.;]) (?=[^.;]{0,60}\b(?:the UK|UK|England)\b)/)[0];      // UKHSA metninin sonundaki Birleşik Krallık bölümü
     const yr = x => x.replace(/\b(?:19|20)\d\d\b/g, ' '), P = [new RegExp('cumulative number of (?:laboratory-)?(?:confirmed )?cases (?:had |has )?(?:reached|was|is|of|stood at) ' + NU + '(?:,? (?:including|and|with) (?:at least )?' + NU + ' (?:confirmed )?deaths?)?', 'gi'),
       new RegExp(NU + ' (?:laboratory[- ]confirmed |confirmed |suspected |probable |human |fatal )*(?:human )?(?:[a-z-]+ ){0,4}?(?:\\([a-z0-9-]+\\) )?cases?\\b(?:[^.;]{0,90}?(?:and|including|with|,) (?:at least )?' + NU + ' (?:confirmed |associated |related |reported |of them )?(?:deaths?|fatal))?', 'gi')];
     let best = null, first = null;
     for (const s of t.split(/(?<=[.;]) (?=[A-Z])/)) {
-      if (/\bsince (?:\w+ )?(?:19|20(?:0|1|2[0-5]))\d*|globally|worldwide|global(?:ly)? total|in 20(?:1\d|2[0-5])\b|imported|travel[- ]associated|\bcontacts\b/i.test(s) || (own !== 'GB' && /\b(?:UK|England)\b/.test(s))) continue;
+      if (/\bsince (?:\w+ )?(?:19\d\d|20[01]\d|202[0-3])|globally|worldwide|global(?:ly)? total|in 20(?:1\d|2[0-5])\b|imported|travel[- ]associated|\bcontacts\b/i.test(s) || (own !== 'GB' && /\b(?:UK|England)\b/.test(s))) continue;
       if (own) { const l = lands(s, 8); if (l.length && !l.includes(own)) continue; }
       const s2 = yr(s), cum = /cumulative|total of|as of|so far|in total/i.test(s);
       for (const p of P) { p.lastIndex = 0; let m; while ((m = p.exec(s2))) { const a = num(m[1]), b = num(m[2]), v = [a, b != null && b <= a ? b : null]; if (a == null) continue; if (!first) first = v; if (cum && (!best || a > best[0] || (a === best[0] && v[1] != null))) best = v; } }
@@ -93,7 +94,7 @@
   function addEv(list, title, body, date, url, src) {
     if (/intelligence|food safety|medical product|falsified|substandard|antimicrobial/i.test(title)) return; const d = DIS.find(x => x[0].test(title)); if (!d) return;
     const nm = d[1] || title.split(/ [-–] |[-–](?=[A-Z])/)[0].trim(), cut = title.replace(/^[^-–]*?(?=[-–] ?[A-Z])/, ''); let c = lands(cut !== title ? cut : title, 6), multi = 0; if (!c.length) { c = lands(body.slice(0, 1800), 10); multi = 1; }
-    const n = counts(body.slice(0, 3200), multi && src === 'WHO' ? '' : c[0]); const lone = multi && src !== 'WHO' && !/ebola|bundibugyo/i.test(title); if (lone) n[0] = n[1] = null; list.push({ d: nm, col: d[2], how: d[3], c, multi, cases: n[0], deaths: n[1], t: Date.parse(date) / 1000, url, src });
+    const n = counts(body.slice(0, 3200), multi && src === 'WHO' ? '' : c[0]); const lone = (multi || c.length > 1) && src !== 'WHO' && !/ebola|bundibugyo/i.test(title); if (lone) n[0] = n[1] = null; list.push({ d: nm, col: d[2], how: d[3], c, multi, cases: n[0], deaths: n[1], t: Date.parse(date) / 1000, url, src });
   }
   async function loadV(force) {
     if (busyV || (!force && EV.length && Date.now() - lastV < 36e5)) return; busyV = 1; errV = 0; list();
