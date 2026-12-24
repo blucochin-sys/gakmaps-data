@@ -93,7 +93,7 @@ export class Water {
        if(us>.5){float n1=texture2D(uNoise,p*.05+t*.01).b,n4=texture2D(uNoise,p*.013-t*.004).g;fo+=(smoothstep(.3,.8,wq.z)*smoothstep(.02,.07,uWv/uWl)*smoothstep(.4,.75,n1*.55+n4*.55)+smoothstep(2.,9.,uWv)*.5*smoothstep(.56,.8,n1*.55+n4*.55))*sd;c*=1.+.45*wq.z*min(uWv*.5,1.)*sd;}
        if(uGeo>.5){float nn=texture2D(uNoise,p*.09+t*.015).b,n3=texture2D(uNoise,p*.021-t*.008).g;fo+=gF*smoothstep(.35,.8,nn*.5+n3*.6);float sw=.5+.5*sin(t*.9+n3*9.+gD*2.2);fo+=smoothstep(.5+uWv*.55,.05,gD)*(.25+.65*sw)*smoothstep(.3,.7,nn*.6+n3*.5)*step(D,3000.);c=mix(c,uShal*uAmb*1.5,smoothstep(3.5,.0,gD)*.5*(1.-F));}c=mix(c,vec3(.8,.85,.88)*max(uAmb,.03),clamp(fo,0.,.92));
        if(uIce>0.){float z=texture2D(uNoise,p*.012).r;c=mix(c,vec3(.72,.82,.9)*uAmb*(.8+.3*z),uIce*smoothstep(.32,.5,z));}
-       float f=1.-exp(-D*D*uFogD*uFogD);c=mix(c,uFogC,f);float al=uShore.w>0.?smoothstep(-1.2,3.,uShore.x-p.y*uShore.z):1.;if(uGeo>.5)al=smoothstep(-.15,.45,gD);gl_FragColor=vec4(c,max(al,fo));}` });
+       float f=1.-exp(-D*D*uFogD*uFogD);vec3 fE=exp(-D*vec3(5.8,13.5,33.1)*1.7e-6)*(1.-f);c=c*fE+uFogC*(1.-fE);float al=uShore.w>0.?smoothstep(-1.2,3.,uShore.x-p.y*uShore.z):1.;if(uGeo>.5)al=smoothstep(-.15,.45,gD);gl_FragColor=vec4(c,max(al,fo));}` });
     this.cam = new THREE.PerspectiveCamera(); this.pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0); this.rt = null; this.mesh = null;
   }
   /* gerçek deniz: kamerayı izleyen, dalgayla yükselip alçalan ağ */
