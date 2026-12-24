@@ -1,0 +1,6 @@
+kaldirim concrete_pavers
+meydan large_square_pattern_01
+asfalt asphalt_02
+siva white_stucco
+cim grass_ground
+beton concrete_wall_008
