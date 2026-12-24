@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D Haritalı Oyunlaştırılmış Meteoroloji Simülasyonu | GakMaps</title>
+<meta name="description" content="GakMaps'in 3D haritalı oyunlaştırılmış meteoroloji simülasyonu: 7 günlük hava tahmini, gerçek harita verisinden kurulan şehirde yürüyerek, sürerek ve uçarak yaşanıyor.">
+<link rel="canonical" href="https://gakmap.online/3d-simulasyon/">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+<meta name="theme-color" content="#e2ebf0">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:site_name" content="GakMaps">
+<meta property="og:title" content="3D Haritalı Oyunlaştırılmış Meteoroloji Simülasyonu">
+<meta property="og:description" content="Hava tahminini tabloda okumak yerine içinde gez: gerçek harita, 7 günlük tahmin ve oyun tek simülasyonda.">
+<meta property="og:url" content="https://gakmap.online/3d-simulasyon/">
+<meta property="og:image" content="https://gakmap.online/3d-simulasyon/gorsel/konak-pier-gunduz.jpg">
+<meta property="og:image:width" content="1600"><meta property="og:image:height" content="900">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico"><link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
+<link rel="preload" href="/3d-simulasyon/yazi/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"WebPage","@id":"https://gakmap.online/3d-simulasyon/#sayfa","url":"https://gakmap.online/3d-simulasyon/","name":"3D Haritalı Oyunlaştırılmış Meteoroloji Simülasyonu","description":"GakMaps'in gerçek harita verisi ve 7 günlük hava tahminiyle çalışan, oyunlaştırılmış 3D meteoroloji simülasyonunun tanıtımı.","inLanguage":"tr","datePublished":"2026-12-25","dateModified":"2026-12-25","isPartOf":{"@id":"https://gakmap.online/#site"},"about":{"@id":"https://gakmap.online/3d-simulasyon/#simulasyon"},"primaryImageOfPage":"https://gakmap.online/3d-simulasyon/gorsel/konak-pier-gunduz.jpg"},
+{"@type":["VideoGame","WebApplication"],"@id":"https://gakmap.online/3d-simulasyon/#simulasyon","name":"GakMaps 3D Meteoroloji Simülasyonu","alternateName":["3D Haritalı Oyunlaştırılmış Meteoroloji Simülasyonu","3D gamified weather simulation"],"applicationCategory":"GameApplication","genre":["Simülasyon","Meteoroloji"],"gamePlatform":"Web tarayıcısı","operatingSystem":"Web","browserRequirements":"WebGL 2","inLanguage":"tr","playMode":"SinglePlayer","image":"https://gakmap.online/3d-simulasyon/gorsel/konak-pier-gunduz.jpg","description":"Gerçek harita verisinden kurulan 3D şehirde, seçilen yerin 7 günlük hava tahminini yürüyerek, araba sürerek ve uçarak yaşatan simülasyon.","publisher":{"@id":"https://gakmap.online/#kurum"}},
+{"@type":"WebSite","@id":"https://gakmap.online/#site","url":"https://gakmap.online/","name":"GakMaps","inLanguage":"tr","publisher":{"@id":"https://gakmap.online/#kurum"}},
+{"@type":"Organization","@id":"https://gakmap.online/#kurum","name":"GakMaps","url":"https://gakmap.online/","logo":"https://gakmap.online/icon-512.png"}]}
+</script>
+<style>
+/* Barlow ve Barlow Condensed: Jeremy Tribby, SIL Open Font License 1.1 */
+@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(yazi/barlow-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1EFF,U+2020,U+20A0-20C0}
+@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(yazi/barlow-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+2000-206F,U+20AC}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(yazi/barlow-latin-ext-600-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1EFF,U+2020,U+20A0-20C0}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(yazi/barlow-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+2000-206F,U+20AC}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(yazi/barlow-condensed-latin-ext-600-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1EFF,U+2020,U+20A0-20C0}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(yazi/barlow-condensed-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+2000-206F,U+20AC}
+:root{--zemin:#e2ebf0;--yazi:#14283a;--ikincil:#3f5567;--cizgi:#b3c4cf;--vurgu:#175e7e;--dugme:#14283a;--dugmeY:#fff;--kenar:clamp(20px,5vw,72px)}
+/* sayfa, seçilen havanın rengini alır */
+body:has(#h-batim:checked){--zemin:#f0dfd3;--yazi:#3a2220;--ikincil:#6b4a43;--cizgi:#d6b9a8;--vurgu:#97391f;--dugme:#3a2220}
+body:has(#h-yagmur:checked){--zemin:#b9c4c9;--yazi:#141d22;--ikincil:#33424a;--cizgi:#8d9ca3;--vurgu:#0f4a5c;--dugme:#141d22}
+body:has(#h-gece:checked){--zemin:#101a2a;--yazi:#eef3f8;--ikincil:#a9b9cb;--cizgi:#2d3d55;--vurgu:#f2bf62;--dugme:#f2bf62;--dugmeY:#101a2a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--zemin);color:var(--yazi);font:400 1.125rem/1.6 Barlow,system-ui,sans-serif;transition:background-color .5s,color .5s}
+a{color:var(--vurgu);text-underline-offset:.18em}
+a:focus-visible,input:focus-visible+label{outline:3px solid var(--vurgu);outline-offset:3px}
+h1,h2,dt{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-weight:600;letter-spacing:-.005em;margin:0;text-wrap:balance}
+header{padding:20px var(--kenar)}
+.marka{display:inline-flex;align-items:center;gap:10px;color:inherit;text-decoration:none;font-weight:600;font-size:1.25rem}
+.marka img{width:34px;height:34px;border-radius:8px}
+.giris{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,4fr);gap:28px clamp(28px,5vw,80px);align-items:end;padding:clamp(20px,4vw,52px) var(--kenar) clamp(28px,4vw,48px)}
+h1{font-size:clamp(2.6rem,6vw,5.4rem);line-height:1;text-wrap:wrap}
+.giris p{margin:0;max-width:34em;font-size:1.2rem;color:var(--ikincil)}
+.sahne{position:relative;margin:0;border:0;padding:0;min-width:0;height:min(74vh,56.25vw);min-height:320px;overflow:hidden;background:#24384a}
+.sahne img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .6s}
+.sahne:has(#h-gunduz:checked) .i-gunduz,.sahne:has(#h-batim:checked) .i-batim,.sahne:has(#h-yagmur:checked) .i-yagmur,.sahne:has(#h-gece:checked) .i-gece{opacity:1}
+.sahne legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.hava{position:absolute;left:var(--kenar);bottom:0;display:flex;background:var(--zemin);padding:10px 10px 0;gap:4px;transition:background-color .5s}
+.hava input{position:absolute;opacity:0;width:1px;height:1px}
+.hava label{padding:9px 18px 11px;cursor:pointer;font-weight:600;color:var(--ikincil)}
+.hava label:hover{color:var(--yazi)}
+.hava input:checked+label{color:var(--yazi);box-shadow:inset 0 -4px 0 var(--vurgu)}
+.bolum{padding:clamp(48px,7vw,96px) var(--kenar) 0}
+h2{font-size:clamp(2rem,3.6vw,3rem);line-height:1.05}
+dl{margin:28px 0 0;border-top:1px solid var(--cizgi)}
+dl div{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,9fr);gap:6px 28px;padding:20px 0;border-bottom:1px solid var(--cizgi)}
+dt{font-size:1.65rem;line-height:1.15}
+dd{margin:0;max-width:62ch}
+.ikili{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,80px);align-items:center}
+.ikili img{width:100%;height:auto;display:block}
+.ikili p{max-width:58ch;margin:18px 0 0}
+.ac{display:inline-block;margin-top:26px;padding:13px 24px;background:var(--dugme);color:var(--dugmeY);text-decoration:none;font-weight:600}
+.ac:hover{text-decoration:underline}
+footer{margin-top:clamp(56px,8vw,110px);padding:22px var(--kenar) 34px;border-top:1px solid var(--cizgi);font-size:.95rem;color:var(--ikincil);display:flex;flex-wrap:wrap;gap:8px 28px}
+footer p{margin:0;flex:1 1 36ch}footer nav{display:flex;flex-wrap:wrap;gap:6px 20px}footer a{color:inherit}
+@media (max-width:820px){.giris,.ikili{grid-template-columns:minmax(0,1fr)}.sahne{height:62vw;min-height:300px}.hava{left:0;right:0;padding:6px 6px 0;justify-content:space-between}.hava label{padding:9px 8px 11px;font-size:1rem}dl div{grid-template-columns:minmax(0,1fr)}.ikili.ters img{order:2}}
+@media (prefers-reduced-motion:reduce){body,.sahne img,.hava{transition:none}}
+</style>
+</head>
+<body>
+<header><a class="marka" href="/"><img src="/favicon-48.png" alt="" width="34" height="34">GakMaps</a></header>
+<main>
+<div class="giris">
+<h1>3D Haritalı Oyunlaştırılmış Meteoroloji Simülasyonu</h1>
+<p>GakMaps, hava tahminini içinde gezilen bir şehre çeviriyor. Binalar, yollar, kıyılar ve dağlar gerçek harita verisinden kuruluyor. Gökyüzü, yağmur, rüzgar ve dalga ise o yerin 7 günlük tahmininden geliyor.</p>
+</div>
+<fieldset class="sahne"><legend>Sahnedeki havayı seç</legend>
+<img class="i-gunduz" src="gorsel/konak-pier-gunduz.jpg" width="1600" height="900" alt="Simülasyonda gündüz: İzmir Konak Pier, Kordon ve arkada şehir" fetchpriority="high">
+<img class="i-batim" src="gorsel/konak-pier-gun-batimi.jpg" width="1600" height="900" alt="Simülasyonda gün batımı: aynı açıdan Konak Pier ve İzmir Körfezi" loading="lazy" decoding="async">
+<img class="i-yagmur" src="gorsel/konak-pier-yagmur.jpg" width="1600" height="900" alt="Simülasyonda yağmur: Konak Pier ve İzmir, kara bulutların altında" loading="lazy" decoding="async">
+<img class="i-gece" src="gorsel/konak-pier-gece.jpg" width="1600" height="900" alt="Simülasyonda gece: ışıkları yanan Konak Pier ve yıldızlı gökyüzü" loading="lazy" decoding="async">
+<div class="hava">
+<input type="radio" name="hava" id="h-gunduz" checked><label for="h-gunduz">Gündüz</label>
+<input type="radio" name="hava" id="h-batim"><label for="h-batim">Gün batımı</label>
+<input type="radio" name="hava" id="h-yagmur"><label for="h-yagmur">Yağmur</label>
+<input type="radio" name="hava" id="h-gece"><label for="h-gece">Gece</label>
+</div></fieldset>
+
+<section class="bolum"><h2>Simülasyonda neler var</h2>
+<dl>
+<div><dt>Hava</dt><dd>Bulut, yağmur, kar, dolu, rüzgar ve dalga yüksekliği seçilen günün ve saatin tahminine göre değişiyor. İsteyen kendi senaryosunu kuruyor, rüzgarı 484 km/s'ye kadar çıkarabiliyor.</dd></div>
+<div><dt>Şehir</dt><dd>En ayrıntılı bölge İzmir. Kordon, Konak Meydanı, Saat Kulesi, gökdelenler, alışveriş merkezleri ve Adnan Menderes Havalimanı gerçek yerinde duruyor.</dd></div>
+<div><dt>Oyun</dt><dd>Sokaklarda yürünüyor, araba sürülüyor, metroya, tramvaya ve vapura biniliyor, bilet alınıp uçakla uçuluyor. Oyunda harcanan para sanal.</dd></div>
+<div><dt>Cihaz</dt><dd>Kurulum yok, tarayıcıda çalışıyor. Görüntü kalitesi cihazın gücüne göre kendini ayarlıyor.</dd></div>
+</dl></section>
+
+<section class="bolum ikili"><img src="gorsel/izmir-surus.jpg" width="1200" height="675" alt="Simülasyonda İzmir sokaklarında spor arabayla sürüş" loading="lazy" decoding="async">
+<div><h2>Türünün ilk örneklerinden biri</h2>
+<p>Şehirleri 3D gösteren haritalar da, hava tahmini siteleri de önceden vardı. GakMaps bu ikisini oyunla birleştirdi: tahmini tabloda okumak yerine o havanın içinde yürüyor, sürüyor ve uçuyorsun.</p>
+<p>Bu yönüyle, bir hava tahmini sitesinin içinde çalışan 3D haritalı, oyunlaştırılmış meteoroloji simülasyonlarının ilk örneklerinden biri.</p></div></section>
+
+<section class="bolum ikili ters"><div><h2>Kısaca GakMaps</h2>
+<p>GakMaps, tüm dünyayı kapsayan canlı bir hava haritası. Rüzgar, yağış, sıcaklık, basınç ve dalga tahminleri harita üzerinde saat saat izleniyor. Uzun süreli tahminler, hava olayları rehberi ve hava haberleri de aynı sitede.</p>
+<a class="ac" href="/">GakMaps haritasını aç</a></div>
+<img src="gorsel/konak-saat-kulesi.jpg" width="1200" height="675" alt="Simülasyonda İzmir Konak Meydanı ve Saat Kulesi" loading="lazy" decoding="async"></section>
+</main>
+<footer><p>© 2026 GakMaps. Görüntüler simülasyonun kendisinden alındı. Harita verisi: <a href="https://www.openstreetmap.org/copyright" rel="noopener">© OpenStreetMap katkıcıları</a>, <a href="https://openfreemap.org" rel="noopener">OpenFreeMap</a>. Uydu: <a href="https://s2maps.eu" rel="noopener">Sentinel-2 cloudless</a>, EOX (Copernicus 2016). Bina yüksekliği: WSF3D © DLR.</p>
+<nav><a href="/hakkinda/">Hakkında</a><a href="/gizlilik/">Gizlilik</a><a href="/sartlar/">Kullanım şartları</a></nav></footer>
+</body>
+</html>

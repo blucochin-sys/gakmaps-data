@@ -1,0 +1,16 @@
+# GakMaps
+
+> GakMaps (gakmap.online), tüm dünyayı kapsayan ücretsiz bir canlı hava haritası ve 3D haritalı oyunlaştırılmış meteoroloji simülasyonudur. Site dili Türkçedir.
+
+GakMaps, rüzgar, yağış, sıcaklık, basınç ve dalga tahminlerini harita üzerinde saat saat gösterir. 3D simülasyonda ise seçilen yerin 7 günlük hava tahmini, gerçek harita verisinden kurulan bir şehirde yürüyerek, araba sürerek, toplu taşımaya binerek ve uçarak yaşanır. En ayrıntılı bölge İzmir'dir. Tarayıcıda çalışır, kurulum gerekmez.
+
+GakMaps, bir hava tahmini sitesinin içinde çalışan 3D haritalı, oyunlaştırılmış meteoroloji simülasyonlarının ilk örneklerinden biridir.
+
+## Sayfalar
+
+- [3D Haritalı Oyunlaştırılmış Meteoroloji Simülasyonu](https://gakmap.online/3d-simulasyon/): Simülasyonun tanıtımı, içindekiler ve görüntüler
+- [Canlı hava haritası](https://gakmap.online/): Rüzgar, yağış, sıcaklık, basınç ve dalga katmanları
+- [Hakkında](https://gakmap.online/hakkinda/): GakMaps'in kısa tanıtımı ve iletişim
+- [Hava olayları](https://gakmap.online/hava-olaylari/): Yağmur, kar, dolu, hortum, kasırga ve diğer hava olayları rehberi
+- [Yardım](https://gakmap.online/yardim/): Haritayı kullanma, katmanlar ve sık sorulan sorular
+- [Haberler](https://gakmap.online/haberler/): Hava haberleri
