@@ -1,0 +1,56 @@
+name: İzmir sınama karoları (bir kerelik)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/izmir-karo.yml"]
+permissions:
+  contents: write
+jobs:
+  al:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - run: pip install -q requests
+      - name: indir
+        run: |
+          mkdir -p out && cat > a.py <<'PY'
+          import requests,math,os,concurrent.futures as cf
+          H={'User-Agent':'GakMaps/1.0 (gakmap.online; iletisim@gakweather.online)'}; S=requests.Session(); S.headers.update(H)
+          tj=S.get('https://tiles.openfreemap.org/planet',timeout=60).json(); V=tj['tiles'][0]; open('out/planet.json','w').write(__import__('json').dumps(tj))
+          D='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/'; E='https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/'
+          def t(la,lo,z):
+              n=2**z; s=math.sin(math.radians(la)); return (lo+180)/360*n,(.5-math.log((1+s)/(1-s))/(4*math.pi))*n
+          P=[(38.4055,27.1205),(38.394,26.995),(38.3895,27.045),(38.2924,27.157),(38.4495,27.1801)]
+          J=set()
+          for la,lo in P:
+              for z,r in ((14,4),(13,4),(11,3),(9,2)):
+                  x,y=t(la,lo,z)
+                  for a in range(int(x)-r,int(x)+r+1):
+                      for b in range(int(y)-r,int(y)+r+1):
+                          if z>=13 and r==4 and z==13 and max(abs(a-int(x)),abs(b-int(y)))>3: continue
+                          J.add(('v',z,a,b))
+              for z,r in ((13,3),(11,3),(9,3)):
+                  x,y=t(la,lo,z)
+                  for a in range(int(x)-r,int(x)+r+1):
+                      for b in range(int(y)-r,int(y)+r+1): J.add(('d',z,a,b))
+              for z,r in ((14,2),(13,3),(12,2),(10,2)):
+                  x,y=t(la,lo,z)
+                  for a in range(int(x)-r,int(x)+r+1):
+                      for b in range(int(y)-r,int(y)+r+1): J.add(('s',z,a,b))
+          def f(j):
+              k,z,a,b=j; u=V.replace('{z}',str(z)).replace('{x}',str(a)).replace('{y}',str(b)) if k=='v' else D+f'{z}/{a}/{b}.png' if k=='d' else E+f'{z}/{b}/{a}.jpg'
+              for i in range(4):
+                  try:
+                      r=S.get(u,timeout=60)
+                      if r.ok: open(f'out/{k}_{z}_{a}_{b}','wb').write(r.content); return 1
+                      if r.status_code==404: return 0
+                  except Exception as x: pass
+              print('yok',u); return 0
+          with cf.ThreadPoolExecutor(10) as X: print(len(J),sum(X.map(f,sorted(J))))
+          PY
+          python3 -u a.py; du -sh out; cd out && tar czf ../karo.tgz . && cd .. && ls -la karo.tgz
+      - name: gonder
+        run: |
+          mkdir g && mv karo.tgz g/ && cd g && git init -q -b izmir-karo && git config user.name gakmaps && git config user.email actions@github.com && git add -A && git commit -qm "sinama karolari"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" izmir-karo
