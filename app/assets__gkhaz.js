@@ -154,7 +154,7 @@
   }
   function yol(v) { const g = VZ.gb; for (const l of g.getStyle().layers) if (/road|highway|tunnel|bridge|rail|building|aeroway|path|ferry|landuse|pier/i.test(l.id)) try { g.setLayoutProperty(l.id, 'visibility', v ? 'visible' : 'none'); } catch (_) {} }
   function vzMode(v) { const e = M().getContainer(); if (v && VZ.ok) { if (!e.classList.contains('vz')) { e.classList.add('vz'); try { dropOfflineBase(); } catch (_) {} document.body.classList.add('vzb'); yol(0); M().fire('resize'); } } else if (e.classList.contains('vz')) { e.classList.remove('vz'); document.body.classList.remove('vzb'); yol(1); VZ.fill = {}; boya(); M().fire('resize'); } }
-  function ulkeAt(x, y) { if (VZ.ok) { const g = VZ.gb, L2 = ['vz-f'].concat(Object.keys(VZ.hi).filter(c => VZ.hi[c] === 2).map(c => 'vz-' + c + '-f')); try { if (g.getLayer('water') && g.queryRenderedFeatures([x, y], { layers: ['water'] }).some(f => f.properties.class === 'ocean')) return ''; const f = g.queryRenderedFeatures([x, y], { layers: L2 }); const h = f.find(q => q.source !== 'vz') || f[0]; if (h) return h.properties.c; } catch (_) {} } const l = M().containerPointToLatLng([x, y]); return inC(l.lat, ((l.lng + 180) % 360 + 360) % 360 - 180); }
+  function ulkeAt(x, y) { if (VZ.ok) { const g = VZ.gb, L2 = ['vz-f'].concat(Object.keys(VZ.hi).filter(c => VZ.hi[c] === 2).map(c => 'vz-' + c + '-f')); try { const f = g.queryRenderedFeatures([x, y], { layers: L2 }); const h = f.find(q => q.source !== 'vz') || f[0]; if (h) return h.properties.c; } catch (_) {} } const l = M().containerPointToLatLng([x, y]); return inC(l.lat, ((l.lng + 180) % 360 + 360) % 360 - 180); }
 
   /* ---------- çizim ---------- */
   const Lay = () => L.Layer.extend({
@@ -292,7 +292,7 @@
     M().getContainer().addEventListener('click', ev => { if (!on.quake && !on.virus) return; const m = M(); if (m.dragging && m.dragging.moved && m.dragging.moved()) return; const r = m.getContainer().getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, tol = matchMedia('(pointer:coarse)').matches ? 16 : 6; let b = null, bd = 1e9;
       for (const h of hits) { const d = Math.hypot(h[0] - x, h[1] - y); if (d < h[2] + tol && d - h[2] * .3 < bd) { bd = d - h[2] * .3; b = h[3]; } }
       if (!b && on.virus) { const c = ulkeAt(x, y); if (c && W && W[c]) b = { k: 'n', c }; }
-      if (b) { ev.stopPropagation(); ev.preventDefault(); pick(b); } else if (sel) pick(null); }, true);
+      if (b || on.virus) { ev.stopPropagation(); ev.preventDefault(); } if (b) pick(b); else if (sel) pick(null); }, true);
   }
   const fly = a => { try { const m = M(), r = panel.getBoundingClientRect(), mob = innerWidth <= 760, c = m.project([a[0], a[1]], a[2]); c.x -= mob ? 0 : Math.min(180, r.width / 2); c.y += mob ? (innerHeight - r.top) / 2 - 40 : 40; m.flyTo(m.unproject(c, a[2]), a[2], { duration: .9 }); } catch (_) {} };
   const go = c => { const p = W && W[c]; if (p) { const w = Math.max(p.b[2] - p.b[0], (p.b[3] - p.b[1]) * 1.6); fly([p.p[1], p.p[0], Math.max(3, Math.min(6, Math.log2(700 / Math.max(3, Math.min(w, 70)))))]); } };
