@@ -4,11 +4,14 @@
 GakMaps canlı takip verisi (live-data dalı).
   planes.json : adsb.lol (ADS-B gönüllü alıcı ağı, ODbL) uçak konumları. İstemci hız ve yönle ileri taşır.
   buoys.json  : NOAA NDBC şamandıra ve kıyı istasyonları (son gözlem)
+  covid.json  : WHO COVID-19 haftalık vaka/ölüm (ülke başına son dönem)
   ships.json  : NOAA NDBC gönüllü gözlem gemileri; AISSTREAM_KEY tanımlıysa aisstream.io küresel AIS konumları
 Bir kaynak hata verirse önceki dosya korunur.
 """
 import asyncio
+import csv
 import html
+import io
 import json
 import math
 import os
@@ -95,11 +98,19 @@ def buoys():
     save("buoys.json", {"t": int(time.time()), "src": "NOAA NDBC", "cols": ["id", "lat", "lon", "time", "wdir", "wspd", "gust", "wvht", "dpd", "pres", "atmp", "wtmp"], "d": out})
 
 
-async def ais(key, secs=75):
+def old_ships():
+    """Önceki turlarda görülen gemiler (2 saatten yeni) korunur: liste her turda büyür."""
+    try:
+        return {s[0]: (s + [0])[:10] for s in json.loads((OUT / "ships.json").read_text(encoding="utf-8")).get("ais", []) if time.time() - s[8] < 7200}
+    except Exception:
+        return {}
+
+
+async def ais(key, secs=150):
     import websockets
-    got = {}
+    got = old_ships()
     async with websockets.connect("wss://stream.aisstream.io/v0/stream", open_timeout=20) as ws:
-        await ws.send(json.dumps({"APIKey": key, "BoundingBoxes": [[[-90, -180], [90, 180]]], "FilterMessageTypes": ["PositionReport", "ShipStaticData"]}))
+        await ws.send(json.dumps({"APIKey": key, "BoundingBoxes": [[[-90, -180], [90, 180]]], "FilterMessageTypes": ["PositionReport", "StandardClassBPositionReport", "ExtendedClassBPositionReport", "ShipStaticData", "StaticDataReport"]}))
         t0 = time.time()
         while time.time() - t0 < secs:
             m = json.loads(await asyncio.wait_for(ws.recv(), 20))
@@ -107,16 +118,24 @@ async def ais(key, secs=75):
             i = str(md.get("MMSI", ""))
             if len(i) != 9:
                 continue
-            s = got.setdefault(i, [i, "", None, None, 0, 0, 0, "", int(time.time())])
+            s = got.setdefault(i, [i, "", None, None, 0, 0, 0, "", int(time.time()), 0])
+            s[8] = int(time.time())
             s[1] = (md.get("ShipName") or s[1]).strip()
             if md.get("latitude") is not None:
                 s[2], s[3] = round(md["latitude"], 4), round(md["longitude"], 4)
-            pr = m.get("Message", {}).get("PositionReport")
+            ms = m.get("Message", {})
+            pr = ms.get("PositionReport") or ms.get("StandardClassBPositionReport") or ms.get("ExtendedClassBPositionReport")
             if pr:
                 s[4], s[5] = pr.get("Sog", 0), round(pr.get("Cog", 0))
             sd = m.get("Message", {}).get("ShipStaticData")
             if sd:
                 s[6], s[7] = sd.get("Type", 0), (sd.get("Destination") or "").strip()
+                dm = sd.get("Dimension") or {}
+                s[9] = (dm.get("A") or 0) + (dm.get("B") or 0)
+            rb = (ms.get("StaticDataReport") or {}).get("ReportB") or {}
+            if rb.get("Valid"):
+                dm = rb.get("Dimension") or {}
+                s[6], s[9] = rb.get("ShipType") or s[6], (dm.get("A") or 0) + (dm.get("B") or 0) or s[9]
     return [s for s in got.values() if s[2] is not None]
 
 
@@ -129,6 +148,8 @@ def ships():
             src.append("aisstream.io")
         except Exception as e:
             print("ais", e)
+            out = [x for x in old_ships().values() if x[2] is not None]
+        print("AIS gemi", len(out))
     vos = []
     t = get("https://www.ndbc.noaa.gov/ship_obs.php?uom=M&time=6").decode("utf-8", "replace")
     t = html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"</?(?:span|tr|br|div|p)[^>]*>", "\n", t)))
@@ -152,9 +173,34 @@ def ships():
     save("ships.json", {"t": int(time.time()), "src": ", ".join(src), "ais": out, "vos": vos})
 
 
+def covid():
+    f = OUT / "covid.json"
+    if f.exists() and time.time() - json.loads(f.read_text(encoding="utf-8")).get("t", 0) < 43200:
+        return
+    U = "https://srhdpeuwpubsa.blob.core.windows.net/whdh/COVID/WHO-COVID-19-global-data.csv"
+    by = {}
+    for r in csv.DictReader(io.StringIO(get(U, 120).decode("utf-8-sig"))):
+        by.setdefault(r["Country_code"], []).append(r)
+    n = lambda x: int(float(x)) if x not in ("", None) else None
+    last = max(r["Date_reported"] for v in by.values() for r in v)
+    lim = time.strftime("%Y-%m-%d", time.gmtime(time.mktime(time.strptime(last, "%Y-%m-%d")) - 70 * 86400))
+    out = {}
+    for c, v in by.items():
+        v = sorted((r for r in v if r["Date_reported"] >= lim and n(r["New_cases"]) is not None), key=lambda r: r["Date_reported"])
+        if len(c.strip()) == 2 and v:
+            r = v[-1]
+            out[c] = [n(r["New_cases"]), n(r["New_deaths"]) or 0, r["Date_reported"], n(r["Cumulative_cases"]), n(r["Cumulative_deaths"])]
+    print("covid", len(out), "son", last)
+    if time.time() - time.mktime(time.strptime(last, "%Y-%m-%d")) > 75 * 86400:
+        raise RuntimeError("covid verisi eski: " + last)
+    if len(out) < 20:
+        raise RuntimeError("covid az ülke")
+    save("covid.json", {"t": int(time.time()), "last": last, "src": "WHO", "c": out})
+
+
 OUT.mkdir(parents=True, exist_ok=True)
 ok = 0
-for fn in (planes, buoys, ships):
+for fn in (ships, planes, buoys, covid):
     try:
         fn()
         ok += 1
