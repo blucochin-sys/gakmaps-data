@@ -5,6 +5,7 @@ GakMaps canlı takip verisi (live-data dalı).
   planes.json : adsb.lol (ADS-B gönüllü alıcı ağı, ODbL) uçak konumları. İstemci hız ve yönle ileri taşır.
   buoys.json  : NOAA NDBC şamandıra ve kıyı istasyonları (son gözlem)
   covid.json  : WHO COVID-19 haftalık vaka/ölüm (ülke başına son dönem)
+  health.json : ECDC halk sağlığı olayları (ülke başına vaka/ölüm) ve Avrupa solunum virüsü gözetimi (ERVISS)
   ships.json  : NOAA NDBC gönüllü gözlem gemileri; AISSTREAM_KEY tanımlıysa aisstream.io küresel AIS konumları
 Bir kaynak hata verirse önceki dosya korunur.
 """
@@ -198,9 +199,124 @@ def covid():
     save("covid.json", {"t": int(time.time()), "last": last, "src": "WHO", "c": out})
 
 
+ISO = {"Austria": "AT", "Belgium": "BE", "Bulgaria": "BG", "Croatia": "HR", "Cyprus": "CY", "Czechia": "CZ", "Denmark": "DK", "Estonia": "EE", "Finland": "FI", "France": "FR", "Germany": "DE", "Greece": "GR", "Hungary": "HU",
+       "Iceland": "IS", "Ireland": "IE", "Italy": "IT", "Latvia": "LV", "Liechtenstein": "LI", "Lithuania": "LT", "Luxembourg": "LU", "Malta": "MT", "Netherlands": "NL", "Norway": "NO", "Poland": "PL", "Portugal": "PT", "Romania": "RO",
+       "Slovakia": "SK", "Slovenia": "SI", "Spain": "ES", "Sweden": "SE"}
+PAT = {"Influenza": "flu", "SARS-CoV-2": "cov", "RSV": "rsv"}
+
+
+def erviss(rows_sent, rows_non, rows_sev):
+    """Ülke başına son 12 hafta: pozitif test oranı (önce aile hekimi ağı, test azsa laboratuvar bildirimi) ve hastane yatışı."""
+    A = {}
+    for src, rows in (("s", rows_sent), ("n", rows_non)):
+        for x in rows:
+            c, k = ISO.get(x["countryname"]), PAT.get(x["pathogen"])
+            if not c or not k or x["age"] != "total" or x["pathogentype"] not in (x["pathogen"], "total") or x["pathogensubtype"] not in ("total", x["pathogen"]) or x["indicator"] not in ("tests", "detections"):
+                continue
+            try:
+                A.setdefault(c, {}).setdefault(k, {}).setdefault(x["yearweek"], {}).setdefault(src, {})[x["indicator"]] = float(x["value"])
+            except ValueError:
+                pass
+    weeks = sorted({w for c in A.values() for k in c.values() for w in k})[-12:]
+    out = {}
+    for c, ks in A.items():
+        for k, W in ks.items():
+            pick = {}
+            for src in "sn":
+                L = [(w, W[w][src]) for w in weeks if src in W.get(w, {})]
+                pick[src] = [(w, round(100 * v["detections"] / v["tests"], 1), int(v["tests"])) for w, v in L if v.get("tests", 0) >= 20 and v.get("detections", 1e9) <= v["tests"]]
+            best = max(("s", "n"), key=lambda q: (pick[q][-1][0] if pick[q] else "", q == "s"))
+            P = pick[best]
+            if P and P[-1][0] >= weeks[-5]:
+                out.setdefault(c, {})[k] = {"p": P[-1][1], "n": P[-1][2], "w": P[-1][0], "s": [[w, p] for w, p, _ in P]}
+    sev = {}
+    I = {"hospitaladmissions": 0, "ICUadmissions": 1, "deaths": 2}
+    for x in rows_sev:
+        c, k = ISO.get(x["countryname"]), PAT.get(x["pathogen"])
+        if c and k and x["age"] == "total" and x["pathogentype"] in (x["pathogen"], "total") and x["indicator"] in I and x["yearweek"] >= weeks[-5]:
+            try:
+                sev.setdefault((c, k), {}).setdefault(x["yearweek"], [None] * 3)[I[x["indicator"]]] = int(float(x["value"]))
+            except ValueError:
+                pass
+    for (c, k), W in sev.items():
+        w = max(W)
+        out.setdefault(c, {}).setdefault(k, {})["h"] = [w] + W[w]
+    return out
+
+
+def ecdc():
+    B, seen, ev = "https://www.ecdc.europa.eu", set(), []
+    for pg in range(4):
+        h = get(f"{B}/en/public-health-events" + (f"?page={pg}" if pg else "")).decode("utf-8", "replace")
+        for u, i, d, t in re.findall(r'<a href="(/en/public-health-events/(20[\w-]+)/(20\d\d-\d\d-\d\d))"[^>]*>(.*?)</a>', h, re.S):
+            t = html.unescape(re.sub(r"<[^>]+>", "", t)).strip()
+            if i in seen or not t:
+                continue
+            seen.add(i)
+            if re.search(r"variant classification|HIV|Overview of respiratory|botulism|Salmonella|listeri|escherichia|foodborne|gathering", t, re.I):
+                continue
+            ev.append([i, t, d, u])
+        time.sleep(1)
+    out = []
+    for i, t, d, u in ev:
+        try:
+            h = get(B + u).decode("utf-8", "replace")
+        except Exception as e:
+            print("ecdc", u, e)
+            continue
+        m = re.search(r"<main.*?</main>", h, re.S)
+        x = re.sub(r"<(script|style|nav)\b.*?</\1>", " ", m.group(0) if m else h, flags=re.S)
+        x = html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"</(p|li|h\d|td|div)>", ". ", x)))
+        x = re.sub(r"[\s\u00a0\u202f\u2009]+", " ", x)
+        k = x.find("Key facts")
+        x = re.sub(r"(\d) (?=\d{3}(?!\d))", r"\1", x[k + 9 if k >= 0 else 0:])
+        by, per = {}, ""
+        N = r"((?:the )?[A-Z][A-Za-z\u00c0-\u017f'\u2019-]+(?: (?:and |of )?[A-Z][A-Za-z\u00c0-\u017f'\u2019-]+){0,3})"
+        for n, v, w in re.findall(N + r" \((\d+) (?:[a-z-]+ ){0,3}?(cases?|deaths?)\b", x):
+            c = by.setdefault(re.sub(r"^(and|by|the|in) ", "", n), [None, None])
+            j = 0 if w.startswith("case") else 1
+            if c[j] is None:
+                c[j] = int(v)
+        if not by:
+            for q in re.findall(r"(?:highest|largest) (?:case counts?|number of cases)[^.]*?by ([^.]+)\.", x)[:1]:
+                for n, v in re.findall(N + r" \((\d+)\)", q):
+                    by.setdefault(re.sub(r"^(and|by|the|in) ", "", n), [int(v), None])
+                p = re.search(r"\bIn ([A-Z][a-z]+ 20\d\d)", x)
+                per = p.group(1) if p else ""
+        out.append({"i": i, "ti": t, "d": d, "u": B + u, "by": [[n] + v for n, v in by.items()], "per": per, "b": x[:1500]})
+        time.sleep(.7)
+    print("ecdc olay", len(out), [(e["ti"][:30], len(e["by"])) for e in out])
+    if len(out) < 8:
+        raise RuntimeError("ecdc az olay")
+    return out
+
+
+def health():
+    f = OUT / "health.json"
+    old = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    if time.time() - old.get("t", 0) < 21600:
+        return
+    new = dict(old)
+    try:
+        new["ev"] = ecdc()
+    except Exception as e:
+        print("HATA ecdc", e)
+    try:
+        R = "https://raw.githubusercontent.com/EU-ECDC/Respiratory_viruses_weekly_data/main/data/"
+        rd = lambda n: csv.DictReader(io.StringIO(get(R + n, 180).decode("utf-8")))
+        new["eu"] = erviss(rd("sentinelTestsDetectionsPositivity.csv"), rd("nonSentinelTestsDetections.csv"), rd("nonSentinelSeverity.csv"))
+        print("erviss ülke", len(new["eu"]), {c: {k: v.get("p") for k, v in new["eu"].get(c, {}).items()} for c in ("GR", "BG", "IT")})
+    except Exception as e:
+        print("HATA erviss", e)
+    if not new.get("ev") and not new.get("eu"):
+        raise RuntimeError("sağlık verisi yok")
+    new["t"] = int(time.time())
+    save("health.json", new)
+
+
 OUT.mkdir(parents=True, exist_ok=True)
 ok = 0
-for fn in (ships, planes, buoys, covid):
+for fn in (health, ships, planes, buoys, covid):
     try:
         fn()
         ok += 1
