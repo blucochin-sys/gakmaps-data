@@ -16,8 +16,9 @@ permissions:
   id-token: write
   actions: write
 
+# Kendi sırası vardır: uzun süren veri işini beklemez. Veri işi de paketlemeden önce main'deki en yeni app/ klasörünü alır.
 concurrency:
-  group: pages
+  group: pages-app
   cancel-in-progress: false
 
 jobs:
@@ -26,6 +27,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       ready: ${{ steps.base.outputs.ready }}
+      taban: ${{ steps.base.outputs.taban }}
     steps:
       - uses: actions/checkout@v4
 
@@ -44,6 +46,7 @@ jobs:
             exit 0
           fi
           echo "paket: $ID"
+          echo "taban=$ID" >> "$GITHUB_OUTPUT"
           curl -sSL --fail -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/$REPO/actions/artifacts/$ID/zip" -o base.zip
           mkdir -p dl site
@@ -129,3 +132,15 @@ jobs:
             | python3 -c "import sys,json; print(json.load(sys.stdin)['value'])")
           gh api -X POST "repos/$REPO/pages/deployments" \
             -F artifact_id="$AID" -f pages_build_version="$GITHUB_SHA" -f oidc_token="$OIDC"
+
+      # Bu yayın hazırlanırken veri işi daha yeni bir paket çıkardıysa onun üzerine bir kez daha uygulanır (veri geri gitmesin).
+      - name: Arada yeni veri paketi çıktıysa yeniden uygula
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TABAN: ${{ needs.build.outputs.taban }}
+        run: |
+          YENI=$(gh api "repos/$REPO/actions/artifacts?name=github-pages&per_page=20" \
+            --jq "[.artifacts[] | select(.expired==false and .workflow_run.id != $GITHUB_RUN_ID and .id > $TABAN)] | length")
+          echo "arada çıkan paket: $YENI"
+          if [ "${YENI:-0}" -gt 0 ]; then gh workflow run app-fast.yml --repo "$REPO"; fi

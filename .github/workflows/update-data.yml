@@ -15,7 +15,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: pages
+  group: pages-data
   cancel-in-progress: false
 
 jobs:
@@ -114,6 +114,14 @@ jobs:
             rm -f /tmp/prev.zip
           done
           python scripts/restore_prev.py --site site --check || true
+
+      # Bu iş sürerken uygulama güncellenmiş olabilir: paketlemeden hemen önce main'deki en yeni app/ uygulanır.
+      - name: En yeni uygulamayı al
+        if: steps.build.outputs.changed == 'true'
+        run: |
+          git fetch -q --depth 1 origin main
+          git checkout -q FETCH_HEAD -- app scripts/apply_app.py
+          python scripts/apply_app.py --site site
 
       # Pages sınırı yayınlanan Pages paketine (sıkıştırılmış) uygulanır: gerçek boyut ölçülür, 900 MB'ı aşarsa yayın durur.
       - name: Boyut kontrolü (Pages paketi, sıkıştırılmış)
