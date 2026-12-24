@@ -1,0 +1,16 @@
+gecit overpass-api.de 502
+gecit overpass.private.coffee 502
+gecit maps.mail.ru 504
+gecit overpass-api.de 502
+gecit overpass.private.coffee 502
+gecit maps.mail.ru 504
+gecit 3451 overpass-api.de
+ucyol overpass-api.de 502
+ucyol overpass.private.coffee 502
+ucyol maps.mail.ru 504
+ucyol 893 overpass-api.de
+ucyolyol 1501 overpass-api.de
+ucyolbina overpass-api.de 502
+ucyolbina overpass.private.coffee 504
+ucyolbina 9802 maps.mail.ru
+dukkan 5759 overpass-api.de
