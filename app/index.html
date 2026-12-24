@@ -525,11 +525,11 @@ html,body,.leaflet-container{background:#0a1220}
 .mbtn small{margin-left:1px}
 #bottombar{background:linear-gradient(0deg,rgba(4,8,16,.97),rgba(4,8,16,.84))}
 /* kısa ekranlarda katman düğmeleri iki sütuna geçer: kaydırma gerekmesin, yakınlaştırma/alt çubukla çakışmasın */
-@media(min-width:761px) and (max-height:830px){
+@media(min-width:761px) and (max-height:1080px){
   #sidebar{display:grid;grid-template-columns:repeat(2,56px);gap:6px;padding:6px;max-height:none;overflow:visible}
   #menuPanel{right:150px}
 }
-@media(max-width:760px) and (max-height:740px){
+@media(max-width:760px) and (max-height:860px){
   #sidebar{display:grid;grid-template-columns:repeat(2,46px);gap:6px;padding:6px;max-height:none;overflow:visible}
   #menuPanel{right:124px;width:min(calc(100vw - 134px),372px)}
 }
@@ -1108,6 +1108,10 @@ body.sea-layer .label-tiles, body.sea-layer .leaflet-marker-pane, body.sea-layer
   <button class="lbtn" data-layer="storm" aria-label="Fırtınalar (Oraj)" title="Fırtınalar (Oraj)"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.7 14.5h11a3.7 3.7 0 0 0 .1-7.4 5.7 5.7 0 0 0-10.9-1.2 4.4 4.4 0 0 0-.2 8.6Z"/><path d="m13 13-3 4h3l-1 4 4-5h-3l1-3"/></svg></span><span class="lb">Fırtına</span></button>
   <button class="lbtn" data-layer="snow" aria-label="Yeni kar" title="Yeni kar"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8v18.4M4 7.4l16 9.2M4 16.6l16-9.2M9.5 4.2 12 6.7l2.5-2.5M9.5 19.8 12 17.3l2.5 2.5M3.8 10.3l3.4-.9-.9-3.4M20.2 13.7l-3.4.9.9 3.4M3.8 13.7l3.4.9-.9 3.4M20.2 10.3l-3.4-.9.9-3.4"/></svg></span><span class="lb">Yeni Kar</span></button>
   <button class="lbtn" data-layer="temp" aria-label="Sıcaklık" title="Sıcaklık"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.2V5.1a3 3 0 0 0-6 0v9.1a5.2 5.2 0 1 0 6 0Z"/><path d="M11 7v9.1M11 18.2h.01"/></svg></span><span class="lb">Sıcaklık</span></button>
+  <button class="lbtn new" data-live="planes" aria-label="Uçaklar" title="Uçaklar"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.9 0 1.4 1.2 1.4 2.600v4l7.600 4.600v1.900l-7.600-2.300v4.200l2.200 1.700v1.500L12 19.700l-3.600 1v-1.500l2.200-1.700v-4.200L3 15.600v-1.900l7.600-4.600v-4c0-1.400.5-2.600 1.400-2.600Z"/></svg></span><span class="lb">Uçaklar</span></button>
+  <button class="lbtn new" data-live="ships" aria-label="Gemiler" title="Gemiler"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.500h18l-2.300 5H5.300L3 14.500Z"/><path d="M6.500 14.500V9.500h9l2 5M9.500 9.500v-4h3v4"/></svg></span><span class="lb">Gemiler</span></button>
+  <button class="lbtn new" data-live="quake" aria-label="Deprem" title="Deprem"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l2-6 3.200 13L14 8l1.800 6 1.200-2h5"/></svg></span><span class="lb">Deprem</span></button>
+  <button class="lbtn new" data-live="virus" aria-label="Virüs" title="Virüs"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 7V3M12 21v-4M7 12H3M21 12h-4M8.500 8.500 5.700 5.700M18.300 18.300l-2.800-2.800M15.500 8.500l2.800-2.800M5.700 18.300l2.800-2.800"/></svg></span><span class="lb">Virüs</span></button>
 </div>
 
 <div id="menuScrim"></div>
@@ -7751,6 +7755,9 @@ function menuBackV12() {
   menuShow(MENU_ROOT_FOR[menuView] || 'home', false);
 }
 function refreshSettingsView() { if (menuView === 'settings') { const top = $('menuPanel').scrollTop; renderSettingsView(); $('menuPanel').scrollTop = top; } }
+const LIVE_MENU = [['planes', 'Uçaklar', 'Havadaki uçaklar, uçuş no, irtifa'], ['ships', 'Gemiler', 'Küçük, orta ve büyük ticari gemiler'], ['quake', 'Deprem Haritası', 'Son depremler, faylar, levhalar'], ['virus', 'Virüs Haritası', 'Aktif salgınlar, grip, RSV']];
+function gkLive(k) { const m = k === 'quake' || k === 'virus' ? window.GKHAZ : window.GKLIVE; if (m) m.toggle(k); else toast('Canlı harita yüklenemedi, sayfayı yenile.'); }
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#sidebar [data-live]'); if (b) { e.preventDefault(); gkLive(b.dataset.live); } });
 function renderHomeV12() {
   const item = (act, ico, t, s, cls = '') => `<button class="mitem ${cls}" data-act="${act}"><span class="ic">${v12svg(ico)}</span><span><b>${t}</b><small>${s}</small></span><span class="go">›</span></button>`;
   $('mHome').innerHTML = `
@@ -7760,6 +7767,10 @@ function renderHomeV12() {
     </div>
     <div class="msecT">Hızlı katmanlar</div>
     <div class="qlayers" id="qlayers"></div>
+    <div class="msecT">Canlı haritalar</div>
+    <div class="mgrid">
+    ${LIVE_MENU.map(x => `<button class="mitem" data-act="live" data-live="${x[0]}"><span class="ic">${document.querySelector('#sidebar [data-live="' + x[0] + '"] svg').outerHTML}</span><span><b>${x[1]}</b><small>${x[2]}</small></span><span class="go">›</span></button>`).join('')}
+    </div>
     <div class="msecT">Menü</div>
     <div class="mgrid">
     ${item('weatherhub', 'sun', 'Hava Durumu', 'Katmanlar, hava olayları, forum')}
@@ -7783,7 +7794,7 @@ function renderHomeV12() {
     ${item('world3d', 'globe', '3D Dünya', 'Dönen küre üzerinde canlı harita')}
     ${item('anim', 'film', 'Animasyon Modu', 'Alanı kırp, hız seç, video üret')}
     ${item('privacy', 'list', 'Gizlilik Politikası', 'Verilerin nasıl kullanıldığı')}
-    ${item('community', 'star', 'Community', 'Soru sor, öneri ve hata bildir')}
+    ${item('community', 'star', 'GakCommunity', 'Soru sor, öneri ve hata bildir')}
     ${item('terms', 'list', 'Kullanım Şartları', 'Hizmet koşulları')}
     ${item('sales', 'list', 'Mesafeli Satış Sözleşmesi', 'Ön bilgilendirme ve satış koşulları')}
     ${item('refund', 'list', 'İptal ve İade', '14 gün iade, abonelik iptali')}
@@ -7831,6 +7842,12 @@ function buildQuickTiles() {                                                  //
   const close = () => ov.classList.remove('on');
   function build() {
     col.textContent = '';
+    LIVE_MENU.forEach(([k, n]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'wmI' + ((window.GKLIVE && GKLIVE.on[k]) || (window.GKHAZ && GKHAZ.on[k]) ? ' on' : '');
+      const l = document.createElement('span'); l.textContent = n; b.appendChild(l);
+      const t = document.createElement('span'); t.className = 'wmT'; try { t.appendChild(gkLiveThumb(k)); } catch (_) {} b.appendChild(t);
+      b.onclick = () => { close(); gkLive(k); }; col.appendChild(b);
+    });
     QUICK_LAYERS.forEach(([k, n], i) => {
       if (!layerReady(k)) return;
       const b = document.createElement('button'); b.type = 'button'; b.className = 'wmI' + (state.layer === k ? ' on' : '');
@@ -7962,6 +7979,7 @@ function handleMenuAct(act, el) {
     case 'anim': closeMenu(); gkAnimOpen(); break;
     case 'privacy': closeMenu(); window.open('/gizlilik/', '_blank', 'noopener'); break;
     case 'terms': closeMenu(); window.open('/sartlar/', '_blank', 'noopener'); break;
+    case 'live': closeMenu(); gkLive(b.dataset.live); break;
     case 'community': closeMenu(); window.open('/community/', '_blank', 'noopener'); break;
     case 'sales': closeMenu(); window.open('/mesafeli-satis/', '_blank', 'noopener'); break;
     case 'refund': closeMenu(); window.open('/iade-politikasi/', '_blank', 'noopener'); break;
@@ -9513,6 +9531,8 @@ const LAYER_CATALOG = [
   { cat: 'Canlı Takip', items: [
     { k: 'planes', n: 'Uçak Takipçisi', d: 'Havadaki uçaklar, uçuş no, hız, irtifa, ülke', isNew: 1, ok: 1, live: 1 },
     { k: 'ships', n: 'Gemi Takipçisi', d: 'Gemiler ve bayrak ülkeleri', isNew: 1, ok: 1, live: 1 },
+    { k: 'quake', n: 'Deprem Haritası', d: 'Son depremler, fay hatları, levha sınırları', isNew: 1, ok: 1, live: 1 },
+    { k: 'virus', n: 'Virüs Haritası', d: 'Aktif salgınlar, grip, RSV, COVID-19', isNew: 1, ok: 1, live: 1 },
     { k: 'stations', n: 'İstasyonlar', d: 'İstasyon, şamandıra, uydu, radyosonde, sensör, kamera', isNew: 1, ok: 1, live: 1 }] },
   { cat: 'Yağış ve Şimşek', items: [
     { k: 'radar', n: 'Radar', d: 'Gerçek zamanlı yağış radarı (RainViewer)', isNew: 1, ok: 1 },
@@ -9614,7 +9634,7 @@ function buildLayersPanel() {
 }
 function lpPick(it, card) {
   if (it.kids) { $('ptypesBox').classList.toggle('on'); return; }
-  if (it.live) { closeLayersPanel(); try { closeMenu(); } catch (_) {} if (window.GKLIVE) GKLIVE.toggle(it.k); else toast('Canlı takip yüklenemedi, sayfayı yenile.'); return; }
+  if (it.live) { closeLayersPanel(); try { closeMenu(); } catch (_) {} gkLive(it.k); return; }
   if (it.k === 'tc') { closeLayersPanel(); tcOpen(); return; }
   if (it.k === 'scen') { closeLayersPanel(); try { closeMenu(); } catch (_) {} if (window.SCEN) SCEN.open(); else toast('Kasırga Senaryosu yüklenemedi.'); return; }
   if (!it.ok) { toast(`${it.n} katmanı için veri hattı hazırlanıyor; çok yakında.`, 3600); return; }
@@ -9622,7 +9642,7 @@ function lpPick(it, card) {
 }
 function openLayersPanel() {
   buildLayersPanel();
-  document.querySelectorAll('#layersWrap .lcard').forEach(c => c.classList.toggle('on', c.dataset.k === state.layer || !!(window.GKLIVE && GKLIVE.on && GKLIVE.on[c.dataset.k])));
+  document.querySelectorAll('#layersWrap .lcard').forEach(c => c.classList.toggle('on', c.dataset.k === state.layer || !!(window.GKLIVE && GKLIVE.on && GKLIVE.on[c.dataset.k]) || !!(window.GKHAZ && GKHAZ.on[c.dataset.k])));
   $('layersWrap').classList.add('on');
   try { $('layersPanel').scrollTop = 0; } catch (_) {}
 }
@@ -9956,7 +9976,7 @@ try { notifySchedule(); notifySync('init'); } catch (e) { console.warn(e); }
 
 </script>
 <script src="assets/scen.js" defer></script>
-<script src="assets/gklive.js" defer></script>
+<script src="assets/gklive.js" defer></script><script src="assets/gkhaz.js" defer></script>
 <script>if ('serviceWorker' in navigator && /(^|\.)gakmap\.online$/.test(location.hostname)) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 <script>
 (function(){

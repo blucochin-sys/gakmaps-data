@@ -9,9 +9,24 @@
   const M = () => (typeof map !== 'undefined' ? map : null);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const say = m => { try { toast(m, 3600); } catch (_) {} };
+  const OPT = Object.assign({ fl: 0, z: [1, 1, 1] }, (() => { try { return JSON.parse(localStorage.getItem('gk_live') || '{}'); } catch (_) { return {}; } })());
+  const keepOpt = () => { try { localStorage.setItem('gk_live', JSON.stringify(OPT)); } catch (_) {} };
+  const prem = () => { try { return premiumActive(); } catch (_) { return false; } };
+  /* bayrak: araçtan yükselen ince direk ve çatal uçlu bayrak (flag-icons, MIT) */
+  const FC = 'adaeafagaialamaoaqarasatauawaxazbabbbdbebfbgbhbibjblbmbnbobqbrbsbtbvbwbybzcacccdcfcgchcickclcmcncocpcrcucvcwcxcyczdedgdjdkdmdodzeceeegehereseteufifjfkfmfofrgagbgdgegfggghgiglgmgngpgqgrgsgtgugwgyhkhmhnhrhthuicidieiliminioiqirisitjejmjojpkekgkhkikmknkpkrkwkykzlalblclilklrlsltlulvlymamcmdmemfmgmhmkmlmmmnmompmqmrmsmtmumvmwmxmymznancnenfngninlnonpnrnunzompapcpepfpgphpkplpmpnprpsptpwpyqarerorsrurwsasbscsdsesgshsisjskslsmsnsosrssstsvsxsysztctdtftgthtjtktltmtntotrtttvtwtzuaugumunusuyuzvavcvevgvivnvuwfwsxkxxyeytzazmzw';
+  let FI = null; const fls = new Map();
+  function flag(cc) {
+    if (!FI) { FI = new Image(); FI.onload = () => { FI.ok = 1; redraw(); }; FI.src = '/assets/gk-flags.webp'; } if (!FI.ok) return null;
+    cc = cc.toLowerCase(); let i = -1; for (let k = 0; k < FC.length; k += 2) if (FC[k] === cc[0] && FC[k + 1] === cc[1]) { i = k / 2; break; } if (i < 0) return null;
+    let c = fls.get(cc); if (c) return c; const d = Math.min(window.devicePixelRatio || 1, 2) * 1.5; c = document.createElement('canvas'); c.width = 28 * d; c.height = 30 * d; const g = c.getContext('2d'); g.scale(d, d); g.lineJoin = 'round';
+    const sh = () => { g.beginPath(); g.moveTo(4, 2.5); g.lineTo(25, 2.5); g.lineTo(20, 9.2); g.lineTo(25, 16); g.lineTo(4, 16); g.closePath(); };
+    g.lineCap = 'round'; g.beginPath(); g.moveTo(3.4, 2.2); g.lineTo(3.4, 28.5); g.lineWidth = 3; g.strokeStyle = 'rgba(4,9,18,.6)'; g.stroke(); sh(); g.lineWidth = 2; g.stroke();
+    g.save(); sh(); g.clip(); g.imageSmoothingQuality = 'high'; g.drawImage(FI, (i % 16) * 60, Math.floor(i / 16) * 45, 60, 45, 4, 2.5, 21, 13.5); const G = g.createLinearGradient(4, 0, 25, 0); G.addColorStop(0, 'rgba(0,0,0,.22)'); G.addColorStop(.2, 'rgba(255,255,255,.12)'); G.addColorStop(.6, 'rgba(0,0,0,.08)'); G.addColorStop(1, 'rgba(255,255,255,.08)'); g.fillStyle = G; g.fillRect(4, 2, 21, 15); g.restore();
+    g.beginPath(); g.moveTo(3.4, 2.2); g.lineTo(3.4, 28.5); g.lineWidth = 1.5; g.strokeStyle = '#dfe6ef'; g.stroke(); fls.set(cc, c); return c;
+  }
   const n1 = (v, d = 0) => Number.isFinite(v) ? v.toFixed(d).replace('.', ',') : '–';
   const js = async (u, o) => { const r = await fetch(u, o); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); };
-  const branch = async (b, f) => { const t = Math.floor(Date.now() / 3e5); try { return await js(RAW + b + '/' + f + '?t=' + t); } catch (_) { return js('https://cdn.jsdelivr.net/gh/blucochin-sys/gakmaps-data@' + b + '/' + f); } };
+  const branch = async (b, f) => { const t = Math.floor(Date.now() / 12e4); try { return await js(RAW + b + '/' + f + '?t=' + t); } catch (_) { return js('https://cdn.jsdelivr.net/gh/blucochin-sys/gakmaps-data@' + b + '/' + f); } };
   const ago = t => { const s = Math.max(0, Date.now() / 1000 - t); return s < 90 ? Math.round(s) + ' sn önce' : s < 5400 ? Math.round(s / 60) + ' dk önce' : s < 172800 ? Math.round(s / 3600) + ' sa önce' : Math.round(s / 86400) + ' gün önce'; };
   let rn = null; try { rn = new Intl.DisplayNames(['tr'], { type: 'region' }); } catch (_) {}
   const ulke = c => { try { return c ? rn.of(c) : 'Bilinmiyor'; } catch (_) { return c || 'Bilinmiyor'; } };
@@ -24,6 +39,8 @@
   const MID = {}; 'AL:201,AD:202,AT:203,PT:204 255 263,BE:205,BY:206,BG:207,VA:208,CY:209 210 212,DE:211 218,GE:213,MD:214,MT:215 229 248 249 256,AM:216,DK:219 220,ES:224 225,FR:226 227 228,FI:230,FO:231,GB:232 233 234 235,GI:236,GR:237 239 240 241,HR:238,MA:242,HU:243,NL:244 245 246,IT:247,IE:250,IS:251,LI:252,LU:253,MC:254,NO:257 258 259,PL:261,ME:262,RO:264,SE:265 266,SK:267,SM:268,CH:269,CZ:270,TR:271,UA:272,RU:273,MK:274,LV:275,EE:276,LT:277,SI:278,RS:279,AG:304 305,CW:306,AW:307,BS:308 309 311,BM:310,BZ:312,BB:314,CA:316,KY:319,CR:321,CU:323,DM:325,DO:327,GP:329,GD:330,GL:331,GT:332,HN:334,JM:339,KN:341,LC:343,MX:345,NI:350,PA:351 352 353 354 355 356 357 370 371 372 373 374,PR:358,SV:359,TT:362,US:303 338 366 367 368 369,VC:375 376 377,VG:378,AF:401,SA:403,BD:405,BH:408,BT:410,CN:412 413 414,TW:416,LK:417,IN:419,IR:422,AZ:423,IQ:425,IL:428,JP:431 432,TM:434,KZ:436,UZ:437,JO:438,KR:440 441,PS:443,KP:445,KW:447,LB:450,KG:451,MO:453,MV:455,MN:457,NP:459,OM:461,PK:463,QA:466,SY:468,AE:470 471,TJ:472,YE:473 475,HK:477,BA:478,AU:503,MM:506,BN:508,FM:510,PW:511,NZ:512,KH:514 515,CK:518,FJ:520,ID:525,KI:529,LA:531,MY:533,MH:538,NR:544,PH:548,PG:553,SB:557,SG:563 564 565 566,TH:567,TO:570,TV:572,VN:574,VU:576 577,ZA:601,AO:603,DZ:605,CM:613,KM:616 620,CI:619,DJ:621,EG:622,ET:624,GA:626,GH:627,GM:629,GQ:631,GN:632,KE:634,LR:636 637,LY:642,MU:645,MG:647,MR:654,MZ:650,NA:659,NG:657,SN:663,SC:664,SL:667,SO:666,SD:662,TG:671,TN:672,TZ:674 677,AR:701,BR:710,BO:720,CL:725,CO:730,EC:735,GY:750,PY:755,PE:760,SR:765,UY:770,VE:775'
     .split(',').forEach(x => { const [c, l] = x.split(':'); l.split(' ').forEach(m => { MID[m] = c; }); });
   const TIP = t => t >= 70 && t < 80 ? 'Yük gemisi' : t >= 80 && t < 90 ? 'Tanker' : t >= 60 && t < 70 ? 'Yolcu gemisi' : t >= 40 && t < 50 ? 'Hızlı tekne' : t === 30 ? 'Balıkçı' : t === 52 || t === 31 || t === 32 ? 'Römorkör' : t === 36 ? 'Yelkenli' : t === 37 ? 'Gezi teknesi' : t === 35 ? 'Askerî' : t === 50 ? 'Kılavuz' : t === 51 ? 'Arama kurtarma' : 'Gemi';
+  const BOY = ['Küçük', 'Orta', 'Büyük'];
+  const boy = (len, t) => len > 0 ? (len < 30 ? 0 : len < 120 ? 1 : 2) : t >= 70 && t < 90 ? 2 : t >= 60 && t < 70 ? 1 : 0;
   const TCOL = t => t >= 70 && t < 80 ? '#5fd38a' : t >= 80 && t < 90 ? '#ff7d6b' : t >= 60 && t < 70 ? '#5aa9ff' : t === 30 ? '#ffb35c' : t === 36 || t === 37 ? '#e58bff' : '#d6dfec';
 
   /* ---------- veri kaynakları: {ms: yenileme süresi, get: () => Promise<[nokta]>} ---------- */
@@ -33,7 +50,7 @@
     const j = await branch('live-data', 'planes.json');
     return j.ac.filter(a => !ticari || /^[A-Z]{3}\d/.test(a[1])).map(a => ({
       id: a[0], lat: a[4], lon: a[5], h: a[8], v: a[7] * .5144, t: a[10], ic: 'p', c: altCol(a[6]), mv: a[6] > 0 && a[7] > 60,
-      info: () => { const cc = hexCc(a[0]); return [a[1] || a[2] || a[0].toUpperCase(), 'Uçak', [['Ülke', ulke(cc)], ['Tip', a[3]], ['Tescil', a[2]], ['İrtifa', a[6] > 0 ? n1(a[6] * .3048 / 1000, 1) + ' km (' + a[6].toLocaleString('tr-TR') + ' ft)' : 'Yerde'], ['Hız', Math.round(a[7] * 1.852) + ' km/sa'], ['Yön', a[8] + '°'], ['Dikey', a[9] > 200 ? 'Tırmanıyor' : a[9] < -200 ? 'Alçalıyor' : 'Düz uçuş'], ['Son sinyal', ago(a[10])]], 'adsb.lol (ODbL)']; } }));
+      get cc() { return hexCc(a[0]); }, info: () => { const cc = hexCc(a[0]); return [a[1] || a[2] || a[0].toUpperCase(), 'Uçak', [['Ülke', ulke(cc)], ['Tip', a[3]], ['Tescil', a[2]], ['İrtifa', a[6] > 0 ? n1(a[6] * .3048 / 1000, 1) + ' km (' + a[6].toLocaleString('tr-TR') + ' ft)' : 'Yerde'], ['Hız', Math.round(a[7] * 1.852) + ' km/sa'], ['Yön', a[8] + '°'], ['Dikey', a[9] > 200 ? 'Tırmanıyor' : a[9] < -200 ? 'Alçalıyor' : 'Düz uçuş'], ['Son sinyal', ago(a[10])]], 'adsb.lol (ODbL)']; } }));
   }
   async function gemiler() {
     const out = new Map(), now = Date.now() / 1000;
@@ -41,24 +58,24 @@
       (async () => {
         const [l, v] = await Promise.all([js('https://meri.digitraffic.fi/api/ais/v1/locations'), T.ves || (T.ves = js('https://meri.digitraffic.fi/api/ais/v1/vessels').catch(e => { T.ves = null; throw e; }))]);
         const by = new Map(v.map(x => [x.mmsi, x]));
-        for (const f of l.features) { const p = f.properties, g = f.geometry.coordinates, t = p.timestampExternal / 1000, x = by.get(p.mmsi) || {}; if (now - t > 10800) continue; out.set(String(p.mmsi), { m: String(p.mmsi), n: x.name, lat: g[1], lon: g[0], sog: p.sog, cog: p.cog, ty: x.shipType || 0, to: x.destination, t, src: 'Fintraffic / Digitraffic (CC BY 4.0)' }); }
+        for (const f of l.features) { const p = f.properties, g = f.geometry.coordinates, t = p.timestampExternal / 1000, x = by.get(p.mmsi) || {}; if (now - t > 10800) continue; out.set(String(p.mmsi), { m: String(p.mmsi), n: x.name, lat: g[1], lon: g[0], sog: p.sog, cog: p.cog, ty: x.shipType || 0, len: (x.referencePointA || 0) + (x.referencePointB || 0), hd: p.heading < 360 ? p.heading : null, to: x.destination, t, src: 'Fintraffic / Digitraffic (CC BY 4.0)' }); }
       })(),
       (async () => {
         const j = await branch('live-data', 'ships.json');
-        for (const s of j.ais || []) if (!out.has(s[0])) out.set(s[0], { m: s[0], n: s[1], lat: s[2], lon: s[3], sog: s[4], cog: s[5], ty: s[6], to: s[7], t: s[8], src: 'aisstream.io' });
-        for (const s of j.vos || []) out.set('v' + s[0] + s[1], { vos: s, m: '', n: s[0], lat: s[1], lon: s[2], sog: 0, cog: 0, ty: 0, t: j.t, src: 'NOAA NDBC / VOS' });
+        for (const s of j.ais || []) if (!out.has(s[0])) out.set(s[0], { m: s[0], n: s[1], lat: s[2], lon: s[3], sog: s[4], cog: s[5], ty: s[6], to: s[7], t: s[8], len: s[9] || 0, src: 'aisstream.io' });
+        for (const s of j.vos || []) out.set('v' + s[0] + s[1], { vos: s, m: '', n: s[0], lat: s[1], lon: s[2], sog: 0, cog: 0, ty: 0, t: j.t, len: 150, src: 'NOAA NDBC / VOS' });
       })()];
     const r = await Promise.allSettled(jobs); if (!out.size) throw r[0].reason || new Error('gemi yok');
     return [...out.values()].map(s => ({
-      id: s.m || s.n, lat: s.lat, lon: s.lon, h: s.cog, v: s.sog * .5144, t: s.t, ic: s.vos ? 'o' : s.sog > .5 ? 's' : 'd', c: s.vos ? '#ffd35c' : TCOL(s.ty), mv: !s.vos && s.sog > 1, mx: 900,
+      id: s.m || s.n, lat: s.lat, lon: s.lon, h: s.sog > .5 || s.hd == null ? s.cog : s.hd, v: s.sog * .5144, t: s.t, sz: boy(s.len, s.ty), cc: s.vos ? '' : MID[s.m.slice(0, 3)] || '', dim: !s.vos && s.sog <= .5, ic: s.vos ? 'v' : 's', c: s.vos ? '#ffd35c' : TCOL(s.ty), mv: !s.vos && s.sog > 1, mx: 900,
       info: () => s.vos ? [s.n, 'Gözlem gemisi', [['Rüzgâr', s.vos[5] == null ? '' : n1(s.vos[5] * 3.6) + ' km/sa'], ['Gözlem saati', s.vos[3] + ':00 UTC']], s.src]
-        : [s.n || 'MMSI ' + s.m, TIP(s.ty), [['Bayrak', ulke(MID[s.m.slice(0, 3)])], ['Hız', n1(s.sog * 1.852, 1) + ' km/sa (' + n1(s.sog, 1) + ' kn)'], ['Rota', Math.round(s.cog) + '°'], ['Varış', s.to], ['MMSI', s.m], ['Son sinyal', ago(s.t)]], s.src] }));
+        : [s.n || 'MMSI ' + s.m, TIP(s.ty), [['Bayrak', ulke(MID[s.m.slice(0, 3)])], ['Boyut', BOY[boy(s.len, s.ty)] + (s.len ? ', ' + n1(s.len) + ' m' : '')], ['Hız', n1(s.sog * 1.852, 1) + ' km/sa (' + n1(s.sog, 1) + ' kn)'], ['Rota', Math.round(s.cog) + '°'], ['Varış', s.to], ['MMSI', s.m], ['Son sinyal', ago(s.t)]], s.src] }));
   }
   const tCol = t => t == null ? '#d6dfec' : t < -10 ? '#b79bff' : t < 0 ? '#7d9bff' : t < 10 ? '#4fc3e8' : t < 20 ? '#62d47c' : t < 28 ? '#ffd24d' : '#ff7a4d';
   const SATS = { m: new Map(), t: 0, p: null, early: 0 };
   try { const j = JSON.parse(localStorage.getItem('gk_tle') || 'null'); if (j) { for (const x of j[1]) SATS.m.set(x.satelliteId, x); SATS.t = j[0]; } } catch (_) {}
   const S = {
-    planes: { n: 'Uçak', ms: 18e4, get: () => ucaklar(false) },
+    planes: { n: 'Uçak', ms: 9e4, get: () => ucaklar(false) },
     ships: { n: 'Gemi', ms: 9e4, get: gemiler },
     metar: { n: 'İstasyonlar', ms: 6e5, get: async () => (await branch('obs-data', 'metar.json')).map(s => ({ id: s.id, lat: s.lat, lon: s.lon, ic: 'l', c: tCol(s.temp), lab: s.temp == null ? '' : Math.round(s.temp) + '°', info: () => [s.id, 'Hava gözlem istasyonu', [['Sıcaklık', n1(s.temp) + ' °C'], ['Çiy noktası', n1(s.dewp) + ' °C'], ['Rüzgâr', n1(s.ws_ms * 3.6) + ' km/sa' + (s.wdir != null ? ', ' + s.wdir + '°' : '')], ['Hamle', s.gust_ms == null ? '' : n1(s.gust_ms * 3.6) + ' km/sa'], ['Basınç', s.slp_hpa == null ? '' : n1(s.slp_hpa) + ' hPa'], ['Rakım', n1(s.elev) + ' m'], ['Hava', s.wx], ['Gözlem', ago(s.t)]], 'NOAA Aviation Weather Center (METAR)'] })) },
     buoys: { n: 'Şamandıralar', ms: 6e5, get: async () => (await branch('live-data', 'buoys.json')).d.map(b => ({ id: b[0], lat: b[1], lon: b[2], ic: 'b', c: '#ffcf3f', lab: b[11] != null ? Math.round(b[11]) + '°' : '', info: () => [b[0], 'Şamandıra / kıyı istasyonu', [['Su sıcaklığı', b[11] == null ? '' : n1(b[11], 1) + ' °C'], ['Hava', b[10] == null ? '' : n1(b[10], 1) + ' °C'], ['Dalga', b[7] == null ? '' : n1(b[7], 1) + ' m' + (b[8] ? ', ' + n1(b[8]) + ' sn' : '')], ['Rüzgâr', b[5] == null ? '' : n1(b[5] * 3.6) + ' km/sa'], ['Hamle', b[6] == null ? '' : n1(b[6] * 3.6) + ' km/sa'], ['Basınç', b[9] == null ? '' : n1(b[9]) + ' hPa'], ['Gözlem', ago(Date.parse(b[3].replace(/-(\d)-/, '-0$1-')) / 1000)]], 'NOAA NDBC'] })) },
@@ -110,17 +127,18 @@
   const spr = new Map();
   function sprite(ic, c, h, k) {
     const q = ic === 'p' || ic === 's' ? Math.round((((h || 0) % 360) + 360) % 360 / 10) % 36 : 0, key = ic + c + q + '|' + k, hit = spr.get(key); if (hit) return hit;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2), z = 30, cv = document.createElement('canvas'); cv.width = cv.height = z * dpr; const g = cv.getContext('2d');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), z = 36, cv = document.createElement('canvas'); cv.width = cv.height = z * dpr; const g = cv.getContext('2d');
     g.scale(dpr, dpr); g.translate(z / 2, z / 2); g.rotate(q * 10 * Math.PI / 180); g.scale(k, k); g.lineJoin = 'round'; g.lineWidth = 1.1; g.strokeStyle = 'rgba(4,9,18,.85)'; g.fillStyle = c; g.beginPath();
     if (ic === 'p') { [[0, -10], [1.5, -7.4], [1.6, -2.6], [9.6, 3], [9.6, 4.8], [1.6, 2.4], [1.2, 7], [3.8, 9], [3.8, 10.2], [0, 9.2], [-3.8, 10.2], [-3.8, 9], [-1.2, 7], [-1.6, 2.4], [-9.6, 4.8], [-9.6, 3], [-1.6, -2.6], [-1.5, -7.4]].forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); }
-    else if (ic === 's') { [[0, -10], [4, -3], [4, 8], [-4, 8], [-4, -3]].forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); }
+    else if (ic === 's') { g.moveTo(0, -11); g.quadraticCurveTo(4.6, -6, 4.6, 0); g.lineTo(4, 9); g.quadraticCurveTo(0, 11, -4, 9); g.lineTo(-4.6, 0); g.quadraticCurveTo(-4.6, -6, 0, -11); }
+    else if (ic === 'v') { g.moveTo(-10, 2); g.lineTo(10, 2); g.lineTo(7, 8); g.lineTo(-7, 8); g.closePath(); g.rect(-6, -3, 9, 5); g.rect(-3, -8, 3, 5); }
     else if (ic === 'd') g.rect(-3.6, -3.6, 7.2, 7.2);
     else if (ic === 'u') { g.rect(-2.6, -3.4, 5.2, 6.8); g.rect(-11, -2.4, 7, 4.8); g.rect(4, -2.4, 7, 4.8); }
     else if (ic === 'r') { g.arc(0, -3, 5.6, 0, 6.3); g.moveTo(0, 2.6); g.lineTo(0, 8); g.rect(-1.7, 8, 3.4, 3); }
     else if (ic === 'b') { g.moveTo(0, -9); g.lineTo(5, 3); g.lineTo(-5, 3); g.closePath(); g.moveTo(-7, 5); g.lineTo(7, 5); g.lineTo(4, 9); g.lineTo(-4, 9); }
     else if (ic === 'k') { g.rect(-8, -5, 11, 10); g.moveTo(3, -1); g.lineTo(9, -5); g.lineTo(9, 5); g.lineTo(3, 1); }
     else g.arc(0, 0, ic === 'l' ? 5.6 : ic === 'c' ? 4.6 : 5, 0, 6.3);
-    g.closePath(); g.fill(); g.stroke();
+    g.closePath(); g.fill(); g.stroke(); if (ic === 's') { g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(-2.5, 3.6, 5, 3.4); g.fillStyle = 'rgba(4,9,18,.4)'; g.fillRect(-2.2, -4.5, 4.4, 1.4); g.fillRect(-2.2, -1.2, 4.4, 1.4); }
     if (spr.size > 1500) spr.clear(); spr.set(key, cv); return cv;
   }
   const active = () => { const a = []; if (on.planes) a.push('planes'); if (on.ships) a.push('ships'); if (on.stations) a.push(ST.tab); return a; };
@@ -138,21 +156,23 @@
       const k = z < 4 ? .5 : z < 5.5 ? .62 : z < 7 ? .78 : 1; hits = [];
       const XY = (la, lo) => { const q = Math.sin(Math.max(-85, Math.min(85, la)) * Math.PI / 180); return [(lo + 180) / 360 * S0 - ox, (.5 - Math.log((1 + q) / (1 - q)) / (4 * Math.PI)) * S0 - oy]; };
       if (sel && sel.path && sel._p) { g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,.65)'; g.setLineDash([6, 5]); for (let w = -2; w <= 2; w++) { g.beginPath(); let pv = null; for (const p of sel._p) { const a = XY(p[0], p[1]), x = a[0] + w * S0; if (pv === null || Math.abs(p[1] - pv) > 180) g.moveTo(x, a[1]); else g.lineTo(x, a[1]); pv = p[1]; } g.stroke(); } g.setLineDash([]); }
-      const lab = new Set(); g.font = '700 11px system-ui,sans-serif'; g.textAlign = 'center';
+      const lab = new Set(), FO = OPT.fl && prem(), fg = new Set(), fq = [], fc = z < 5 ? 96 : z < 7 ? 76 : z < 9 ? 50 : 30; g.font = '700 11px system-ui,sans-serif'; g.textAlign = 'center';
       for (const key of active()) for (const p of D[key] || []) {
-        let la = p.lat, lo = p.lon; if (p.mv) { const q = move(p, Math.min(p.mx || 1500, Math.max(0, now - p.t))); la = q[0]; lo = q[1]; }
+        if (key === 'ships' && !OPT.z[p.sz]) continue; let la = p.lat, lo = p.lon; if (p.mv) { const q = move(p, Math.min(p.mx || 1500, Math.max(0, now - p.t))); la = q[0]; lo = q[1]; }
         const a = XY(la, lo), y = a[1]; if (y < -14 || y > s.y + 14) continue;
         let x = a[0] % S0; if (x < -14) x += S0;
         for (; x < s.x + 14; x += S0) {
           if (x < -14) continue;
           if (p.ic === 'q') { const r = Math.max(3, Math.pow(1.62, p.mag) * .95) * (z < 5 ? .7 : 1); g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fillStyle = p.c + '66'; g.fill(); g.lineWidth = 1.4; g.strokeStyle = p.c; g.stroke(); }
-          else g.drawImage(sprite(p.ic, p.c, p.h, p.ic === 'u' ? Math.max(.7, k) : p === sel ? 1.25 : k), x - 15, y - 15, 30, 30);
+          else { const sk = p.ic === 'u' ? Math.max(.7, k) : p.sz != null ? [.72, .98, 1.3][p.sz] * (z < 4 ? .62 : z < 6 ? .8 : z < 8 ? .95 : 1.1) : p === sel ? 1.25 : k; if (p.dim) g.globalAlpha = .72; g.drawImage(sprite(p.ic, p.c, p.h, Math.round(sk * 20) / 20), x - 18, y - 18, 36, 36); g.globalAlpha = 1; }
+          if (FO && p.cc !== undefined) { const u = Math.floor((x + ox) / fc) + ',' + Math.floor((y + oy) / fc * 1.2); if (p === sel || !fg.has(u)) { fg.add(u); fq.push([x, y, p.cc]); } }
           if (p === sel) { g.beginPath(); g.arc(x, y, 15, 0, 6.3); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); }
           const tx = p.name || (z >= 5.5 ? p.lab : '');
           if (tx) { const q = Math.round(x / 46) + ',' + Math.round(y / 22); if (!lab.has(q)) { lab.add(q); g.lineWidth = 3; g.strokeStyle = 'rgba(4,9,18,.85)'; g.fillStyle = '#fff'; g.strokeText(tx, x, y - 10); g.fillText(tx, x, y - 10); } }
           hits.push([x, y, p]);
         }
       }
+      if (FO && fq.length) { const f = z < 5 ? .72 : z < 8 ? .86 : 1; g.globalAlpha = .93; for (const q of fq) { const c = q[2] && flag(q[2]); if (c) g.drawImage(c, q[0] - 3.4 * f, q[1] - 31 * f, 28 * f, 30 * f); } g.globalAlpha = 1; }
     }
   });
   function redraw() { if (layer && layer._map) layer.draw(); }
@@ -165,7 +185,7 @@
 #lvBar button.on{background:#fff;color:#0c1626}#lvBar button i{font-style:normal;font-size:9px;background:#e8a21d;color:#1c1300;border-radius:5px;padding:1px 4px;margin-left:5px}#lvBar .x{background:rgba(255,90,90,.18);color:#ffb3b3}
 #lvCard{position:fixed;left:14px;top:120px;z-index:1201;width:min(290px,calc(100vw - 28px));display:none;background:rgba(9,15,27,.95);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:14px 16px;color:#eaf1fb;font:13px/1.5 system-ui,sans-serif;box-shadow:0 14px 40px rgba(0,0,0,.5)}
 #lvCard.on{display:block}#lvCard h4{margin:0 26px 0 0;font-size:16.5px;color:#fff;overflow-wrap:anywhere}#lvCard small{color:#8fa1bb}#lvCard .r{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-top:1px solid rgba(255,255,255,.07)}#lvCard .r span{color:#9fb0c8}#lvCard .r b{text-align:right;font-weight:650;overflow-wrap:anywhere}#lvCard .c{position:absolute;right:10px;top:8px;border:0;background:none;color:#fff;font-size:22px;cursor:pointer;line-height:1}#lvCard img{width:100%;border-radius:10px;margin:8px 0;display:block;background:#18243a;min-height:90px}#lvCard .s{margin-top:8px;font-size:11px;color:#7f90aa}
-@media(max-width:700px){#lvBar{left:8px;right:8px;transform:none;max-width:none;top:calc(env(safe-area-inset-top) + 104px)}#lvCard{left:8px;right:8px;top:auto;bottom:190px;width:auto;max-height:44vh;overflow:auto}}`;
+@media(max-width:700px){#lvBar{left:8px;right:112px;transform:none;max-width:none;top:calc(env(safe-area-inset-top) + 104px)}#lvCard{left:8px;right:8px;top:auto;bottom:190px;width:auto;max-height:44vh;overflow:auto}}`;
   document.head.appendChild(css);
   function ui() {
     if (bar) return;
@@ -192,10 +212,14 @@
     card.querySelector('.c').onclick = () => pick(null); card.classList.add('on');
   }
   function bars() {
-    const b = []; if (on.planes) b.push(['x:planes', 'Uçaklar ×', 'x']); if (on.ships) b.push(['x:ships', 'Gemiler ×', 'x']);
+    const b = []; if (on.planes || on.ships) b.push(['f:flag', '<svg viewBox="0 0 16 16" width="13" height="13" style="vertical-align:-2px;margin-right:5px" aria-hidden="true"><path d="M3 1v14M3 2h11l-3 3.5L14 9H3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Bayraklar' + (prem() ? '' : '<i>PREMIUM</i>'), OPT.fl && prem() ? 'on' : '']);
+    if (on.ships) BOY.forEach((n, i) => b.push(['z:' + i, n, OPT.z[i] ? 'on' : '']));
+    if (on.planes) b.push(['x:planes', 'Uçaklar ×', 'x']); if (on.ships) b.push(['x:ships', 'Gemiler ×', 'x']);
     if (on.stations) { for (const t of TABS) b.push(['t:' + t, S[t].n + (S[t].beta ? '<i>BETA</i>' : ''), t === ST.tab ? 'on' : '']); b.push(['x:stations', 'Kapat ×', 'x']); }
     bar.innerHTML = b.map(x => `<button type="button" data-a="${x[0]}" class="${x[2]}">${x[1]}</button>`).join(''); bar.classList.toggle('on', !!b.length);
-    bar.querySelectorAll('button').forEach(e => { e.onclick = () => { const [a, k] = e.dataset.a.split(':'); if (a === 'x') toggle(k); else { ST.tab = k; pick(null); bars(); redraw(); load(k); } }; });
+    bar.querySelectorAll('button').forEach(e => { e.onclick = () => { const [a, k] = e.dataset.a.split(':'); if (a === 'x') return toggle(k);
+      if (a === 'f') { if (!prem()) { say('Ülke bayrakları Premium ile açılır.'); try { openGakPremium(); } catch (_) {} return; } OPT.fl = OPT.fl ? 0 : 1; keepOpt(); bars(); redraw(); return; }
+      if (a === 'z') { OPT.z[k] = OPT.z[k] ? 0 : 1; if (!OPT.z.some(Boolean)) OPT.z = [1, 1, 1]; keepOpt(); bars(); redraw(); return; } { ST.tab = k; pick(null); bars(); redraw(); load(k); } }; });
   }
   const busy = {}, last = {};
   function load(k, force) {
@@ -210,16 +234,19 @@
     if (!M()) return; ui(); on[k] = !on[k];
     if (!layer) layer = new (Lay())(); const a = active();
     if (a.length && !layer._map) layer.addTo(M()); if (!a.length && layer._map) M().removeLayer(layer);
-    if (!on[k]) pick(null); bars(); redraw(); a.forEach(x => load(x));
+    if (!on[k]) pick(null); bars(); redraw(); try { GKHAZ.mark(); } catch (_) {} a.forEach(x => load(x));
     clearInterval(tick);
     if (a.length) tick = setInterval(() => { if (document.hidden) return; const c = active(); for (const x of c) { if (S[x].fast) for (const o of D[x] || []) if (o.upd) o.upd(); load(x); } if (sel && sel.upd) show(); redraw(); }, 1000);
   }
   /* katman kartı görseli: kendi simgelerimizle */
   window.gkLiveThumb = k => {
     if (k === 'current' || k === 'snowd') return previewCanvas(k, k === 'current' ? 4 : 2.2);
+    if (k === 'quake' || k === 'virus') { const c = document.createElement('canvas'); c.width = 264; c.height = 168; const g = c.getContext('2d'); g.fillStyle = k === 'quake' ? '#2a1a1c' : '#1d1630'; g.fillRect(0, 0, 264, 168);
+      if (k === 'quake') { for (let i = 1; i < 6; i++) { g.beginPath(); g.arc(132, 84, i * 20, 0, 6.3); g.lineWidth = 5; g.strokeStyle = 'rgba(255,' + (60 + i * 28) + ',60,' + (1 - i * .16) + ')'; g.stroke(); } g.beginPath(); g.arc(132, 84, 11, 0, 6.3); g.fillStyle = '#ff3b3b'; g.fill(); }
+      else { g.translate(132, 84); g.fillStyle = g.strokeStyle = '#ff5577'; g.lineWidth = 7; g.beginPath(); g.arc(0, 0, 36, 0, 6.3); g.fill(); for (let i = 0; i < 10; i++) { g.rotate(Math.PI / 5); g.beginPath(); g.moveTo(0, 34); g.lineTo(0, 57); g.stroke(); g.beginPath(); g.arc(0, 60, 7, 0, 6.3); g.fill(); } g.fillStyle = 'rgba(29,22,48,.45)'; [[-12, -8, 8], [13, 4, 10], [-6, 15, 6]].forEach(q => { g.beginPath(); g.arc(q[0], q[1], q[2], 0, 6.3); g.fill(); }); } return c; }
     const c = document.createElement('canvas'); c.width = 264; c.height = 168; const g = c.getContext('2d'), G = g.createLinearGradient(0, 0, 264, 168); G.addColorStop(0, k === 'ships' ? '#0d3a5c' : '#1a2740'); G.addColorStop(1, k === 'ships' ? '#0a2238' : '#0d1626'); g.fillStyle = G; g.fillRect(0, 0, 264, 168);
     const P = k === 'planes' ? [['p', '#45c8ff', 45, 132, 84, 66], ['p', '#ffe14d', 120, 46, 40, 34], ['p', '#d77bff', 300, 214, 44, 34], ['p', '#6fe06a', 20, 60, 128, 34], ['p', '#7d8bff', 250, 212, 130, 30]] : k === 'ships' ? [['s', '#5fd38a', 60, 132, 84, 66], ['s', '#ff7d6b', 200, 52, 44, 36], ['s', '#5aa9ff', 320, 214, 50, 34], ['s', '#ffb35c', 100, 206, 130, 32]] : [['l', '#62d47c', 0, 60, 52, 44], ['b', '#ffcf3f', 0, 132, 60, 54], ['u', '#4fe0c0', 0, 206, 48, 56], ['r', '#ff5c7a', 0, 60, 118, 50], ['k', '#7fd4ff', 0, 134, 124, 50], ['p', '#45c8ff', 45, 206, 120, 50]];
-    for (const p of P) g.drawImage(sprite(p[0], p[1], p[2], 1), p[3] - p[5], p[4] - p[5], p[5] * 2, p[5] * 2); return c;
+    for (const p of P) g.drawImage(sprite(p[0], p[1], p[2], 1), p[3] - p[5] * 1.2, p[4] - p[5] * 1.2, p[5] * 2.4, p[5] * 2.4); return c;
   };
-  window.GKLIVE = { on, toggle, _: { D, S, redraw } };
+  window.GKLIVE = { on, toggle, _: { D, S, OPT, redraw } };
 })();
