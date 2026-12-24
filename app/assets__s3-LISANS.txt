@@ -7,4 +7,8 @@ Canlı 3B sahne: üçüncü taraf bileşenler
   - Yer renkleri: Sentinel-2 cloudless 2016, EOX IT Services GmbH (değiştirilmiş Copernicus Sentinel verisi 2016 içerir), CC BY 4.0, https://s2maps.eu
   - Yükseklik: Terrain Tiles (AWS Open Data; SRTM, GMTED2010, ETOPO1, EU-DEM vb.), https://github.com/tilezen/joerd/blob/master/docs/attribution.md
   - Ülke sınırları: Natural Earth (kamu malı)
+- İzmir ayrıntı katmanı:
+  - Ağaç, bank, çöp kutusu, meydan kayıtları: © OpenStreetMap katkıcıları (ODbL)
+  - Zemin ve duvar dokuları: Poly Haven (CC0), https://polyhaven.com
+  - İnsan modelleri ve yürüyüşü: Microsoft Rocketbox Avatar Library, MIT, © Microsoft Corporation, https://github.com/microsoft/Microsoft-Rocketbox
 Diğer bütün geometri ve dokular GakMaps için kodla üretilmiştir.
