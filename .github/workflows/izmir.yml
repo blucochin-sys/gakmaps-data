@@ -31,18 +31,15 @@ jobs:
                   except Exception as x: print(ad,u.split('/')[2],repr(x)[:120])
                   time.sleep(8)
               return []
-          bb='(38.15,26.60,38.85,27.45)'; il='(37.82,26.15,39.45,28.50)'
-          json.dump(ov('ray',f'way[railway~"^(subway|tram|light_rail|rail|narrow_gauge)$"][service!~"."]{bb};out geom tags;'),open('out/ray.json','w'))
-          json.dump(ov('hat',f'relation[type=route][route~"^(subway|tram|ferry|light_rail|train)$"]{bb};out geom;'),open('out/hat.json','w'))
-          json.dump(ov('istasyon',f'(node[railway~"^(station|halt|tram_stop|subway_entrance)$"]{bb};node[public_transport=stop_position]{bb};nwr[amenity=ferry_terminal]{bb};);out center tags;'),open('out/ist.json','w'))
-          json.dump(ov('vapur',f'way[route=ferry]{bb};out geom tags;'),open('out/vapur.json','w'))
-          m='burger king|mc ?donald|kfc|popeyes|starbucks|tavuk dünyası|komagene|oses|paşa döner|maydon?o[nz]o?z?|öncü döner|köfteci yusuf|kahve dünyası|simit sarayı|özsüt|domino'
-          json.dump(ov('marka',f'(nwr[amenity~"^(fast_food|restaurant|cafe|food_court|ice_cream)$"][name~"{m}",i]{il};nwr[amenity~"^(fast_food|restaurant|cafe)$"][brand~"{m}",i]{il};nwr[shop~"^(bakery|pastry|coffee)$"][name~"{m}",i]{il};);out center tags;'),open('out/marka.json','w'))
-          json.dump(ov('okul',f'(wr[amenity=school][name~"lise|kolej|college",i]{il};wr[amenity~"^(hospital|university|college)$"]{il};);out geom tags;'),open('out/okul.json','w'))
-          json.dump(ov('kule',f'(way[building][height]{bb};way[building]["building:levels"~"^[2-9][0-9]"]{bb};);out geom tags;'),open('out/kule.json','w'))
+          bb='(38.28,26.88,38.56,27.32)'; uc='(around:1150,38.4050,27.1200)'
+          json.dump(ov('gecit',f'(node[highway~"^(crossing|traffic_signals|bus_stop)$"]{bb};);out body qt;'),open('out/gecit.json','w'))
+          json.dump(ov('ucyol',f'(nwr[shop]{uc};nwr[amenity]{uc};nwr[leisure]{uc};nwr[office]{uc};nwr[healthcare]{uc};nwr[tourism]{uc};nwr[historic]{uc};nwr[man_made]{uc};nwr[advertising]{uc};nwr[barrier]{uc};nwr[landuse]{uc};nwr[natural]{uc};nwr[emergency]{uc};nwr[public_transport]{uc};node[highway]{uc};);out geom tags;'),open('out/ucyol.json','w'))
+          json.dump(ov('ucyolyol',f'way[highway]{uc};out geom tags;'),open('out/ucyolyol.json','w'))
+          json.dump(ov('ucyolbina',f'way[building]{uc};out geom tags;'),open('out/ucyolbina.json','w'))
+          json.dump(ov('dukkan',f'(node[shop][name]{bb};node[amenity~"^(pharmacy|bank|cafe|restaurant|fast_food|post_office|fuel|police|kindergarten|library|theatre|cinema)$"][name]{bb};);out body qt;'),open('out/dukkan.json','w'))
           PY
           python3 -u a.py 2>&1 | tee out/log.txt; ls -la out
       - name: gonder
         run: |
-          cd out && git init -q -b izmir-data3 && git config user.name gakmaps && git config user.email actions@github.com && git add -A && git commit -qm "izmir ulasim verisi"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" izmir-data3
+          cd out && git init -q -b izmir-data4 && git config user.name gakmaps && git config user.email actions@github.com && git add -A && git commit -qm "izmir sokak verisi"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" izmir-data4
