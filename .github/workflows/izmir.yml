@@ -11,68 +11,40 @@ concurrency:
 jobs:
   al:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 12
     steps:
-      - run: pip install -q pillow requests
+      - run: pip install -q pillow requests rasterio numpy
       - name: indir
         run: |
           mkdir -p out && cat > a.py <<'PY'
-          import requests,json,io,time,concurrent.futures as cf
+          import requests,zipfile,io,numpy as np,rasterio
+          from rasterio.warp import reproject,Resampling
+          from rasterio.transform import from_origin
           from PIL import Image
-          H={'User-Agent':'GakMaps/1.0 (gakmap.online; iletisim@gakweather.online)'}
-          def ov(q):
-              for i in range(8):
-                  for u in ('https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter'):
-                      try:
-                          r=requests.post(u,data={'data':q},headers=H,timeout=170)
-                          if r.ok: return r.json()['elements']
-                          print(u,r.status_code,r.text[-200:])
-                      except Exception as e: print(e)
-                  time.sleep(15)
-              return []
-          bb='(37.82,26.15,39.45,28.50)'
-          def osm():
-              N=[]
-              for f in ('node[natural=tree]','node[amenity=bench]','node[amenity=waste_basket]','node[highway=street_lamp]','node[highway=bus_stop]'):
-                  e=ov(f'[out:json][timeout:120];{f}{bb};out;'); print(f,len(e)); N+=e; time.sleep(4)
-              K={'bench':'b','waste_basket':'w','fountain':'f'}; P={k:[] for k in 'tblwfs'}
-              for e in N:
-                  t=e.get('tags',{}); p=[round(e['lon'],6),round(e['lat'],6)]
-                  if t.get('natural')=='tree':
-                      s=' '.join(t.get(k,'') for k in('species','genus','taxon','species:tr','leaf_type','type','species:en','name')).lower()
-                      p.append(1 if any(x in s for x in('palm','phoenix','washing','trachy')) else 2 if any(x in s for x in('pin','needle','cupress','selvi','çam','cedr')) else 0)
-                      P['t'].append(p)
-                  elif t.get('highway')=='street_lamp': P['l'].append(p)
-                  elif t.get('highway')=='bus_stop': P['s'].append(p)
-                  elif t.get('amenity') in K:
-                      d=t.get('direction'); 
-                      if d and d.isdigit(): p.append(int(d))
-                      P[K[t['amenity']]].append(p)
-              time.sleep(5); R=ov(f'[out:json][timeout:150];way[natural=tree_row]{bb};out geom;')
-              P['r']=[[[round(g['lon'],6),round(g['lat'],6)] for g in e['geometry']] for e in R]
-              time.sleep(5); A=ov(f'[out:json][timeout:150];(way[highway=pedestrian][area=yes]{bb};way[place=square]{bb};way["area:highway"~"footway|pedestrian"]{bb};way[man_made=pier]{bb};);out geom;')
-              P['a']=[[[round(g['lon'],6),round(g['lat'],6)] for g in e['geometry']] for e in A if len(e['geometry'])>3]
-              time.sleep(5); B=ov(f'[out:json][timeout:150];(way["building:colour"]{bb};way["roof:colour"]{bb};way["building:levels"]{bb};);out center tags;')
-              P['y']=[[round(e['center']['lon'],6),round(e['center']['lat'],6),t.get('building:levels',''),t.get('building:colour',''),t.get('roof:colour',''),t.get('roof:shape',''),t.get('height','')] for e in B for t in [e['tags']] if 'center' in e]
-              print({k:len(v) for k,v in P.items()}); json.dump(P,open('out/osm.json','w'),separators=(',',':'))
-          L=list(requests.get('https://api.polyhaven.com/assets?t=textures',headers=H,timeout=60).json())
-          open('out/list.txt','w').write('\n'.join(L))
-          W={'kaldirim':['concrete_pavers','concrete_pavers_02','pavement_03','pavement_02','concrete_tiles_02','brick_pavement_02'],'meydan':['large_square_pattern_01','grey_cartago_01','granite_tile','marble_mosaic_tiles','cobblestone_square','cobblestone_floor_08'],'asfalt':['asphalt_02'],'siva':['white_stucco','white_plaster_02','white_plaster_rough_01','white_plaster_02','beige_wall_001'],'cim':['grass_ground','leafy_grass','grass_path_2','aerial_grass_rock','forrest_ground_01'],'beton':['concrete_wall_008','concrete_wall_006','brushed_concrete']}
-          def tex(k):
-              for n in W[k]:
-                  if n not in L: continue
+          W,E,S,N,d=26.15,28.50,37.82,39.45,.001
+          w,h=round((E-W)/d),round((N-S)/d); tr=from_origin(W,N,d,d)
+          B='https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/'
+          def al(name,kind,rs):
+              for base in (B,B.replace('https://jeodpp.jrc.ec.europa.eu/ftp/','https://data.jrc.ec.europa.eu/ftp/')):
+                  u=f'{base}{kind}/{name}/V1-0/tiles/{name}_V1_0_R5_C21.zip'
                   try:
-                      f=requests.get('https://api.polyhaven.com/files/'+n,headers=H,timeout=60).json()
-                      for a,b in(('Diffuse','d'),('nor_gl','n')):
-                          u=f[a]['1k']['jpg']['url']; im=Image.open(io.BytesIO(requests.get(u,headers=H,timeout=90).content)).convert('RGB'); im.save(f'out/{k}_{b}.webp',quality=84 if b=='d' else 80,method=5)
-                      print(k,n); return k+' '+n
-                  except Exception as e: print(k,n,e)
-          with cf.ThreadPoolExecutor(8) as x:
-              o=x.submit(osm); T=list(x.map(tex,W)); o.result()
-          open('out/doku.txt','w').write('\n'.join(map(str,T)))
+                      r=requests.get(u,timeout=240,headers={'User-Agent':'GakMaps/1.0'}); print(u,r.status_code,len(r.content))
+                      if not r.ok: continue
+                      z=zipfile.ZipFile(io.BytesIO(r.content)); t=[n for n in z.namelist() if n.endswith('.tif')][0]; open('t.tif','wb').write(z.read(t))
+                      with rasterio.open('t.tif') as s:
+                          print(s.crs,s.res,s.bounds,s.nodata,s.dtypes); o=np.zeros((h,w),'float32'); reproject(rasterio.band(s,1),o,dst_transform=tr,dst_crs='EPSG:4326',resampling=rs,src_nodata=s.nodata,dst_nodata=0); return o
+                  except Exception as e: print(u,e)
+              return None
+          a=al('GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100','GHS_BUILT_H_GLOBE_R2023A',Resampling.bilinear)
+          if a is not None:
+              a=np.nan_to_num(a); a[a>200]=0
+              print('en yuksek',a.max(),'dolu',(a>1).mean())
+              for n,la,lo in (('Kordon',38.4305,27.1365),('Alsancak',38.438,27.143),('Bayrakli kule',38.4525,27.176),('Kadifekale',38.4135,27.146),('Esrefpasa',38.408,27.128),('Karsiyaka sahil',38.455,27.108),('Guzelyali',38.396,27.083),('Balcova',38.389,27.05),('Bornova',38.465,27.217),('Buca',38.386,27.175)):
+                  y,x=int((N-la)/d),int((lo-W)/d); print(n,np.round(a[y-1:y+2,x-1:x+2],1).tolist())
+              Image.fromarray(np.clip(np.round(a*4),0,255).astype('uint8')).save('out/yukseklik.png',optimize=True)
           PY
-          python3 a.py; ls -la out
+          python3 a.py | tee out/log.txt; ls -la out
       - name: gonder
         run: |
-          cd out && git init -q -b izmir-data && git config user.name gakmaps && git config user.email actions@github.com && git add -A && git commit -qm "izmir ayrinti verisi"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" izmir-data
+          cd out && git init -q -b izmir-data2 && git config user.name gakmaps && git config user.email actions@github.com && git add -A && git commit -qm "izmir bina yuksekligi"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" izmir-data2
