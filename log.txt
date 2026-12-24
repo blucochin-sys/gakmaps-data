@@ -1,0 +1,7 @@
+ray 464 overpass-api.de
+hat 46 overpass-api.de
+istasyon 1070 overpass-api.de
+vapur 22 overpass-api.de
+marka 218 overpass-api.de
+okul 499 overpass-api.de
+kule 704 overpass-api.de
