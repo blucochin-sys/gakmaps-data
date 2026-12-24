@@ -103,9 +103,12 @@ export class Water {
     if (!this.mesh || this.low) return; if (!this.rt) this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }); if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
     const c = this.cam, p = cam.position; c.position.set(p.x, 2 * this.y - p.y, p.z); const f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion); c.up.set(0, 1, 0); c.lookAt(p.x + f.x, 2 * this.y - (p.y + f.y), p.z + f.z); c.projectionMatrix.copy(cam.projectionMatrix); c.projectionMatrixInverse.copy(cam.projectionMatrixInverse); c.near = cam.near; c.far = cam.far; c.updateMatrixWorld(true); c.matrixWorldInverse.copy(c.matrixWorld).invert();
     this.u.uRM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
-    const v = hide.map(o => o.visible); hide.forEach(o => { o.visible = false; }); this.mesh.visible = false; this.pl.constant = -this.y + .05; const old = r.clippingPlanes; r.clippingPlanes = [this.pl]; const sh = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
-    r.setRenderTarget(this.rt); r.clear(); const ac = r.autoClear; r.autoClear = false; r.clippingPlanes = []; sky.envS.add(sky.dome); r.render(sky.envS, c); r.clippingPlanes = [this.pl]; r.render(scene, c); r.autoClear = ac;
-    r.clippingPlanes = old; r.shadowMap.autoUpdate = sh; r.setRenderTarget(null); this.mesh.visible = true; hide.forEach((o, i) => { o.visible = v[i]; }); this.u.uRf.value = this.rt.texture;
+    const v = hide.map(o => o.visible); hide.forEach(o => { o.visible = false; }); this.mesh.visible = false; const sh = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
+    r.setRenderTarget(this.rt); r.clear(); const ac = r.autoClear; r.autoClear = false; sky.envS.add(sky.dome); r.render(sky.envS, c);
+    /* su altını yakın düzlemi eğerek kes: kırpma düzlemi kullanmak bütün malzemeleri yeniden derletiyordu */
+    { const q = this.pl.normal.set(0, 1, 0) && this.pl; q.constant = -this.y + .05; q.applyMatrix4(c.matrixWorldInverse); const e = c.projectionMatrix.elements, k = new THREE.Vector4(q.normal.x, q.normal.y, q.normal.z, q.constant), v = new THREE.Vector4((Math.sign(k.x) + e[8]) / e[0], (Math.sign(k.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); k.multiplyScalar(2 / k.dot(v)); e[2] = k.x; e[6] = k.y; e[10] = k.z + 1; e[14] = k.w; }
+    r.render(scene, c); r.autoClear = ac;
+    r.shadowMap.autoUpdate = sh; r.setRenderTarget(null); this.mesh.visible = true; hide.forEach((o, i) => { o.visible = v[i]; }); this.u.uRf.value = this.rt.texture;
   }
 }
 
