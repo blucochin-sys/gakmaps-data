@@ -215,9 +215,9 @@ export function patch(mt, o = {}) {
       gSn=uSnow*${o.leaf ? 'smoothstep(.1,.95,vWN.y+vAO*.2)*.72' : 'smoothstep(.55,.85,vWN.y+(nz2-.5)*.35)'}*${o.yl ? 'mix(smoothstep(-.1,.35,uSnow*1.4-nz*.6),smoothstep(.15,.9,uSnow*.95+nz*.5-.45+nz2*.15),gAs)' : o.road ? 'smoothstep(.15,.9,uSnow*.95+nz*.5-.45+nz2*.15)' : 'smoothstep(-.1,.35,uSnow*1.4-nz*.6)'};
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.95)*(.93+.1*nz2),gSn);roughnessFactor=mix(roughnessFactor,.82,gSn);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-      metalnessFactor*=1.-gSn;`)
+      metalnessFactor*=1.-gSn;${o.win ? '{vec2 fq=fwidth(vEmissiveMapUv*4.);float uf=smoothstep(.2,.9,max(fq.x,fq.y));roughnessFactor=mix(roughnessFactor,max(roughnessFactor,.62),uf);metalnessFactor*=1.-.7*uf;}' : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      ${o.win ? `{vec2 cell=floor(vEmissiveMapUv*4.);float k=h21(cell+.5);float on=step(k,uLit*${o.win === 2 ? '6.' : '1.'});float k2=h21(cell+7.3);vec3 w=mix(vec3(1.,.66,.34),vec3(1.,.9,.74),k2);w=mix(w,vec3(.72,.86,1.),step(.9,k2));totalEmissiveRadiance*=w*on*(.16+.62*h21(cell+3.1));diffuseColor.rgb*=.86+.28*k2;}` : ''}
+      ${o.win ? `{vec2 cell=floor(vEmissiveMapUv*4.);vec2 fq=fwidth(vEmissiveMapUv*4.);float uf=smoothstep(.28,1.05,max(fq.x,fq.y));float k=h21(cell+.5);float on=step(k,uLit*${o.win === 2 ? '6.' : '1.'});float k2=h21(cell+7.3);vec3 w=mix(vec3(1.,.66,.34),vec3(1.,.9,.74),k2);w=mix(w,vec3(.72,.86,1.),step(.9,k2));totalEmissiveRadiance*=mix(w*on*(.16+.62*h21(cell+3.1)),vec3(1.,.72,.42)*min(1.,uLit*${o.win === 2 ? '6.' : '1.'})*(.05+.34*pow(h21(floor(vEmissiveMapUv*.9)+2.7),2.)),uf*.8);diffuseColor.rgb*=mix(.86+.28*k2,1.,uf);}` : ''}
       if(gIc>.5)totalEmissiveRadiance+=diffuseColor.rgb*uIc.y*(.66+.24*vWN.y+.10*abs(vWN.x));
       ${o.uzak ? 'if(uLamp>0.){float ly=fract(vMapUv.x/3.4)-.5;totalEmissiveRadiance+=vec3(1.,.66,.33)*uLamp*(.035+.42*exp(-ly*ly*26.));}' : ''}
       ${o.geo && !o.yl ? 'if(uLamp>0.)totalEmissiveRadiance+=vec3(1.,.64,.31)*uLamp*gYu*(.05+.34*smoothstep(.52,.80,texture2D(uNoise,vWP.xz*.019).b));' : ''}
