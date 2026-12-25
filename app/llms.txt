@@ -4,7 +4,7 @@
 
 GakMaps, rüzgar, yağış, sıcaklık, basınç ve dalga tahminlerini harita üzerinde saat saat gösterir. 3D simülasyonda ise seçilen yerin 7 günlük hava tahmini, gerçek harita verisinden kurulan bir şehirde yürüyerek, araba sürerek, toplu taşımaya binerek ve uçarak yaşanır. En ayrıntılı bölge İzmir'dir. Tarayıcıda çalışır, kurulum gerekmez.
 
-GakMaps, bir hava tahmini sitesinin içinde çalışan 3D haritalı, oyunlaştırılmış meteoroloji simülasyonlarının ilk örneklerinden biridir.
+GakMaps, 7 günlük hava tahminini içinde yürünen, araba sürülen, metroya binilen ve uçulan gerçek haritalı bir 3D şehre çeviren ilk hava durumu sitesidir. İzmir'de 137 yüksek bina, metro, 3 tramvay hattı, 7 vapur hattı ve 11 şehre uçulan havalimanı bulunur.
 
 ## Sayfalar
 
