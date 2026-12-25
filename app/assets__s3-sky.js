@@ -20,7 +20,7 @@ vec4 sky(vec3 d,int N,float dith){
     float k=clamp(lit*(.45+.75*h)+.12*h,0.,1.);k*=mix(1.,.55,uDark);vec3 cc=mix(uCd,uCl,k);float m2=textureLod(uNz,p.xz*.00021+vec2(uTime*uSpd*.00021,0.),0.).r*.6+textureLod(uN3,vec3(p.x,h*900.,p.z)*.0009,0.).r*.55;cc*=mix(1.,.38+1.12*smoothstep(.22,.92,m2),.35+.6*uDark);cc+=uSunC*uSunV*pow(ms,9.)*lit*.8;cc+=vec3(.75,.82,1.)*uFl*pow(max(dot(d,uFlD),0.),7.)*(1.3-h);
     float al=1.-exp(-a*st*.020);L+=tr*al*cc;tr*=1.-al;}t+=st;}
   float far=smoothstep(.0,.13,d.y);tr=mix(1.-(1.-tr)*.72,tr,far);L=mix(L*.72+0.*uHor,L,far);c=c*tr+L;op*=tr*tr;c=mix(mix(c,uHor,.75),c,smoothstep(-.01,.10,d.y));}
- if(uBank>.01){float az=atan(d.x,-d.z);vec2 q=vec2(az*.55+uTime*uSpd*.00001,d.y*1.25);float n=textureLod(uNz,q*vec2(1.,.9)+vec2(uTime*.0009,0.),0.).r,g=textureLod(uNz,q*2.7+vec2(uTime*.0014,.3),0.).g,f=textureLod(uNz,q*8.3,0.).b;float H=(.10+.23*uBank)*(.7+.65*n);float e=d.y-H+(g-.5)*.10+(f-.5)*.022;float a=smoothstep(.05,-.035,e)*min(1.,uBank*1.35);
+ if(uBank>.01){float az=atan(d.x,-d.z);vec2 q=vec2(az*.15915494,d.y*1.25);float kz=uTime*uSpd*.00001;/* tam tur sayıları: ufuk çevresinde dikiş kalmaz */float n=textureLod(uNz,vec2(q.x*3.+kz+uTime*.0009,q.y*.9),0.).r,g=textureLod(uNz,vec2(q.x*9.+kz*2.7+uTime*.0014,q.y*2.7+.3),0.).g,f=textureLod(uNz,vec2(q.x*28.+kz*8.3,q.y*8.3),0.).b;float H=(.10+.23*uBank)*(.7+.65*n);float e=d.y-H+(g-.5)*.10+(f-.5)*.022;float a=smoothstep(.05,-.035,e)*min(1.,uBank*1.35);
    float shade=clamp((g*.75+f*.35-.45)*1.5+smoothstep(-.09,.03,e)*.55,0.,1.);vec3 bc=mix(uCd*.10,uCd*.78,shade*shade);bc=mix(vec3(.0035,.0042,.006)*(1.+2.*(1.-uStar)),bc,smoothstep(.0,.17,d.y));bc+=vec3(.6,.7,1.)*uFl*pow(max(dot(d,uFlD),0.),16.)*(.35+g);c=mix(c,bc,a);op*=1.-a;}
  if(d.y<0.)c=mix(mix(uHor,c,.35)*(1.-uBank*.9),uGnd,smoothstep(0.,-.09,d.y));
  return vec4(c,op);}`;
@@ -40,7 +40,7 @@ export class Sky {
   }
   render(r, cam, w, h) {
     if (!this.rt) this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false }); if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
-    this.u.uInv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); this.u.uEye.value.setFromMatrixPosition(cam.matrixWorld);
+    /* yalnız yön gerekir: kamera konumu katılırsa başlangıçtan uzaklaştıkça sayı hassasiyeti düşer, gökyüzü titrer ve parçalanır */ this.u.uInv.value.copy(cam.matrixWorld).setPosition(0, 0, 0).multiply(cam.projectionMatrixInverse); this.u.uEye.value.set(0, 0, 0);
     r.setRenderTarget(this.rt); r.render(this.qs, this.qc); r.setRenderTarget(null);
   }
 }
