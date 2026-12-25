@@ -1,6 +1,6 @@
 /* GakMaps: gezilebilen alışveriş merkezi içi. İki kat, yürüyen merdiven, mağazalar, cam çatı. Çizimler ve mağaza adları özgündür. */
 import * as THREE from './s3-three.js';
-import { K, U, rng, clamp, lerp, DLM } from './s3-mat.js';
+import { K, U, rng, clamp, lerp, DLM, tick } from './s3-mat.js';
 import { levha, sigdir, duzlem, Duran, kur, kaplar, at } from './s3-ulasim.js';
 /* salon tamamlanana kadar içeri girilmez */ const ACIK = false;
 const W1 = [1, 1, 1], KY = 5.2, HW = 15, KR = 8.4;
@@ -27,7 +27,7 @@ export class Avm {
       tasi: (q, dt) => { const [u, d] = this.yer(p, q.x, q.z), a = Math.abs(Math.abs(u) - 1.2); if (a < .7 && d > E + .1 && d < U9 - .2) { const k = .6 * dt * (u < 0 ? 1 : -1); q.x -= p.nx * k; q.z -= p.nz * k; } } };
   }
   async kur(p) {
-    this.mes = 1; try { if (this.G) { at(this.G); this.G = null; } this.acik = p; const w = this.w, D = p.D, G = new THREE.Group(), B = kaplar(), a = B.mat, k = B.krom, r = rng(Math.abs(p.x * 3 + p.z) | 0), bz = K('#f3f1ec'), gr = K('#d9d5cc'), LV = new Map(); let t = performance.now(); const ara = async () => { if (performance.now() - t > 4 * DLM.k) { await new Promise(f => setTimeout(f, 0)); t = performance.now(); } return w.dead; }; const lv = (m, q) => (LV.get(m) || LV.set(m, []).get(m)).push(q);
+    this.mes = 1; try { if (this.G) { at(this.G); this.G = null; } this.acik = p; const w = this.w, D = p.D, G = new THREE.Group(), B = kaplar(), a = B.mat, k = B.krom, r = rng(Math.abs(p.x * 3 + p.z) | 0), bz = K('#f3f1ec'), gr = K('#d9d5cc'), LV = new Map(); let t = performance.now(); const ara = async () => { if (performance.now() - t > 4 * DLM.k) { await tick(); t = performance.now(); } return w.dead; }; const lv = (m, q) => (LV.get(m) || LV.set(m, []).get(m)).push(q);
       /* yerel çizim: x = u, z = derinlik (grup ters çevrilir) */ this.eL = 12.4; this.e0 = Math.round(D * .28); const E = this.e0, UE = E + this.eL, n = Math.floor((D - 3) / 8), adlar = AD.slice().sort(() => r() - .5); this.sut = []; this.bn = [E - 6, UE + 13].filter(v => v > 10 && v < D - 9);
       for (let i = 0; i < D / 4; i++) for (let j = -2; j < 2; j++) { const z0 = i * D / Math.ceil(D / 4), z1 = z0 + D / Math.ceil(D / 4), x0 = j * 4.3, x1 = x0 + 4.3; if (z1 > D + .1) continue; B.fay.quad([x0, 0, z1], [x1, 0, z1], [x1, 0, z0], [x0, 0, z0], bz, [0, 0, 1.1, 1]); }
       /* üst kat döşemesi: iki yan, köprü ve uçlar */ const dos = (x0, x1, z0, z1) => { a.box((x0 + x1) / 2, KY - .42, (z0 + z1) / 2, x1 - x0, .4, z1 - z0, K('#e9e6df')); B.fay.quad([x0, KY, z1], [x1, KY, z1], [x1, KY, z0], [x0, KY, z0], bz, [0, 0, (x1 - x0) / 4, (z1 - z0) / 4]); }; for (const s of [1, -1]) dos(Math.min(s * 4.2, s * KR), Math.max(s * 4.2, s * KR), .1, D - .4); dos(-4.2, 4.2, .1, 5.6); dos(-4.2, 4.2, UE, UE + 6); dos(-4.2, 4.2, D - 7.2, D - .4);

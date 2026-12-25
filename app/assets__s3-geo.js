@@ -4,7 +4,7 @@
 import * as THREE from './s3-three.js';
 import { Uzak } from './s3-uzak.js';
 import { Pier } from './s3-pier.js';
-import { Buf, K, FAC, U, rng, hs, clamp, lerp, smooth, rot, patch, gn, DLM } from './s3-mat.js';
+import { Buf, K, FAC, U, rng, hs, clamp, lerp, smooth, rot, patch, gn, DLM, tick } from './s3-mat.js';
 import { W1, pick, mosque, church, carGeo, CARC } from './s3-parts.js';
 import { LM } from './s3-lm.js';
 import { tufts } from './s3-world.js';
@@ -15,9 +15,8 @@ import { saatKulesi } from './s3-ozel.js';
 
 const EQ = 40075016.68557849, DEM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/', SAT = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/';
 const mercX = lon => (lon + 180) / 360, mercY = lat => { const s = Math.sin(lat * Math.PI / 180); return .5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
-const tick = () => new Promise(r => setTimeout(r, 0));
 /* uzun işi kareler arasına böler */
-export const dilimle = async (g, ms = 4) => { let t = performance.now(), r; while (!(r = g.next()).done) if (performance.now() - t > ms) { await tick(); t = performance.now(); } return r.value; };
+export const dilimle = async (g, ms = 4) => { await tick(); let t = performance.now(), r; while (!(r = g.next()).done) if (performance.now() - t > ms * Math.max(.6, DLM.k)) { await tick(); t = performance.now(); } return r.value; };
 export const adim = (g, ms) => { const t = performance.now(); do { if (g.next().done) return true; } while (performance.now() - t < ms * DLM.k); return false; };
 
 /* tek kayıtta birleşmiş binlerce binayı dış halkalardan bölerek küçük parçalar verir: tek seferde boyamak tarayıcıyı saniyelerce kilitliyordu */

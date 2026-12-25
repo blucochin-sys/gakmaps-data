@@ -13,7 +13,12 @@ export const WAV = `const float WA[5]=float[5](.38,.25,.16,.09,.26);const vec3 W
 vec3 wav5(vec2 p,float D,float nv,float own){vec3 r=vec3(0.);float fp=D*.0011/max(nv,.06);for(int i=0;i<5;i++){float L=uWl*WD[i].z;float k=6.2832/L;float w=(own>.5?1.-smoothstep(.55,.16,D*.055/L):1.)*(1.-smoothstep(.12,.5,fp/L));if(w<=0.)continue;float a=uWv*.625*WA[i]*w;float f=k*dot(WD[i].xy,p)-sqrt(9.81*k)*uT+float(i)*2.1;r.xy+=WD[i].xy*k*a*sin(f);r.z+=WA[i]*w*cos(f);}return r;}
 `;
 /* dilim: kare başına düşen inşa süresi çarpanı; yüksek kare hızı hedefinde küçülür */
-export const DLM = { k: 1 };
+export const DLM = { k: 1, b: 30 };
+/* arka plan işleri tek sıradan geçer: kaç iş birden yürürse yürüsün, bir karede hepsinin toplamı DLM.b milisaniyeyi aşmaz */
+const SR = [], SK = new MessageChannel(); let srT = 0, srA = 0, srB = 0, srK = 0;
+const srBas = () => { if (!srB && SR.length) { srB = 1; SK.port2.postMessage(0); } }, srKare = () => { if (srK) return; srK = 1; const f = () => { if (!srK) return; srK = 0; clearTimeout(z); srT = 0; srBas(); }, z = setTimeout(f, 60); requestAnimationFrame(f); };
+SK.port1.onmessage = () => { srB = 0; if (srA) { srT += performance.now() - srA; srA = 0; } if (!SR.length) return; srKare(); if (srT >= DLM.b) return; srA = performance.now(); SR.shift()(); srB = 1; SK.port2.postMessage(0); };
+export const tick = () => new Promise(f => { SR.push(f); srBas(); });
 export const U = {
   uWv: { value: 0 }, uWl: { value: 60 }, tGl: { value: (() => { const t = new THREE.DataTexture(new Uint16Array([0, 15360, 0, 15360]), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType); t.needsUpdate = true; return t; })() }, uGl: { value: new THREE.Vector4(0, 0, 1, 0) }, uBul: { value: new THREE.Vector4(0, .5, 0, 0) }, uIc: { value: new THREE.Vector2(0, 0) }, uIk: { value: new THREE.Vector4(0, 0, 1, 0) }, uIs: { value: new THREE.Vector2(1, 1) }, uDel: { value: new THREE.Vector4(1e8, 0, 1, 0) }, uDs: { value: new THREE.Vector2(0, 0) },
   uT: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uWind: { value: .2 }, uNight: { value: 0 }, uLit: { value: .1 }, uRip: { value: 0 },

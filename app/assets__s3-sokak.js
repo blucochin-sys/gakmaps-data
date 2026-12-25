@@ -1,6 +1,6 @@
 /* GakMaps: sokak ayrıntısı. Geçit, trafik ışığı, otobüs durağı ve dükkân yerleri © OpenStreetMap katkıcıları; çizimler özgün, tabelalarda yalnız dükkân türü yazar. */
 import * as THREE from './s3-three.js';
-import { Buf, K, U, rng, clamp, lerp, DLM } from './s3-mat.js';
+import { Buf, K, U, rng, clamp, lerp, DLM, tick } from './s3-mat.js';
 import { levha, sigdir, duzlem, Duran, kaplar, kur, at, mlz } from './s3-ulasim.js';
 import { MARKA } from './s3-yemek.js';
 const W1 = [1, 1, 1], B0 = 96, icinde = (x, z, r) => { let on = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) on = !on; } return on; };
@@ -20,7 +20,7 @@ export class Sokak {
   }
   sil(o) { at(o.g); if (o.l) this.isik = this.isik.filter(q => q !== o.l); }
   async hucre(b) {
-    const w = this.w, G = new THREE.Group(), B = kaplar(), cz = new Buf(), IS = [new Buf(), new Buf(), new Buf()], r = rng(b.i * 7349 + b.j * 9157), LV = new Map(), kisi = []; let sn = performance.now(); const ara = async () => { if (performance.now() - sn > 3.5 * DLM.k) { await new Promise(f => setTimeout(f, 0)); sn = performance.now(); } return w.dead; }; const lv = (m, p) => (LV.get(m) || LV.set(m, []).get(m)).push(p), ic = (x, z) => x >= b.i * B0 && x < (b.i + 1) * B0 && z >= b.j * B0 && z < (b.j + 1) * B0; const dolu = [];
+    const w = this.w, G = new THREE.Group(), B = kaplar(), cz = new Buf(), IS = [new Buf(), new Buf(), new Buf()], r = rng(b.i * 7349 + b.j * 9157), LV = new Map(), kisi = []; let sn = performance.now(); const ara = async () => { if (performance.now() - sn > 3.5 * DLM.k) { await tick(); sn = performance.now(); } return w.dead; }; const lv = (m, p) => (LV.get(m) || LV.set(m, []).get(m)).push(p), ic = (x, z) => x >= b.i * B0 && x < (b.i + 1) * B0 && z >= b.j * B0 && z < (b.j + 1) * B0; const dolu = [];
     const bos = (x, z, R) => !dolu.some(d => Math.hypot(d[0] - x, d[1] - z) < d[2] + R) && w.yd(x, z) > .18 + R * .5 && !w.hit(x, z, w.h(x, z) + .5, R) && !(w.ocean(x, z) > .2);
     const kv = this.kavsak(b, ic); if (await ara()) return null;
     for (const [tip, x, z, o] of [...this.H.get(b.k) || [], ...kv]) { if (await ara()) return null;

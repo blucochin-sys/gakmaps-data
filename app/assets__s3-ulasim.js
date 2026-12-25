@@ -1,6 +1,6 @@
 /* GakMaps: raylı sistem ve vapur. Hat ve durak konumları © OpenStreetMap katkıcıları; araçlar, istasyonlar ve sefer düzeni özgün çizimdir. */
 import * as THREE from './s3-three.js';
-import { Buf, K, U, rng, clamp, lerp, smooth, patch, DLM } from './s3-mat.js';
+import { Buf, K, U, rng, clamp, lerp, smooth, patch, DLM, tick } from './s3-mat.js';
 import { MARKA } from './s3-yemek.js';
 const W1 = [1, 1, 1], url = f => new URL(f, import.meta.url).href;
 
@@ -199,7 +199,7 @@ export class Ulasim {
   }
   /* ---------------- yer altı istasyonu: peron katı, yürüyen merdivenler, iki uçta gişe (bilet) holü ---------------- */
   async salon(q) {
-    const B = kaplar(), a = B.mat, L = 65, PW = 4.95, DW = 8.75, H = YH, U1 = YU, kr = K('#ece9e1'), gr = K('#b7b5af'), r = rng(q.ad.length * 977 + q.ad.charCodeAt(0)), tema = K(['#0fa3b1', '#d0643a', '#2f7a5a', '#b8862c', '#5a5fa8', '#a83f52'][r() * 6 | 0]), G = new THREE.Group(), kM = this.w.iz?.kisi?.M; let sn = performance.now(); const ara = async () => { if (performance.now() - sn > 5 * DLM.k) { await new Promise(f => setTimeout(f, 0)); sn = performance.now(); } return this.w.dead; }; const LV = [], lv = (m, p) => LV.push([m, p]), dur = [], hx = '#' + new THREE.Color(...tema).getHexString();
+    const B = kaplar(), a = B.mat, L = 65, PW = 4.95, DW = 8.75, H = YH, U1 = YU, kr = K('#ece9e1'), gr = K('#b7b5af'), r = rng(q.ad.length * 977 + q.ad.charCodeAt(0)), tema = K(['#0fa3b1', '#d0643a', '#2f7a5a', '#b8862c', '#5a5fa8', '#a83f52'][r() * 6 | 0]), G = new THREE.Group(), kM = this.w.iz?.kisi?.M; let sn = performance.now(); const ara = async () => { if (performance.now() - sn > 5 * DLM.k) { await tick(); sn = performance.now(); } return this.w.dead; }; const LV = [], lv = (m, p) => LV.push([m, p]), dur = [], hx = '#' + new THREE.Color(...tema).getHexString();
     /* peron döşemesi */ for (let i = 0; i < 65; i++) for (let j = 0; j < 5; j++) { const X = -L + 1 + i * 2, z = -PW + PW * .2 + j * PW * .4, v = .92 + r() * .1; B.fay.quad([X - 1, 0, z + PW * .2], [X + 1, 0, z + PW * .2], [X + 1, 0, z - PW * .2], [X - 1, 0, z - PW * .2], [gr[0] * v, gr[1] * v, gr[2] * v]); } if (await ara()) return null;
     for (const s of [1, -1]) { a.box(0, .001, s * (PW - .12), 2 * L, .012, .24, K('#f2f2ee')); a.box(0, .001, s * (PW - .62), 2 * L, .014, .34, K('#e2b714')); for (let i = 0; i < 160; i++) a.box(-L + .4 + i * .81, .014, s * (PW - .62), .5, .008, .05, K('#c69c0c')); s > 0 ? a.quad([-L, -1.35, PW], [L, -1.35, PW], [L, 0, PW], [-L, 0, PW], [.33, .33, .34]) : a.quad([L, -1.35, -PW], [-L, -1.35, -PW], [-L, 0, -PW], [L, 0, -PW], [.33, .33, .34]);
       /* ray yatağı */ a.quad([-L, -1.33, s > 0 ? DW : -PW], [L, -1.33, s > 0 ? DW : -PW], [L, -1.33, s > 0 ? PW : -DW], [-L, -1.33, s > 0 ? PW : -DW], [.15, .145, .14]); const zr = s * 6.62; for (const e of [-.74, .74]) a.box(0, -1.2, zr + e, 2 * L, .15, .07, [.5, .52, .54]); for (let i = 0; i < 100; i++) a.box(-L + .65 + i * 1.3, -1.33, zr, .26, .12, 2.4, [.24, .23, .22]); a.box(0, -1.2, zr + s * 1.4, 2 * L, .2, .12, [.6, .5, .12]);
