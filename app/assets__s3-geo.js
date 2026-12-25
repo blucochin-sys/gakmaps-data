@@ -325,7 +325,7 @@ export class GeoWorld {
   /* yönlü kutu (OBB) çarpışması: ayırıcı eksen sınaması; en kısa itme yönünü döndürür */
   carp(x, z, ry, L = 2.15, W = .9, y = null) {
     const c = Math.cos(ry), s = -Math.sin(ry); let best = null; const dene = (o, tip) => { const dx = o.x - x, dz = o.z - z; if (dx * dx + dz * dz > 30) return; const c2 = Math.cos(o.ry), s2 = -Math.sin(o.ry), L2 = 2.12, W2 = .88; let m = 1e9, nx = 0, nz = 0; for (const [ax, az] of [[c, s], [-s, c], [c2, s2], [-s2, c2]]) { const r = L * Math.abs(c * ax + s * az) + W * Math.abs(-s * ax + c * az) + L2 * Math.abs(c2 * ax + s2 * az) + W2 * Math.abs(-s2 * ax + c2 * az), d = dx * ax + dz * az, k = r - Math.abs(d); if (k <= 0) return; if (k < m) { m = k; const g = d > 0 ? -1 : 1; nx = ax * g; nz = az * g; } } if (!best || m > best.m) best = { m, nx, nz, o, tip }; };
-    if (this.props?.kutu) for (const o of this.props.kutu) dene(o, 'park'); if (this.traffic) for (const o of this.traffic.c) if (o.x != null && o.w && (y == null || Math.abs((o.yy ?? y) - y) < 2.5)) dene(o, 'trafik'); return best;
+    if (this.props?.kutu) for (const o of this.props.kutu) if (y == null || o.a?.[1] == null || Math.abs(o.a[1] - y) < 2.5) dene(o, 'park'); if (this.traffic) for (const o of this.traffic.c) if (o.x != null && o.w && (y == null || Math.abs((o.yy ?? y) - y) < 2.5)) dene(o, 'trafik'); return best;
   }
   /* köprü dahil taşıt yüzeyi: tur 0 asfalt, 1 kaldırım/taş, 2 toprak/çim */
   road(x, z, y) {
