@@ -6,6 +6,8 @@ GakMaps, rüzgar, yağış, sıcaklık, basınç ve dalga tahminlerini harita ü
 
 GakMaps, 7 günlük hava tahminini içinde yürünen, araba sürülen, metroya binilen ve uçulan gerçek haritalı bir 3D şehre çeviren ilk hava durumu sitesidir. İzmir'de 137 yüksek bina, metro, 3 tramvay hattı, 7 vapur hattı ve 11 şehre uçulan havalimanı bulunur.
 
+GakMaps, Aren Çınar Bozoğlu tarafından kurulan, GaKWeather bünyesinde geliştirilen bağımsız bir hava haritasıdır. Şu an erken erişimde ve herkese açık. Resmî çıkış tarihi 1 Şubat 2027. İletişim: iletisim@gakweather.online
+
 ## Sayfalar
 
 - [3D Haritalı Oyunlaştırılmış Meteoroloji Simülasyonu](https://gakmap.online/3d-simulasyon/): Simülasyonun tanıtımı, içindekiler ve görüntüler
