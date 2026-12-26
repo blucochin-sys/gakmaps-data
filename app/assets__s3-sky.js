@@ -88,6 +88,8 @@ export class Post {
   hazirla(r) {
     return this.hzr ??= (async () => { const t0 = r.getRenderTarget(), G = (...L) => { const s = new THREE.Scene(); for (const m of L) s.add(new THREE.Mesh(this.m.geometry, m)); return s; }, P = []; try { r.setRenderTarget(this.ch[0][0]); P.push(r.compileAsync(G(this.aoM, this.aoB, this.huz, this.lgM, this.bl9), this.c)); r.setRenderTarget(null); P.push(r.compileAsync(G(this.finH), this.c)); } finally { r.setRenderTarget(t0); } await Promise.race([Promise.all(P), new Promise(f => setTimeout(f, 12000))]); })().catch(e => console.warn('hdr derleme', e)).then(() => { this.hzT = 1; });
   }
+  /* temel geçişler de ilk kareden önce derlenir */
+  temel(r) { const t0 = r.getRenderTarget(), G = (...L) => { const s = new THREE.Scene(); for (const m of L) s.add(new THREE.Mesh(this.m.geometry, m)); return s; }, P = []; try { r.setRenderTarget(this.rt); P.push(r.compileAsync(G(this.bg, this.down, this.up), this.c)); r.setRenderTarget(null); P.push(r.compileAsync(G(this.fin), this.c)); } catch (e) { console.warn('geçiş derleme', e); } finally { r.setRenderTarget(t0); } return Promise.all(P).catch(() => {}); }
   pass(r, m, t) { this.m.material = m; r.setRenderTarget(t); r.render(this.s, this.c); }
   finish(r, cam, sun) {
     let src = this.rt.texture, w = this.w, h = this.h; const n = this.ch.length;
