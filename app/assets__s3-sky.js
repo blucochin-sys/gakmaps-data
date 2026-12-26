@@ -84,6 +84,10 @@ export class Post {
   }
   size(w, h, samples) { this.dispose(); this.w = w; this.h = h; this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples }); if (this.hdr) { const T = (q, t = THREE.HalfFloatType) => new THREE.WebGLRenderTarget(Math.max(2, w / q | 0), Math.max(2, h / q | 0), { type: t, depthBuffer: false }); this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); const B = THREE.UnsignedByteType; this.hT = [T(2, B), T(2, B), T(4), T(8), T(8)]; } let a = w, b = h; this.ch = []; for (let i = 0; i < 6; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); const o = { type: THREE.HalfFloatType, depthBuffer: false }; this.ch.push([new THREE.WebGLRenderTarget(a, b, o), new THREE.WebGLRenderTarget(a, b, o)]); } }
   dispose() { this.rt?.depthTexture?.dispose(); this.rt?.dispose(); for (const t of this.hT || []) t.dispose(); this.hT = null; for (const [a, b] of this.ch) { a.dispose(); b.dispose(); } this.ch = []; }
+  /* Ultra HDR gölgelendiricileri açılmadan önce arka planda derlenir: düğmeye basınca görüntü donmaz */
+  hazirla(r) {
+    return this.hzr ??= (async () => { const t0 = r.getRenderTarget(), G = (...L) => { const s = new THREE.Scene(); for (const m of L) s.add(new THREE.Mesh(this.m.geometry, m)); return s; }, P = []; try { r.setRenderTarget(this.ch[0][0]); P.push(r.compileAsync(G(this.aoM, this.aoB, this.huz, this.lgM, this.bl9), this.c)); r.setRenderTarget(null); P.push(r.compileAsync(G(this.finH), this.c)); } finally { r.setRenderTarget(t0); } await Promise.race([Promise.all(P), new Promise(f => setTimeout(f, 12000))]); })().catch(e => console.warn('hdr derleme', e)).then(() => { this.hzT = 1; });
+  }
   pass(r, m, t) { this.m.material = m; r.setRenderTarget(t); r.render(this.s, this.c); }
   finish(r, cam, sun) {
     let src = this.rt.texture, w = this.w, h = this.h; const n = this.ch.length;
