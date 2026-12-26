@@ -1,0 +1,69 @@
+{
+ "dataset": "data",
+ "attrs": {
+  "long_name": "b'0-255 Brightness Temperature'",
+  "type": "b'VISR'",
+  "coordinates": "b'lon lat'",
+  "_FillValue": [
+   -9999.0
+  ],
+  "units": "b'K'",
+  "DIMENSION_LIST": [
+   "[<HDF5 object reference>]",
+   "[<HDF5 object reference>]",
+   "[<HDF5 object reference>]"
+  ]
+ },
+ "global": {
+  "Conventions": "b'CF-1.8'",
+  "Satellite_Sensor": "b'DERIVED DATA'",
+  "history": "b'Thu Dec 17 17:33:45 2026: ncks -d xc,0,4998 tempo.nc out.nc\\nv3r0'",
+  "production_site": "b'NCCF'",
+  "production_environment": "b'prod'",
+  "cdm_data_type": "b'Grid'",
+  "creator_email": "b'Ken.Pryor@noaa.gov'",
+  "creator_name": "b'Ken Pryor, STAR science lead'",
+  "geospatial_lat_units": "b'degrees_north'",
+  "geospatial_lon_units": "b'degrees_east'",
+  "project": "b'NESDIS Common Cloud Framework'",
+  "publisher_email": "b'espcoperations@noaa.gov'",
+  "time_coverage_start": "b'2026-12-17T17:00:00Z'",
+  "time_coverage_end": "b'2026-12-17T17:09:59Z'",
+  "date_created": "b'2026-12-17T17:33:45Z'",
+  "publisher_url": "b'http://www.ospo.noaa.gov'",
+  "metadata_link": "b'GLOBCOMPLIR_v3r0_blend_s202612171700000_e202612171709599_c202612171733452.nc'",
+  "naming_authority": "b'gov.noaa.nesdis.ospo.'",
+  "publisher_name": "b'DOC/NOAA/NESDIS/OSPO > Office of Satellite and Product Operations, NESDIS, NOAA, U.S. Department of Commerce.'",
+  "institution": "b'DOC/NOAA/NESDIS/OSPO > Office of Satellite and Product Operations, NESDIS, NOAA, U.S. Department of Commerce.'",
+  "standard_name_vocabulary": "b'CF Standard Name Table (version v78, 21 September 2021)'",
+  "processing_level": "b'Level 3'",
+  "title": "b'GLOBCOMPLIR'",
+  "summary": "b'longwave infrared'",
+  "id": "b'1807d2d2-56b4-4c36-8a4f-8746a8eeacc7'",
+  "creator_url": "b'https://www.ospo.noaa.gov/Products/imagery/gmgsi/'",
+  "keywords": "b'Global Mosaic of Geostationary Satellite Imagery'",
+  "NCO": "b'netCDF Operators version 4.7.5 (Homepage = http://nco.sf.net, Code = http://github.com/nco/nco)'",
+  "instrument": "b'GOES-ABI,MSG-SEVIRI,Himawari-AHI'",
+  "geospatial_lat_resolution": [
+   0.0722000002861023
+  ],
+  "geospatial_lon_resolution": [
+   0.0722000002861023
+  ],
+  "geospatial_lat_max": [
+   72.71540069580078
+  ],
+  "geospatial_lat_min": [
+   -72.73680114746094
+  ],
+  "geospatial_lon_max": [
+   180.0
+  ],
+  "geospatial_lon_min": [
+   -179.92799377441406
+  ],
+  "platform": "b'Meteosat9,G19,Meteosat10,H-9,G18'",
+  "source": "b'LIR/H-000-MSG2__-MSG2_IODC___-IR_108___-000001___-202612171645-C_,LIR/H-000-MSG2__-MSG2_IODC___-IR_108___-000001___-202612171700-C_,LIR/H-000-MSG2__-MSG2_IODC___-IR_108___-000002___-202612171645-C_,LIR/H-000-MSG2__-MSG2_IODC___-IR_108___-000002___-202612171700-C_,LIR/H-000-MSG2__-MSG2_IODC___-IR_108___-000003___-202612171645-C_,LIR/H-000-MSG2__-MSG2_IODC___-IR_108___-000003___-202612171700-C_,LIR/H-000-MSG2__-MSG2_IODC___-IR_108___-000004___-202612171645-C_,LIR/H-000-MSG2__-MSG2_IODC___-IR_108___-000004___-202612171700-C_,LIR/H-000-MSG2__-MSG2_IODC___-IR_108___-000005___-202612171645-C_,LIR/H-000-MSG2__-MSG2_IODC___-IR_108___-000005___-202612171700-C_,LIR/H-000-MSG2__-MSG2_IODC___-IR_108___-000006___-202612171645-C_,LIR/H-000-MSG2__-MSG2_IODC___-IR_108___-000006___-202612171700-C_,LIR/H-000-MSG2__-MSG2_IODC___-IR_108___-000007___-202612171645-C_,LIR/H-000-MSG2__-MSG2_IODC___-IR_108___-000007___-202612171700-C_,LIR/H-000-MSG2__-MSG2_IODC___-IR_108___-000008___-202612171645-C_,LIR/H-000-MSG2__-MSG2_IODC___-IR_108___-000008___-202612171700-C_,LIR/H-000-MSG2__-MSG2_IODC___-_________-PRO______-202612171645-__,LIR/H-000-MSG2__-MSG2_IODC___-_________-PRO______-202612171700-__,LIR/H-000-MSG3__-MSG3________-IR_108___-000001___-202612171645-C_,LIR/H-000-MSG3__-MSG3________-IR_108___-000001___-202612171700-C_,LIR/H-000-MSG3__-MSG3________-IR_108___-000002___-202612171645-C_,LIR/H-000-MSG3__-MSG3________-IR_108___-000002___-202612171700-C_,LIR/H-000-MSG3__-MSG3________-IR_108___-000003___-202612171645-C_,LIR/H-000-MSG3__-MSG3________-IR_108___-000003___-202612171700-C_,LIR/H-000-MSG3__-MSG3________-IR_108___-000004___-202612171645-C_,LIR/H-000-MSG3__-MSG3________-IR_108___-000004___-202612171700-C_,LIR/H-000-MSG3__-MSG3________-IR_108___-000005___-202612171645-C_,LIR/H-000-MSG3__-MSG3________-IR_108___-000005___-202612171700-C_,LIR/H-000-MSG3__-MSG3________-IR_108___-000006___-202612171645-C_,LIR/H-000-MSG3__-MSG3________-IR_108___-000006___-202612171700-C_,LIR/H-000-MSG3__-MSG3________-IR_108___-000007___-202612171645-C_,LIR/H-000-MSG3__-MSG3________-IR_108___-000007___-202612171700-C_,LIR/H-000-MSG3__-MSG3________-IR_108___-000008___-202612171645-C_,LIR/H-000-MSG3__-MSG3________-IR_108___-000008___-202612171700-C_,LIR/H-000-MSG3__-MSG3________-_________-PRO______-202612171645-__,LIR/H-000-MSG3__-MSG3________-_________-PRO______-202612171700-__,LIR/HS_H09_20261217_1650_B13_FLDK_R20_S0310.DAT,LIR/HS_H09_20261217_1700_B13_FLDK_R20_S0310.DAT,LIR/HS_H09_20261217_1650_B13_FLDK_R20_S0410.DAT,LIR/HS_H09_20261217_1700_B13_FLDK_R20_S0410.DAT,LIR/HS_H09_20261217_1650_B13_FLDK_R20_S0510.DAT,LIR/HS_H09_20261217_1700_B13_FLDK_R20_S0510.DAT,LIR/HS_H09_20261217_1640_B13_FLDK_R20_S0610.DAT,LIR/HS_H09_20261217_1650_B13_FLDK_R20_S0610.DAT,LIR/HS_H09_20261217_1700_B13_FLDK_R20_S0610.DAT,LIR/HS_H09_20261217_1640_B13_FLDK_R20_S0710.DAT,LIR/HS_H09_20261217_1650_B13_FLDK_R20_S0710.DAT,LIR/HS_H09_20261217_1700_B13_FLDK_R20_S0710.DAT,LIR/HS_H09_20261217_1640_B13_FLDK_R20_S0810.DAT,LIR/HS_H09_20261217_1650_B13_FLDK_R20_S0810.DAT,LIR/HS_H09_20261217_1700_B13_FLDK_R20_S0810.DAT,LIR/HS_H09_20261217_1640_B13_FLDK_R20_S0910.DAT,LIR/HS_H09_20261217_1650_B13_FLDK_R20_S0910.DAT,LIR/HS_H09_20261217_1700_B13_FLDK_R20_S0910.DAT,LIR/HS_H09_20261217_1640_B13_FLDK_R20_S1010.DAT,LIR/HS_H09_20261217_1650_B13_FLDK_R20_S1010.DAT,LIR/HS_H09_20261217_1700_B13_FLDK_R20_S1010.DAT,LIR/HS_H09_20261217_1650_B13_FLDK_R20_S0110.DAT,LIR/HS_H09_20261217_1700_B13_FLDK_R20_S0110.DAT,LIR/HS_H09_20261217_1650_B13_FLDK_R20_S0210.DAT,LIR/HS_H09_20261217_1700_B13_FLDK_R20_S0210.DAT,LIR/OR_ABI-L1b-RadF-M6C13_G19_s20263511650215_e20263511659534_c20263511659592.nc,LIR/OR_ABI-L1b-RadF-M6C13_G19_s20263511700213_e20263511709533_c20263511709580.nc,LIR/OR_ABI-L1b-RadF-M6C13_G18_s20263511650221_e20263511659540_c20263511659580.nc,LIR/OR_ABI-L1b-RadF-M6C13_G18_s20263511700221_e20263511709541_c20263511709592.nc'"
+ },
+ "key": "GMGSI_LW/2026/12/17/17/GLOBCOMPLIR_v3r0_blend_s202612171700000_e202612171709599_c202612171733452.nc"
+}
