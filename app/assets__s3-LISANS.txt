@@ -13,4 +13,7 @@ Canlı 3B sahne: üçüncü taraf bileşenler
   - Bina yükseklikleri: WSF3D v02 (TanDEM-X), © DLR, CC BY 4.0, https://geoservice.dlr.de/web/maps/eoc:wsf3d
   - Zemin ve duvar dokuları: Poly Haven (CC0), https://polyhaven.com
   - İnsan modelleri ve yürüyüşü: Microsoft Rocketbox Avatar Library, MIT, © Microsoft Corporation, https://github.com/microsoft/Microsoft-Rocketbox
+- Araç modelleri (assets/model/: sedan, kompakt, suv, steysin, mpv, panelvan, taksi, *-ince): Michael van Bonn, https://3dcity.live, CC BY 4.0, https://github.com/mvb78/3dcity-assets (Draco ile sıkıştırıldı, renkler değişir)
+- Kuş modelleri: kuzgun.glb, Teh_Bucket "Raven", CC0, https://opengameart.org/content/raven-0 ; guvercin.glb, mujtaba-io, CC0 (yeniden renklendirildi)
+- GLTFLoader ve DRACOLoader: three.js 0.170, MIT ; Draco çözücü: © Google, Apache 2.0, https://github.com/google/draco
 Diğer bütün geometri ve dokular GakMaps için kodla üretilmiştir.
