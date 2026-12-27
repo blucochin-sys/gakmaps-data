@@ -208,7 +208,7 @@
   }
   function pick(p) {
     sel = p; if (p && p.path) try { p._p = p.path(); } catch (_) {}
-    if (!p) { card.classList.remove('on'); redraw(); return; }
+    document.body.classList.toggle('lvO', !!p); if (!p) { card.classList.remove('on'); redraw(); return; }
     show(); redraw();
   }
   function show(keepImg) {

@@ -12,11 +12,13 @@
   const hx = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
   const ramp = (P, e) => { let i = 1; while (i < P.length - 1 && e > P[i][0]) i++; const a = P[i - 1], b = P[i], t = Math.max(0, Math.min(1, (e - a[0]) / (b[0] - a[0]))), A = hx(a[1]), B = hx(b[1]); return [0, 1, 2].map(k => Math.round(A[k] + (B[k] - A[k]) * t)); };
   const KARA = [[-50, '#26333f'], [120, '#2a3844'], [500, '#33424d'], [1100, '#414f59'], [1900, '#525f67'], [2900, '#69757b'], [4300, '#8b9599'], [6200, '#b9c0c3']];
-  const DENIZ = [[-9000, '#030913'], [-6000, '#061021'], [-4200, '#081930'], [-2600, '#0b2340'], [-1200, '#0f2f52'], [-300, '#133a62'], [-90, '#17426c'], [-50, '#17426c']];
+  const DENIZ = [[-9000, '#030913'], [-6000, '#061021'], [-4200, '#081930'], [-2600, '#0b2340'], [-1200, '#0f2f52'], [-300, '#133a62'], [-90, '#184771'], [-25, '#1d527f'], [-2, '#225d8c']];
   const LK = new Uint8Array(16000 * 3), LD = new Uint8Array(16000 * 4);
-  for (let i = 0; i < 16000; i++) { const e = i - 9200; LK.set(ramp(KARA, e), i * 3); LD.set(ramp(DENIZ, e), i * 4); LD[i * 4 + 3] = e > -60 ? 0 : e < -150 ? 255 : Math.round((-60 - e) / 90 * 255); }
+  for (let i = 0; i < 16000; i++) { const e = i - 9200; LK.set(ramp(KARA, e), i * 3); LD.set(ramp(DENIZ, e), i * 4); LD[i * 4 + 3] = e > -4 ? 0 : e < -16 ? 255 : Math.round((-4 - e) / 12 * 255); }
   /* deniz seviyesinin altındaki karalar deniz sanılmasın: Lut havzası, Katara, Turfan, Danakil, Ölüm Vadisi, Salton */
   const CUKUR = [[34.9, 30.3, 36.1, 33.2], [25.8, 28.3, 30, 30.8], [87.8, 42, 90.8, 43.6], [39.6, 12.8, 42, 15.2], [-117.6, 35.4, -116, 37.2], [-116.6, 32.4, -115, 34]];
+  /* alçak kıyı ovaları (Hazar çevresi, Hollanda): yalnızca derin yerler boyanır */
+  const OVA = [[45.5, 36.3, 55.5, 49.5], [3.2, 51, 7.4, 53.8]];
   const kas = new Map();
   function dem(z, x, y) {
     const k = z + '/' + x + '/' + y; let p = kas.get(k); if (p) return p;
@@ -30,8 +32,8 @@
     if (t === 'k') for (let i = 0, j = 0; i < 65536; i++, j += 4) { const q = o[i] * 3; d[j] = LK[q]; d[j + 1] = LK[q + 1]; d[j + 2] = LK[q + 2]; d[j + 3] = 255; }
     else {
       for (let i = 0, j = 0; i < 65536; i++, j += 4) { const q = o[i] * 4; d[j] = LD[q]; d[j + 1] = LD[q + 1]; d[j + 2] = LD[q + 2]; d[j + 3] = LD[q + 3]; }
-      const lon = q => q / n * 360 - 180, lat = q => Math.atan(Math.sinh(Math.PI * (1 - 2 * q / n))) * 180 / Math.PI, a = lon(+x), b = lon(+x + 1), t1 = lat(+y), t0 = lat(+y + 1);
-      for (const C of CUKUR) { if (C[2] < a || C[0] > b || C[3] < t0 || C[1] > t1) continue; for (let r = 0; r < 256; r++) { const la = lat(+y + r / 256); if (la < C[1] || la > C[3]) continue; const i0 = Math.max(0, Math.floor((C[0] - a) / (b - a) * 256)), i1 = Math.min(256, Math.ceil((C[2] - a) / (b - a) * 256)); for (let i = i0; i < i1; i++) d[(r * 256 + i) * 4 + 3] = 0; } }
+      let kis = 0; const lon = q => q / n * 360 - 180, lat = q => Math.atan(Math.sinh(Math.PI * (1 - 2 * q / n))) * 180 / Math.PI, a = lon(+x), b = lon(+x + 1), t1 = lat(+y), t0 = lat(+y + 1);
+      for (const C of CUKUR.concat(OVA)) { kis = OVA.includes(C); if (C[2] < a || C[0] > b || C[3] < t0 || C[1] > t1) continue; for (let r = 0; r < 256; r++) { const la = lat(+y + r / 256); if (la < C[1] || la > C[3]) continue; const i0 = Math.max(0, Math.floor((C[0] - a) / (b - a) * 256)), i1 = Math.min(256, Math.ceil((C[2] - a) / (b - a) * 256)); for (let i = i0; i < i1; i++) { const u = r * 256 + i, e = o[u] - 9200; if (!kis || e > -60) d[u * 4 + 3] = 0; else if (e > -110) d[u * 4 + 3] = Math.round((-60 - e) / 50 * 255); } } }
     }
     return { data: await createImageBitmap(I) };
   }
@@ -60,6 +62,7 @@
       b.addSource('gs-k', { type: 'raster', tiles: ['gsk://{z}/{x}/{y}'], tileSize: ts, maxzoom: 11 }); b.addSource('gs-d', { type: 'raster', tiles: ['gsd://{z}/{x}/{y}'], tileSize: ts, maxzoom: 9 });
       b.addLayer({ id: 'gs-kara', type: 'raster', source: 'gs-k', layout: V, paint: { 'raster-fade-duration': 0, 'raster-opacity': 1 } }, bf);
       b.addLayer({ id: 'gs-deniz', type: 'raster', source: 'gs-d', layout: V, paint: { 'raster-fade-duration': 0 } });
+      b.addLayer({ id: 'gs-deniz2', type: 'raster', source: 'gs-d', layout: V, paint: { 'raster-fade-duration': 0, 'raster-opacity': Z(2, .1, 4, .3, 6, .62, 9, .85) } });
       b.addLayer({ id: 'gs-nehir', type: 'line', source: src, 'source-layer': 'waterway', minzoom: 5.5, filter: ['==', ['get', 'class'], 'river'], layout: V, paint: { 'line-color': '#2b5f8f', 'line-width': Z(5.5, .5, 9, 1.4, 14, 4), 'line-opacity': .8 } });
       b.addLayer({ id: 'gs-yol', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 6.5, filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary']]], layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'class'], 'motorway', '#a98d5b', '#6d7f92'], 'line-width': Z(6.5, .5, 10, 1.5, 14, 4), 'line-opacity': Z(6.5, .25, 9, .7) } });
       b.addLayer({ id: 'gs-sokak', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 11, filter: ['in', ['get', 'class'], ['literal', ['secondary', 'tertiary', 'minor', 'service', 'rail']]], layout: V, paint: { 'line-color': '#55677a', 'line-width': Z(11, .5, 15, 2.5), 'line-opacity': .7 } });
@@ -96,14 +99,14 @@
   let pr = null;
   function gec(v) {
     const [b, o] = GL().maps;
-    if (v) { pr = { bg: b.getPaintProperty('background', 'background-color'), w: b.getPaintProperty('water', 'fill-color'), h: ['hillshade-shadow-color', 'hillshade-highlight-color', 'hillshade-accent-color', 'hillshade-exaggeration'].map(k => [k, b.getPaintProperty('gk-hill', k)]) }; pn(b, 'background', 'background-color', '#2a3844'); pn(b, 'water', 'fill-color', '#17426c'); }
+    if (v) { pr = { bg: b.getPaintProperty('background', 'background-color'), w: b.getPaintProperty('water', 'fill-color'), h: ['hillshade-shadow-color', 'hillshade-highlight-color', 'hillshade-accent-color', 'hillshade-exaggeration'].map(k => [k, b.getPaintProperty('gk-hill', k)]) }; pn(b, 'background', 'background-color', '#2a3844'); pn(b, 'water', 'fill-color', '#225d8c'); }
     else if (pr) { pn(b, 'background', 'background-color', pr.bg); pn(b, 'water', 'fill-color', pr.w); pr.h.forEach(q => pn(b, 'gk-hill', q[0], q[1])); try { b.moveLayer('gk-hill', 'water'); } catch (_) {} }
     for (const [id, q] of old.b) if (!/^(background|water|gk-hill)$/.test(id)) vis(b, id, !v && q === 'visible');
     for (const [id, q] of old.o) vis(o, id, !v && q === 'visible');
     for (const l of b.getStyle().layers) if (/^gs/.test(l.id)) vis(b, l.id, v); for (const l of o.getStyle().layers) if (/^gs/.test(l.id)) vis(o, l.id, v);
     if (v) kabart(); else { try { glbApply(); } catch (_) {} }
   }
-  function kabart() { const b = GL().maps[0]; try { b.moveLayer('gk-hill'); for (const q of ['gs-nehir', 'gs-yol', 'gs-sokak', 'gs-pist', 'gs-bina']) b.moveLayer(q); } catch (_) {} pn(b, 'gk-hill', 'hillshade-shadow-color', '#01050c'); pn(b, 'gk-hill', 'hillshade-highlight-color', '#d5e4f2'); pn(b, 'gk-hill', 'hillshade-accent-color', '#02060d'); pn(b, 'gk-hill', 'hillshade-exaggeration', Z(0, .22, 3, .42, 6, .55, 10, .6, 13, .4)); }
+  function kabart() { const b = GL().maps[0]; try { b.moveLayer('gk-hill'); for (const q of ['gs-deniz2', 'gs-nehir', 'gs-yol', 'gs-sokak', 'gs-pist', 'gs-bina']) b.moveLayer(q); } catch (_) {} pn(b, 'gk-hill', 'hillshade-shadow-color', '#01050c'); pn(b, 'gk-hill', 'hillshade-highlight-color', '#d5e4f2'); pn(b, 'gk-hill', 'hillshade-accent-color', '#02060d'); pn(b, 'gk-hill', 'hillshade-exaggeration', Z(0, .22, 3, .42, 6, .55, 10, .6, 13, .4)); }
   function ince() { const [b, o] = GL().maps; if (b.getLayer('gs-ton')) pn(b, 'gs-ton', 'fill-opacity', tintO ? Z(3, .3, 5.5, .2, 7.5, 0) : Z(3, .07, 6, 0)); vis(o, 'gs-hv', air); for (const q of ['gs-kn1', 'gs-kn1n']) vis(o, q, tintO); for (const q of ['gs-bs', 'gs-bsn']) try { o.setLayerZoomRange(q, tintO ? 2.7 : 4.2, 24); } catch (_) {} }
 
   const css = document.createElement('style');
