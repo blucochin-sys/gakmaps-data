@@ -7,6 +7,7 @@ Canlı 3B sahne: üçüncü taraf bileşenler
   - Yer renkleri: Sentinel-2 cloudless 2016, EOX IT Services GmbH (değiştirilmiş Copernicus Sentinel verisi 2016 içerir), CC BY 4.0, https://s2maps.eu
   - Yükseklik: Terrain Tiles (AWS Open Data; SRTM, GMTED2010, ETOPO1, EU-DEM vb.), https://github.com/tilezen/joerd/blob/master/docs/attribution.md
   - Ülke sınırları: Natural Earth (kamu malı)
+  - Tepe ve zirve kotları (ele): © OpenStreetMap katkıcıları (ODbL)
 - İzmir ayrıntı katmanı:
   - Ağaç, bank, çöp kutusu, meydan kayıtları: © OpenStreetMap katkıcıları (ODbL)
   - Kule, alışveriş merkezi, otopark, şerit sayısı, dönel kavşak ve Adnan Menderes Havalimanı konumları: © OpenStreetMap katkıcıları (ODbL)
@@ -19,3 +20,4 @@ Canlı 3B sahne: üçüncü taraf bileşenler
 Diğer bütün geometri ve dokular GakMaps için kodla üretilmiştir.
 
 Sokak eşyası, dükkân cephesi, balkon, palmiye, cephe ve zemin dokuları, vitrin içleri: GakMaps için Blender ile modellendi ve pişirildi. Dükkân adları ve yerleri: © OpenStreetMap katkıcıları (OpenMapTiles poi katmanı).
+Atatürk Maskı: GakMaps için Blender ile yeniden yontuldu; baş ağının temeli MakeHuman topluluğunun CC0 baz modelidir (https://github.com/makehumancommunity/makehuman). Özgün anıtın taraması ya da kopyası değildir.
