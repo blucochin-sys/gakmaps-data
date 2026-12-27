@@ -37,7 +37,7 @@
   const hexCc = h => { const v = parseInt(h, 16); for (const r of HEX) if (v >= r[0] && v <= r[1]) return r[2]; return ''; };
   /* askerî uçak: ADS-B veritabanı işareti, devletlerin askerî adres blokları ve askerî çağrı kodları */
   const MHX = 'ADF7C8-AFFFFF 010070-01008F 0A4000-0A4FFF 33FF00-33FFFF 350000-37FFFF 3A8000-3BFFFF 3EA000-3EBFFF 3F4000-3FBFFF 400000-40003F 43C000-43CFFF 444000-446FFF 44F000-44FFFF 457000-457FFF 45F400-45F4FF 468000-4683FF 473C00-473C0F 478100-4781FF 480000-480FFF 48D800-48D87F 497C00-497CFF 498420-49842F 4B7000-4B7FFF 4B8200-4B82FF 506F32-506FFF 70C070-70C07F 710258-71028F 710380-71039F 738A00-738AFF 7CF800-7CFAFF 800200-8002FF C20000-C3FFFF E40000-E41FFF'.split(' ').map(x => x.split('-').map(y => parseInt(y, 16)));
-  const milU = a => { if (a[11]) return true; const v = parseInt(a[0], 16); for (const r of MHX) if (v >= r[0] && v <= r[1]) return true; return /^(RCH|CNV|RRR|TUAF|HVK|GAF|CTM|IAM|PLF|BAF|NATO|MMF|LAGR|FORTE|HOMER)\d/.test(a[1]); };
+  const milU = a => { if (/^(TWR|GND|SERV)$/.test(a[3])) return false; if (a[11]) return true; const v = parseInt(a[0], 16); for (const r of MHX) if (v >= r[0] && v <= r[1]) return true; return /^(RCH|CNV|RRR|TUAF|HVK|GAF|CTM|IAM|PLF|BAF|NATO|MMF|LAGR|FORTE|HOMER)\d/.test(a[1]); };
   const JET = /^(F14|F15|F16|F18[A-Z]?|F22|F35|F5|F4|EUFI|RFAL|TOR|GRIF|MIR2|MG29|SU\d\d|A10|A4|AJET|HAWK|M346|M339|T38|L39|L159|T45|T50|B1|B2|U2)$/;
   const milG = s => s.ty === 35 || /\b(WARSHIP|NAVY|NAVAL|NATO)\b|^(TCG|USS|USNS|HMS|HNLMS|HDMS|HSWMS|HNOMS|HMCS|HMAS|FGS|ORP|FNS|KNM|BNS|ESPS|ITS|INS) /i.test(s.n || '');
   /* MMSI ilk üç hanesi (MID) -> bayrak ülkesi */
@@ -72,7 +72,7 @@
       })()];
     const r = await Promise.allSettled(jobs); if (!out.size) throw r[0].reason || new Error('gemi yok');
     return [...out.values()].map(s => ({
-      id: s.m || s.n, lat: s.lat, lon: s.lon, h: s.sog > .5 || s.hd == null ? s.cog : s.hd, v: s.sog * .5144, t: s.t, sz: boy(s.len, s.ty), len: s.vos ? 0 : s.len, mil: !s.vos && milG(s), cc: s.vos ? '' : MID[s.m.slice(0, 3)] || '', dim: !s.vos && s.sog <= .5, ic: s.vos ? 'v' : 's', c: s.vos ? '#ffd35c' : TCOL(s.ty), mv: !s.vos && s.sog > 1, mx: 900,
+      id: s.m || s.n, lat: s.lat, lon: s.lon, h: s.sog > .5 || s.hd == null ? s.cog : s.hd, v: s.sog * .5144, t: s.t, sz: boy(s.len, s.ty), len: s.vos ? 0 : s.len, mil: !s.vos && milG(s), nm: s.n, cc: s.vos ? '' : MID[s.m.slice(0, 3)] || '', dim: !s.vos && s.sog <= .5, ic: s.vos ? 'v' : 's', c: s.vos ? '#ffd35c' : TCOL(s.ty), mv: !s.vos && s.sog > 1, mx: 900,
       info: () => s.vos ? [s.n, 'Gözlem gemisi', [['Rüzgâr', s.vos[5] == null ? '' : n1(s.vos[5] * 3.6) + ' km/sa'], ['Gözlem saati', s.vos[3] + ':00 UTC']], s.src]
         : [s.n || 'MMSI ' + s.m, milG(s) ? 'Askerî gemi' : TIP(s.ty), [['Bayrak', ulke(MID[s.m.slice(0, 3)])], ['Boyut', BOY[boy(s.len, s.ty)] + (s.len ? ', ' + n1(s.len) + ' m' : '')], ['Hız', n1(s.sog * 1.852, 1) + ' km/sa (' + n1(s.sog, 1) + ' kn)'], ['Rota', Math.round(s.cog) + '°'], ['Varış', s.to], ['MMSI', s.m], ['Son sinyal', ago(s.t)]], s.src] }));
   }
@@ -170,10 +170,10 @@
         for (; x < s.x + 14; x += S0) {
           if (x < -14) continue;
           if (p.ic === 'q') { const r = Math.max(3, Math.pow(1.62, p.mag) * .95) * (z < 5 ? .7 : 1); g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fillStyle = p.c + '66'; g.fill(); g.lineWidth = 1.4; g.strokeStyle = p.c; g.stroke(); }
-          else { const sk = p.ic === 'u' ? Math.max(.7, k) : p.sz != null ? [.72, .98, 1.3][p.sz] * (z < 4 ? .62 : z < 6 ? .8 : z < 8 ? .95 : 1.1) : p === sel ? 1.25 : k; if (p.dim) g.globalAlpha = .72; g.drawImage(sprite(p.ic, p.c, p.h, Math.round(sk * 20) / 20), x - 18, y - 18, 36, 36); g.globalAlpha = 1; }
+          else { const sk = p.ic === 'u' ? Math.max(.7, k) : p.sz != null ? [.72, .98, 1.3][p.sz] * (z < 4 ? .62 : z < 6 ? .8 : z < 8 ? .95 : 1.1) * (OPT.mil ? 1.5 : 1) : p === sel ? 1.25 : k; if (p.dim) g.globalAlpha = .72; g.drawImage(sprite(p.ic, p.c, p.h, Math.round(sk * 20) / 20), x - 18, y - 18, 36, 36); g.globalAlpha = 1; }
           if (FO && p.cc !== undefined) { const u = Math.floor((x + ox) / fc) + ',' + Math.floor((y + oy) / fc * 1.2); if (p === sel || !fg.has(u)) { fg.add(u); fq.push([x, y, p.cc]); } }
           if (p === sel) { g.beginPath(); g.arc(x, y, 15, 0, 6.3); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); }
-          const tx = p.name || (z >= 5.5 ? p.lab : '');
+          const tx = p.name || (p.mil && OPT.mil && z >= 3.5 ? (p.raw ? p.raw[1] || p.raw[3] : p.nm) : z >= 5.5 ? p.lab : '');
           if (tx) { const q = Math.round(x / 46) + ',' + Math.round(y / 22); if (!lab.has(q)) { lab.add(q); g.lineWidth = 3; g.strokeStyle = 'rgba(4,9,18,.85)'; g.fillStyle = '#fff'; g.strokeText(tx, x, y - 10); g.fillText(tx, x, y - 10); } }
           hits.push([x, y, p]);
         }
@@ -185,7 +185,7 @@
 
   /* ---------- arayüz ---------- */
   const css = document.createElement('style');
-  css.textContent = `#lvBar{position:fixed;left:50%;transform:translateX(-50%);top:max(64px,calc(env(safe-area-inset-top) + 60px));z-index:1200;display:none;gap:6px;max-width:min(980px,calc(100vw - 180px));overflow-x:auto;padding:6px;border-radius:16px;background:rgba(9,15,27,.88);border:1px solid rgba(255,255,255,.14);scrollbar-width:none;font-family:system-ui,sans-serif}
+  css.textContent = `#lvBar{position:fixed;left:50%;transform:translateX(-50%);top:max(64px,calc(env(safe-area-inset-top) + 60px));z-index:1200;display:none;gap:6px;max-width:min(980px,calc(100vw - 180px));overflow-x:auto;padding:6px;border-radius:14px;background:#0c1523;border:1px solid #20304a;scrollbar-width:none;font-family:system-ui,sans-serif}
 #lvBar::-webkit-scrollbar{display:none}#lvBar.on{display:flex}
 #lvBar button{flex:none;border:1px solid transparent;background:rgba(255,255,255,.07);color:#dfe8f5;border-radius:11px;padding:8px 12px;font:700 12.5px system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 #lvBar button.on{background:#fff;color:#0c1626}#lvBar button i{font-style:normal;font-size:9px;background:#e8a21d;color:#1c1300;border-radius:5px;padding:1px 4px;margin-left:5px}#lvBar button u{text-decoration:none;opacity:.7;margin-left:4px;font-variant-numeric:tabular-nums}#lvBar button img{width:18px;height:18px;vertical-align:-4px;margin-right:5px}#lvBar .x{background:rgba(255,90,90,.18);color:#ffb3b3}
@@ -226,7 +226,7 @@
     if (on.stations) { for (const t of TABS) b.push(['t:' + t, S[t].n + (S[t].beta ? '<i>BETA</i>' : ''), t === ST.tab ? 'on' : '']); b.push(['x:stations', 'Kapat ×', 'x']); }
     bar.innerHTML = b.map(x => `<button type="button" data-a="${x[0]}" class="${x[2]}">${x[1]}</button>`).join(''); bar.classList.toggle('on', !!b.length); document.body.style.setProperty('--lvb', bar.offsetHeight + 'px');
     bar.querySelectorAll('button').forEach(e => { e.onclick = () => { const [a, k] = e.dataset.a.split(':'); if (a === 'x') return toggle(k); if (a === 'k') { if (window.GKKITOS) GKKITOS.ac(on.planes ? 'planes' : 'ships'); return; }
-      if (a === 'm') { OPT.mil = OPT.mil ? 0 : 1; keepOpt(); if (sel && OPT.mil && !sel.mil) pick(null); bars(); redraw(); if (OPT.mil && layer && layer._map) { layer.draw(); const m = M(); if (!hits.length && m.getZoom() > 3) m.flyTo(m.getCenter(), 3, { duration: .9 }); } if (OPT.mil && ['planes', 'ships'].every(q => !on[q] || (D[q] && !D[q].some(p => p.mil)))) say('Şu an sinyali alınan askerî ' + (on.planes ? 'uçak' : 'gemi') + ' yok.'); return; }
+      if (a === 'm') { OPT.mil = OPT.mil ? 0 : 1; keepOpt(); if (sel && OPT.mil && !sel.mil) pick(null); bars(); redraw(); if (OPT.mil && layer && layer._map) { layer.draw(); const m = M(); const s1 = m.getSize(); if (!hits.some(h => h[0] > 20 && h[0] < s1.x - 100 && h[1] > 110 && h[1] < s1.y - 60)) { const A = active().flatMap(q => (D[q] || []).filter(p => p.mil)), c = m.getCenter(); if (A.length && A.length < 8) { const n = A.sort((p, q) => c.distanceTo([p.lat, p.lon]) - c.distanceTo([q.lat, q.lon]))[0]; m.flyTo([n.lat, n.lon], 6, { duration: 1 }); } else if (A.length && m.getZoom() > 3) m.flyTo(c, 3, { duration: .9 }); } } if (OPT.mil && ['planes', 'ships'].every(q => !on[q] || (D[q] && !D[q].some(p => p.mil)))) say('Şu an sinyali alınan askerî ' + (on.planes ? 'uçak' : 'gemi') + ' yok.'); return; }
       if (a === 'f') { if (!prem()) { say('Ülke bayrakları Premium ile açılır.'); try { openGakPremium(); } catch (_) {} return; } OPT.fl = OPT.fl ? 0 : 1; keepOpt(); bars(); redraw(); return; }
       if (a === 'z') { OPT.z[k] = OPT.z[k] ? 0 : 1; if (!OPT.z.some(Boolean)) OPT.z = [1, 1, 1]; keepOpt(); bars(); redraw(); return; } { ST.tab = k; pick(null); bars(); redraw(); load(k); } }; });
   }
