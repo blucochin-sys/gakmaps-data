@@ -1,21 +1,21 @@
 {
   "araba": [
-    { "dosya": "sedan.glb", "renk": "karisik" },
-    { "dosya": "kompakt.glb", "renk": "karisik" },
-    { "dosya": "suv.glb", "renk": "karisik" },
-    { "dosya": "steysin.glb", "renk": "karisik" },
-    { "dosya": "mpv.glb", "renk": "karisik" },
-    { "dosya": "panelvan.glb", "renk": "karisik" },
-    { "dosya": "taksi.glb", "renk": "#f2b705" }
+    {"dosya": "sedan.glb", "renk": "karisik", "yakin": "sedan-yakin.glb"},
+    {"dosya": "kompakt.glb", "renk": "karisik", "yakin": "kompakt-yakin.glb"},
+    {"dosya": "suv.glb", "renk": "karisik", "yakin": "suv-yakin.glb"},
+    {"dosya": "steysin.glb", "renk": "karisik", "yakin": "steysin-yakin.glb"},
+    {"dosya": "mpv.glb", "renk": "karisik", "yakin": "mpv-yakin.glb"},
+    {"dosya": "panelvan.glb", "renk": "karisik", "yakin": "panelvan-yakin.glb"},
+    {"dosya": "taksi.glb", "renk": "#f2b705", "yakin": "taksi-yakin.glb"}
   ],
   "oyuncu": {
-    "sehir": { "dosya": "sedan-ince.glb" },
-    "suv": { "dosya": "suv-ince.glb" },
-    "elek": { "dosya": "elektrikli-ince.glb" },
-    "spor": { "dosya": "spor-ince.glb" },
-    "hiper": { "dosya": "spor-ince.glb" }
+    "sehir": {"dosya": "sedan-ince.glb"},
+    "suv": {"dosya": "suv-ince.glb"},
+    "elek": {"dosya": "elektrikli-ince.glb"},
+    "spor": {"dosya": "spor-ince.glb"},
+    "hiper": {"dosya": "spor-ince.glb"}
   },
-  "marti": { "dosya": "kuzgun.glb", "ucus": "fly", "boy": 0.62 },
-  "guvercin": { "dosya": "kuzgun.glb", "duran": "stand", "ucus": "fly", "boy": 0.34 },
+  "marti": {"dosya": "kuzgun.glb", "ucus": "fly", "boy": 0.62},
+  "guvercin": {"dosya": "kuzgun.glb", "duran": "stand", "ucus": "fly", "boy": 0.34},
   "insan": []
 }
