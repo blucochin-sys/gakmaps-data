@@ -60,11 +60,14 @@ def planes():
                 ac[a[0]] = a
     except Exception:
         pass
-    for la, lo in circles():
+    for la, lo in [("mil", 0)] + list(circles()):                 # ilk istek: dünya genelindeki askerî uçaklar
         n += 1
         for k in range(2):
             try:
-                j = json.loads(get(f"https://api.adsb.lol/v2/point/{la}/{lo}/250", 25))
+                j = json.loads(get("https://api.adsb.lol/v2/mil" if la == "mil" else f"https://api.adsb.lol/v2/point/{la}/{lo}/250", 25))
+                if la == "mil":
+                    for a in j.get("ac", []):
+                        a["dbFlags"] = 1
                 now = j.get("now", time.time() * 1000) / 1000
                 for a in j.get("ac", []):
                     if "lat" not in a or "lon" not in a or a.get("seen_pos", 0) > 90:
@@ -72,7 +75,7 @@ def planes():
                     alt = a.get("alt_baro")
                     alt = 0 if alt == "ground" else (alt if isinstance(alt, (int, float)) else a.get("alt_geom") or -1)
                     ac[a["hex"].strip("~")] = [a["hex"].strip("~"), (a.get("flight") or "").strip(), a.get("r") or "", a.get("t") or "", round(a["lat"], 4), round(a["lon"], 4), int(alt),
-                                    round(a.get("gs") or 0), round(a.get("track") or a.get("true_heading") or 0), int(a.get("baro_rate") or 0), int(now - a.get("seen_pos", 0))]
+                                    round(a.get("gs") or 0), round(a.get("track") or a.get("true_heading") or 0), int(a.get("baro_rate") or 0), int(now - a.get("seen_pos", 0))] + ([1] if a.get("dbFlags", 0) & 1 else [])
                 break
             except Exception as e:
                 if k:
@@ -80,7 +83,7 @@ def planes():
                     print("planes", la, lo, e)
                 time.sleep(6)
         time.sleep(1.1)
-    print("uçak", len(ac), "istek", n, "hata", fail)
+    print("uçak", len(ac), "askerî", sum(len(x) > 11 for x in ac.values()), "istek", n, "hata", fail)
     if len(ac) < 300:
         raise RuntimeError("çok az uçak")
     save("planes.json", {"t": int(time.time()), "src": "adsb.lol (ODbL)", "ac": list(ac.values())})
