@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: live
@@ -15,13 +16,13 @@ concurrency:
 jobs:
   topla:
     runs-on: ubuntu-latest
-    timeout-minutes: 65
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: scripts/live_collect.py
           sparse-checkout-cone-mode: false
-      # Zamanlayıcı pratikte saatte bir tetiklendiği için aynı iş yaklaşık 48 dakika boyunca art arda toplar ve her turda yayınlar.
+      # GitHub zamanlayıcısı turları atlayabildiği için aynı iş 5 saat boyunca 10 dakikada bir toplar ve bitmeden sıradakini kendisi başlatır.
       - name: Topla ve yaz
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -33,6 +34,8 @@ jobs:
           if [ -n "$AISSTREAM_KEY" ]; then pip install -q websockets; fi
           BAS=$(date +%s)
           while :; do
+            TUR=$(date +%s)
+            git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- scripts/live_collect.py || true
             if python3 scripts/live_collect.py dal; then
               rm -rf git && mkdir git
               G="git --git-dir=$PWD/git/.git --work-tree=$PWD/dal"
@@ -41,6 +44,14 @@ jobs:
               $G add -A && $G commit -q -m "live $(date -u +%Y-%m-%dT%H:%MZ)"
               $G push -q --force "$URL" live-data || echo "yayin hatasi"
             fi
-            [ $(( $(date +%s) - BAS )) -gt 2700 ] && break
-            sleep 60
+            [ $(( $(date +%s) - BAS )) -gt 18000 ] && break
+            KAL=$(( 600 - $(date +%s) + TUR ))
+            [ $KAL -gt 20 ] && sleep $KAL || sleep 20
           done
+      - name: Siradakini baslat
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sleep 30
+          gh workflow run live.yml --ref main -R "$GITHUB_REPOSITORY"
