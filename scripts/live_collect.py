@@ -53,7 +53,7 @@ def circles():
 
 
 def planes():
-    ac, fail, n = {}, 0, 0
+    ac, fail, n, ask = {}, 0, 0, set()
     try:                                                          # yanıt vermeyen çemberlerde 15 dakikadan yeni önceki konumlar kalsın
         for a in json.loads((OUT / "planes.json").read_text(encoding="utf-8"))["ac"]:
             if time.time() - a[10] < 900:
@@ -68,14 +68,15 @@ def planes():
                 if la == "mil":
                     for a in j.get("ac", []):
                         a["dbFlags"] = 1
+                        ask.add(a["hex"].strip("~"))
                 now = j.get("now", time.time() * 1000) / 1000
                 for a in j.get("ac", []):
-                    if "lat" not in a or "lon" not in a or a.get("seen_pos", 0) > 90:
+                    if "lat" not in a or "lon" not in a or a.get("seen_pos", 0) > (240 if la == "mil" else 90):
                         continue
                     alt = a.get("alt_baro")
                     alt = 0 if alt == "ground" else (alt if isinstance(alt, (int, float)) else a.get("alt_geom") or -1)
                     ac[a["hex"].strip("~")] = [a["hex"].strip("~"), (a.get("flight") or "").strip(), a.get("r") or "", a.get("t") or "", round(a["lat"], 4), round(a["lon"], 4), int(alt),
-                                    round(a.get("gs") or 0), round(a.get("track") or a.get("true_heading") or 0), int(a.get("baro_rate") or 0), int(now - a.get("seen_pos", 0))] + ([1] if a.get("dbFlags", 0) & 1 else [])
+                                    round(a.get("gs") or 0), round(a.get("track") or a.get("true_heading") or 0), int(a.get("baro_rate") or 0), int(now - a.get("seen_pos", 0))] + ([1] if a.get("dbFlags", 0) & 1 or a["hex"].strip("~") in ask else [])
                 break
             except Exception as e:
                 if k:
@@ -86,7 +87,7 @@ def planes():
     print("uçak", len(ac), "askerî", sum(len(x) > 11 for x in ac.values()), "istek", n, "hata", fail)
     if len(ac) < 300:
         raise RuntimeError("çok az uçak")
-    save("planes.json", {"t": int(time.time()), "src": "adsb.lol (ODbL)", "ac": list(ac.values())})
+    save("planes.json", {"t": int(time.time()), "src": "adsb.lol (ODbL)", "ask": len(ask), "ac": list(ac.values())})
 
 
 def buoys():
