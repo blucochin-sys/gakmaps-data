@@ -14,6 +14,8 @@ import io
 import json
 import math
 import os
+import re
+import html
 import struct
 import subprocess
 import sys
@@ -78,13 +80,15 @@ def gdelt_day(d):
         w = 1 + math.log(max(1, art))
         if a and b2 and a != b2:
             k = "-".join(sorted((a, b2)))
-            e = pair.setdefault(k, {"q": [0, 0, 0, 0], "w": [0.0] * 4, "g": 0.0, "c": defaultdict(int), "p": defaultdict(lambda: [0, 0, 0])})
+            e = pair.setdefault(k, {"q": [0, 0, 0, 0], "w": [0.0] * 4, "g": 0.0, "c": defaultdict(int), "p": defaultdict(lambda: [0, 0, 0]), "u": {}})
             i = int(q) - 1
             e["q"][i] += 1
             e["w"][i] += w
             e["g"] += gs * w
             if i >= 2:
                 e["c"][p[28]] += 1
+                if len(p) > 57 and p[57].startswith("http"):
+                    e["u"][p[57].strip()] = max(e["u"].get(p[57].strip(), 0), art)
             if q == "4" and p[49] in ("3", "4") and p[53] and p[54]:
                 o = e["p"][p[50]]
                 o[0] += 1
@@ -104,42 +108,50 @@ def jeo():
     for i in range(34, 0, -1):
         d = today - dt.timedelta(days=i)
         k = d.isoformat()
-        if k in A:
+        if k in A and (i > 3 or any(len(v) > 4 for v in A[k]["p"].values())):
             continue
         try:
             P, G = gdelt_day(d)
         except Exception as e:
             log("gdelt yok", d, e)
             continue
-        A[k] = {"p": {q: [e["q"], [round(x, 1) for x in e["w"]], dict(e["c"]), {n: [v[0], round(v[1], 2), round(v[2], 2)] for n, v in sorted(e["p"].items(), key=lambda t: -t[1][0])[:6]}] for q, e in P.items() if sum(e["q"]) >= 4},
+        A[k] = {"p": {q: [e["q"], [round(x, 1) for x in e["w"]], dict(e["c"]), {n: [v[0], round(v[1], 2), round(v[2], 2)] for n, v in sorted(e["p"].items(), key=lambda t: -t[1][0])[:6]}, [u for u, _ in sorted(e["u"].items(), key=lambda t: -t[1])[:14]]] for q, e in P.items() if sum(e["q"]) >= 4},
                 "g": {n: [round(v[0], 1), round(v[3], 2), round(v[4], 2)] for n, v in sorted(G.items(), key=lambda t: -t[1][0])[:160]}}
     days = sorted(A)[-31:]
+    for k in days[:-3]:                                              # haber adresleri yalnız son 3 gün için tutulur
+        for v in A[k]["p"].values():
+            del v[4:]
     A = {k: A[k] for k in days}
     ch.write_text(json.dumps(A, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     if len(days) < 7:
         raise RuntimeError("gdelt günü az")
 
+    AG = {"10": .5, "11": .6, "12": .4, "13": 1.2, "14": .3, "15": 1.5, "16": 1, "17": .6, "18": 2, "19": 2, "20": 3}
+
     def skor(k, ds):
-        w = [0.0] * 4
+        """payı: çatışma kayıtlarının tüm kayıtlardaki ağırlıklı payı; hacim: olay türüne göre ağırlıklı sayı (logaritmik)"""
+        w, ag = [0.0] * 4, 0.0
         for j, d in enumerate(reversed(ds)):
             v = A[d]["p"].get(k)
             if v:
                 f = .86 ** j
                 for i in range(4):
                     w[i] += v[1][i] * f
-        cat, coo = w[2] + 2.2 * w[3], w[0] * .8 + w[1] * 1.6
-        if cat + coo < 1:
+                ag += sum(m * AG.get(c, 0) for c, m in v[2].items())
+        con, coo = w[2] + 2.2 * w[3], w[0] * .5 + w[1]
+        if con + coo < 1:
             return 0, w
-        oran = cat / (cat + coo)
-        hacim = min(1, math.log10(1 + cat) / 3.6)
-        return 100 * (oran ** .8) * (hacim ** .75), w
+        return min(100, 106 * (con / (con + coo)) ** .7 * min(1, math.log10(1 + ag) / 3.6)), w
 
-    keys = {k for d in days[-7:] for k in A[d]["p"]}
+    # göçmen işçi haberleri ve ad karışıklığı (Nijer eyaleti gibi) iki ülke arasında gerginlik sayılmaz
+    ISCI, KORFEZ = {"PH", "NP", "BD", "LK", "IN", "PK", "ET", "KE", "TH"}, {"SA", "KW", "QA", "AE", "BH", "OM", "IL", "JO", "LB"}
+    gurultu = lambda k: k in ("NE-NG", "GE-US", "CD-CG", "GN-GW", "IE-GB") or (lambda a, b: (a in ISCI and b in KORFEZ) or (b in ISCI and a in KORFEZ))(*k.split("-"))
+    keys = {k for d in days[-7:] for k in A[d]["p"] if not gurultu(k)}
     S = []
     for k in keys:
         s, w = skor(k, days[-7:])
         n = sum(sum(A[d]["p"][k][0]) for d in days[-7:] if k in A[d]["p"])
-        if n >= 25 and s > 12:
+        if n >= 60 and s > 12 or n >= 25 and s > 10 and "TR" in k.split("-"):
             S.append((s, k, n, w))
     S.sort(reverse=True)
     log("ilk 40:", ", ".join(f"{k} {s:.0f}({n})" for s, k, n, _ in S[:40]))
@@ -148,8 +160,10 @@ def jeo():
         old = {x["k"]: x.get("h", []) for x in json.loads((OUT / "jeo.json").read_text(encoding="utf-8"))["c"]}
     except Exception:
         pass
+    sec = S[:32]
+    sec += [x for x in S[32:] if "TR" in x[1].split("-")][:max(0, 6 - sum("TR" in x[1].split("-") for x in sec))]
     C = []
-    for s, k, n, w in S[:32]:
+    for s, k, n, w in sec:
         a, b = k.split("-")
         ser = []
         for i in range(max(0, len(days) - 30), len(days)):
@@ -171,32 +185,56 @@ def jeo():
                     o = yer.setdefault(nme, [0, m[1], m[2]])
                     o[0] += m[0]
         C.append({"k": k, "s": round(s), "ser": ser, "q": q, "gun": gun, "kod": dict(sorted(kod.items(), key=lambda t: -t[1])[:6]), "yer": [[nme] + v for nme, v in sorted(yer.items(), key=lambda t: -t[1][0])[:5]], "h": old.get(k, [])})
-    names = {v: k for k, v in ISO.items()}
-    for c in C[:26]:
-        a, b = c["k"].split("-")
-        try:
-            hs = []
-            for sl in ("turkish", "english"):
-                qy = " ".join(EN.get(x, '"' + CNT[x] + '"' if " " in CNT[x] else CNT[x]) for x in (a, b)) + " (attack OR sanctions OR military OR tension OR border OR war OR threat) sourcelang:" + sl
-                j = json.loads(get("https://api.gdeltproject.org/api/v2/doc/doc?" + urllib.parse.urlencode({"query": qy, "mode": "artlist", "maxrecords": 30, "timespan": "3d", "sort": "hybridrel", "format": "json"}), 40, 2).decode("utf-8", "replace") or "{}")
-                seen = set()
-                for r in j.get("articles", []):
-                    t = " ".join(r["title"].split())
-                    key = t.lower()[:40]
-                    if key in seen or r["domain"] in {x[2] for x in hs} or len(t) < 20:
-                        continue
-                    seen.add(key)
-                    hs.append([t[:160], r["url"], r["domain"], r["seendate"][:8]])
-                    if len(hs) >= 6:
+    kes = time.time() + 15 * 60
+    tem = lambda t: re.sub(r"\s+([,.!?:;…)%’'])", r"\1", " ".join(html.unescape(t).split())).strip()
+
+    def ilgi(t, k):                                                  # başlıkta iki ülkeden kaçı geçiyor
+        t = t.replace("İ", "i").replace("I", "ı").lower() + " " + t.lower()
+        return sum(bool(re.search(r"(^|[^a-zçğıöşü])(" + KOK.get(x, CNT.get(x, "?")[:max(4, len(CNT.get(x, "?")) - 1)]) + ")", t)) for x in k.split("-"))
+
+    def ekle(hs, t, u, dom, day, k):
+        t = tem(t)
+        if len(t) < 22 or not ilgi(t, k) or any(t.lower()[:28] == x[0].lower()[:28] for x in hs) or dom in {x[2] for x in hs}:
+            return
+        hs.append([t[:170], u, dom, day])
+
+    bek = 0
+    for c in sorted(C, key=lambda c: (0 if c["s"] >= 50 else 1, -c["s"])):
+        hs, bos = [], True
+        if time.time() < kes and bek < 6:
+            try:
+                qy = " ".join(EN.get(x, '"' + CNT[x] + '"' if " " in CNT[x] else CNT[x]) for x in c["k"].split("-")) + " sourcelang:turkish"
+                j = json.loads(get("https://api.gdeltproject.org/api/v2/doc/doc?" + urllib.parse.urlencode({"query": qy, "mode": "artlist", "maxrecords": 60, "timespan": "4d", "sort": "hybridrel", "format": "json"}), 40, 1).decode("utf-8", "replace") or "{}")
+                for r in sorted(j.get("articles", []), key=lambda r: -ilgi(r["title"], c["k"])):
+                    ekle(hs, r["title"], r["url"], r["domain"], r["seendate"][:8], c["k"])
+                hs = sorted(hs, key=lambda h: -ilgi(h[0], c["k"]))[:4]
+                hs = [h for h in hs if ilgi(h[0], c["k"]) == 2] or hs[:2]
+                bek = 0
+            except Exception as e:
+                log("haber", c["k"], e)
+                bek += 1
+                time.sleep(20)
+            time.sleep(9)
+        if len(hs) < 4:                                              # olay kaydının kendi haber adresleri: başlık sayfanın kendisinden
+            for d in reversed(days[-3:]):
+                v = A[d]["p"].get(c["k"])
+                for u in (v[4] if v and len(v) > 4 else [])[:9]:
+                    if len(hs) >= 6 or time.time() > kes + 300:
                         break
-                time.sleep(6)
-                if len(hs) >= 4:
-                    break
-            if hs:
-                c["h"] = hs
-        except Exception as e:
-            log("haber", c["k"], e)
-            time.sleep(8)
+                    dom = urllib.parse.urlparse(u).netloc.replace("www.", "")
+                    if dom in {x[2] for x in hs}:
+                        continue
+                    try:
+                        with urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=9) as r:
+                            b = r.read(200000).decode(r.headers.get_content_charset() or "utf-8", "replace")
+                        m = re.search(r'<meta[^>]+property=["\']og:title["\'][^>]*content=["\']([^"\'>]{15,300})', b) or re.search(r"<title[^>]*>([^<]{15,300})", b)
+                        if m:
+                            ekle(hs, re.split(r"\s+[|–—-]\s+(?=[^|–—-]{2,34}$)", tem(m.group(1)))[0], u, dom, d.replace("-", ""), c["k"])
+                    except Exception:
+                        pass
+        if hs or not c["h"]:
+            c["h"] = hs[:6]
+    log("haberli çift", sum(bool(c["h"]) for c in C), "/", len(C))
     G = defaultdict(lambda: [0, 0, 0])
     for j, d in enumerate(days[-5:]):
         for nme, v in A[d]["g"].items():
@@ -208,6 +246,9 @@ def jeo():
 
 
 CNT = dict(x.split(":") for x in "AF:afghanistan|AL:albania|DZ:algeria|AO:angola|AR:argentina|AM:armenia|AU:australia|AT:austria|AZ:azerbaijan|BH:bahrain|BD:bangladesh|BY:belarus|BE:belgium|BJ:benin|BO:bolivia|BA:bosnia|BW:botswana|BR:brazil|BG:bulgaria|BF:burkina faso|BI:burundi|KH:cambodia|CM:cameroon|CA:canada|CF:central african republic|TD:chad|CL:chile|CN:china|CO:colombia|CD:congo|CG:congo|CR:costa rica|CI:ivory coast|HR:croatia|CU:cuba|CY:cyprus|CZ:czech|DK:denmark|DJ:djibouti|DO:dominican republic|EC:ecuador|EG:egypt|SV:el salvador|ER:eritrea|EE:estonia|ET:ethiopia|FI:finland|FR:france|GA:gabon|GM:gambia|GE:georgia|DE:germany|GH:ghana|GR:greece|GT:guatemala|GN:guinea|GY:guyana|HT:haiti|HN:honduras|HU:hungary|IS:iceland|IN:india|ID:indonesia|IR:iran|IQ:iraq|IE:ireland|IL:israel|IT:italy|JM:jamaica|JP:japan|JO:jordan|KZ:kazakhstan|KE:kenya|KP:north korea|KR:south korea|KW:kuwait|KG:kyrgyzstan|LA:laos|LV:latvia|LB:lebanon|LR:liberia|LY:libya|LT:lithuania|MG:madagascar|MW:malawi|MY:malaysia|ML:mali|MR:mauritania|MX:mexico|MD:moldova|MN:mongolia|ME:montenegro|MA:morocco|MZ:mozambique|MM:myanmar|NA:namibia|NP:nepal|NL:netherlands|NZ:new zealand|NI:nicaragua|NE:niger|NG:nigeria|MK:north macedonia|NO:norway|OM:oman|PK:pakistan|PS:palestinian|PA:panama|PG:papua new guinea|PY:paraguay|PE:peru|PH:philippines|PL:poland|PT:portugal|QA:qatar|RO:romania|RU:russia|RW:rwanda|SA:saudi arabia|SN:senegal|RS:serbia|SL:sierra leone|SG:singapore|SK:slovakia|SI:slovenia|SO:somalia|ZA:south africa|SS:south sudan|ES:spain|LK:sri lanka|SD:sudan|SE:sweden|CH:switzerland|SY:syria|TW:taiwan|TJ:tajikistan|TZ:tanzania|TH:thailand|TG:togo|TN:tunisia|TR:turkey|TM:turkmenistan|UG:uganda|UA:ukraine|AE:uae|GB:britain|US:united states|UY:uruguay|UZ:uzbekistan|VE:venezuela|VN:vietnam|YE:yemen|ZM:zambia|ZW:zimbabwe".split("|"))
+
+
+KOK = {"RU": "rus|moskova|putin|kremlin|russia|moscow", "UA": "ukrayna|kiev|zelensk|ukrain|kyiv", "IL": "israil|i̇srail|ısrail|netanyahu|tel aviv|israel", "IR": "iran|i̇ran|ıran|tahran|hamaney|tehran", "PS": "filistin|gazze|hamas|batı şeria|gaza|palestin|west bank", "US": "abd|amerika|trump|washington|beyaz saray|pentagon|u\\.?s\\.?[^a-z]|united states|america", "TR": "türk|ankara|erdoğan|turk|erdogan", "SY": "suriye|şam|syria|damascus", "LB": "lübnan|hizbullah|beyrut|leban|hezbollah|beirut", "IQ": "irak|ırak|bağdat|iraq|baghdad", "CN": "çin|pekin|china|chinese|beijing", "TW": "tayvan|taiwan|taipei", "JP": "japon|tokyo|japan", "KP": "kuzey kore|kim jong|north korea|pyongyang", "KR": "güney kore|seul|south korea|seoul", "GR": "yunan|atina|miçotakis|greek|greece|athens", "CY": "kıbrıs|rum |cypr", "SA": "suudi|riyad|saudi|riyadh", "YE": "yemen|husi|houthi", "AE": "bae[^a-z]|birleşik arap|dubai|abu dabi|uae|emirat", "KW": "kuveyt|kuwait", "QA": "katar|doha|qatar", "FI": "finland|helsinki|finnish|finn", "PL": "polonya|varşova|poland|polish|warsaw", "GB": "ingilt|i̇ngilt|ıngilt|britanya|londra|britain|british|uk[^a-z]|london", "FR": "fransa|fransız|paris|macron|france|french", "DE": "alman|berlin|merz|german", "CU": "küba|havana|cuba", "VE": "venezu|maduro|karakas|caracas", "AF": "afgan|taliban|kabil|kabul", "PK": "pakistan|islamabad|i̇slamabad", "IN": "hindistan|hint|modi|yeni delhi|india|delhi", "AM": "ermeni|erivan|paşinyan|armenia|yerevan", "AZ": "azerbaycan|bakü|aliyev|azerbaij|baku", "RS": "sırbistan|sırp|belgrad|vucic|vuçiç|serbia", "XK": "kosova|kosovo", "SD": "sudan|hartum|khartoum|rsf", "ET": "etiyopya|ethiop|addis", "ER": "eritre", "EG": "mısır|kahire|sisi|egypt|cairo", "LY": "libya|trablus|hafter", "CO": "kolombiya|bogota|petro|colombia", "MX": "meksika|mexic", "CA": "kanada|canad|carney", "CD": "kongo|m23|congo|goma|drc", "RW": "ruanda|rwanda|kigali", "SO": "somali", "EE": "eston", "LT": "litvanya|lithuan", "LV": "letonya|latvia", "BY": "belarus|lukaşenko|minsk", "MD": "moldova", "RO": "romanya|romania", "BG": "bulgar", "ES": "ispanya|i̇spanya|spain|spanish|madrid", "IT": "italya|i̇talya|ital", "DK": "danimarka|grönland|denmark|danish|greenland", "NG": "nijerya|nigeria", "TD": "çad|chad", "NE": "nijer|niger", "JO": "ürdün|amman|jordan", "SE": "isveç|i̇sveç|swed", "NO": "norveç|norw", "AU": "avustralya|austral", "BR": "brezilya|brazil", "PA": "panama", "KZ": "kazak", "GE": "gürcistan|tiflis|georgia"}
 
 
 # ---------------------------------------------------------------- 2027 senaryoları
@@ -229,6 +270,7 @@ def v27():
                 c, w = r.get("ISO2"), r.get("ISO_WEEK")
                 if not c or not w:
                     continue
+                c = "GB" if c in ("XE", "XI", "XS", "XW") else c
                 n += 1
                 for k, t, p in (("flu", r.get("SPEC_PROCESSED_NB"), r.get("INF_ALL")), ("rsv", r.get("RSV_PROCESSED"), r.get("RSV"))):
                     if t and p is not None and t > 0:
@@ -302,7 +344,7 @@ def v27():
                     if q and q[0] >= 20 and len(b) >= 3:
                         x = 100 * q[1] / q[0]
                         top += 1
-                        ic += pct(b, .05) - 1 <= x <= pct(b, .95) + 1
+                        ic += pct(b, .2) - 1 <= x <= pct(b, .85) + 1
             for z in L:                                                                     # hafif yumuşatma
                 s = z[:]
                 for i in range(52):
@@ -315,7 +357,7 @@ def v27():
             log(k, "TR", out[k]["TR"][1][:12], out[k]["TR"][1][-6:])
     if len(out["flu"]) < 30:
         raise RuntimeError("ülke az")
-    save("v27.json", {"t": int(time.time()), "k": {k: v for k, v in out.items() if v}, "tut": tut})
+    save("v27.json", {"t": int(time.time()), "b": 2, "k": {k: v for k, v in out.items() if v}, "tut": tut})
 
 
 # ---------------------------------------------------------------- geçmiş gün gemileri
@@ -407,7 +449,7 @@ def gemi():
 for ad, f in (("jeo", jeo), ("v27", v27), ("gemi", gemi)):
     if SEC and ad not in SEC:
         continue
-    if ad == "v27" and not SEC and (OUT / "v27.json").exists() and time.time() - json.loads((OUT / "v27.json").read_text(encoding="utf-8"))["t"] < 6.5 * 86400:
+    if ad == "v27" and not SEC and (OUT / "v27.json").exists() and (lambda v: v.get("b") == 2 and time.time() - v["t"] < 6.5 * 86400)(json.loads((OUT / "v27.json").read_text(encoding="utf-8"))):
         continue
     try:
         f()
