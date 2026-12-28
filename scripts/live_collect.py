@@ -18,6 +18,7 @@ import math
 import os
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -28,12 +29,22 @@ OUT = Path(sys.argv[1])
 
 
 def get(u, t=40):
+    """Toplam süre sınırlı: damla damla gelen (bitmeyen) yanıt işi kilitleyemez."""
+    son = time.time() + 3 * t
     with urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=t) as r:
-        return r.read()
+        b = []
+        while True:
+            p = r.read1(1 << 16)
+            if not p:
+                return b"".join(b)
+            b.append(p)
+            if time.time() > son:
+                raise TimeoutError("yanıt çok yavaş: " + u[:80])
 
 
 def save(name, obj):
-    (OUT / name).write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    (OUT / (name + ".yeni")).write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    os.replace(OUT / (name + ".yeni"), OUT / name)
     print(name, (OUT / name).stat().st_size)
 
 
@@ -60,9 +71,13 @@ def planes():
                 ac[a[0]] = a
     except Exception:
         pass
-    for la, lo in [("mil", 0)] + list(circles()):                 # ilk istek: dünya genelindeki askerî uçaklar
+    bas, liste = time.time(), [("mil", 0)] + list(circles())      # ilk istek: dünya genelindeki askerî uçaklar
+    tur1 = len(liste)
+    for la, lo in liste:
         n += 1
-        for k in range(2):
+        if n > tur1 and time.time() - bas > 480:
+            break
+        for k in range(1 if n > tur1 else 2):
             try:
                 j = json.loads(get("https://api.adsb.lol/v2/mil" if la == "mil" else f"https://api.adsb.lol/v2/point/{la}/{lo}/250", 25))
                 if la == "mil":
@@ -79,7 +94,9 @@ def planes():
                                     round(a.get("gs") or 0), round(a.get("track") or a.get("true_heading") or 0), int(a.get("baro_rate") or 0), int(now - a.get("seen_pos", 0))] + ([1] if a.get("dbFlags", 0) & 1 or a["hex"].strip("~") in ask else [])
                 break
             except Exception as e:
-                if k:
+                if k and n <= tur1:                               # yanıt vermeyen bölge listenin sonunda bir kez daha istenir
+                    liste.append((la, lo))
+                elif n > tur1:
                     fail += 1
                     print("planes", la, lo, e)
                 time.sleep(6)
@@ -337,11 +354,25 @@ def health():
 
 
 OUT.mkdir(parents=True, exist_ok=True)
-ok = 0
-for fn in (health, ships, planes, buoys, covid):
-    try:
-        fn()
-        ok += 1
-    except Exception as e:
-        print("HATA", fn.__name__, e)
-sys.exit(0 if ok else 1)
+OK = []
+
+
+def yap(*fs):
+    for fn in fs:
+        try:
+            fn()
+            OK.append(fn.__name__)
+        except Exception as e:
+            print("HATA", fn.__name__, e, flush=True)
+
+
+# Uçaklar kendi kolunda toplanır; başka bir kaynağın yavaşlığı uçakların 10 dakikalık yenilenmesini geciktiremez.
+A = threading.Thread(target=yap, args=(planes,), daemon=True)
+B = threading.Thread(target=yap, args=(ships, buoys, health, covid), daemon=True)
+A.start()
+B.start()
+A.join(560)
+B.join(20 if "planes" in OK else 200)
+print("tamam", OK, "süren", [n for n, t in (("ucak", A), ("diger", B)) if t.is_alive()], flush=True)
+sys.stdout.flush()
+os._exit(0 if OK else 1)

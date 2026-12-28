@@ -186,7 +186,7 @@ def jeo():
                     o[0] += m[0]
         C.append({"k": k, "s": round(s), "ser": ser, "q": q, "gun": gun, "kod": dict(sorted(kod.items(), key=lambda t: -t[1])[:6]), "yer": [[nme] + v for nme, v in sorted(yer.items(), key=lambda t: -t[1][0])[:5]], "h": old.get(k, [])})
     kes = time.time() + 15 * 60
-    tem = lambda t: re.sub(r"\s+([,.!?:;…)%’'])", r"\1", " ".join(html.unescape(t).split())).strip()
+    tem = lambda t: re.sub(r"\s+([,.!?:;…)%])", r"\1", " ".join(html.unescape(t).split())).strip()
 
     def ilgi(t, k):                                                  # başlıkta iki ülkeden kaçı geçiyor
         t = t.replace("İ", "i").replace("I", "ı").lower() + " " + t.lower()
@@ -194,7 +194,8 @@ def jeo():
 
     def ekle(hs, t, u, dom, day, k):
         t = tem(t)
-        if len(t) < 22 or not ilgi(t, k) or any(t.lower()[:28] == x[0].lower()[:28] for x in hs) or dom in {x[2] for x in hs}:
+        ay = ilgi(t, k)
+        if len(t) < 22 or not ay or ay == 1 and not GER.search(t.lower()) or any(t.lower()[:28] == x[0].lower()[:28] for x in hs) or dom in {x[2] for x in hs}:
             return
         hs.append([t[:170], u, dom, day])
 
@@ -221,7 +222,7 @@ def jeo():
                 for u in (v[4] if v and len(v) > 4 else [])[:9]:
                     if len(hs) >= 6 or time.time() > kes + 300:
                         break
-                    dom = urllib.parse.urlparse(u).netloc.replace("www.", "")
+                    dom = (urllib.parse.urlparse(u).hostname or "").replace("www.", "")
                     if dom in {x[2] for x in hs}:
                         continue
                     try:
@@ -248,6 +249,7 @@ def jeo():
 CNT = dict(x.split(":") for x in "AF:afghanistan|AL:albania|DZ:algeria|AO:angola|AR:argentina|AM:armenia|AU:australia|AT:austria|AZ:azerbaijan|BH:bahrain|BD:bangladesh|BY:belarus|BE:belgium|BJ:benin|BO:bolivia|BA:bosnia|BW:botswana|BR:brazil|BG:bulgaria|BF:burkina faso|BI:burundi|KH:cambodia|CM:cameroon|CA:canada|CF:central african republic|TD:chad|CL:chile|CN:china|CO:colombia|CD:congo|CG:congo|CR:costa rica|CI:ivory coast|HR:croatia|CU:cuba|CY:cyprus|CZ:czech|DK:denmark|DJ:djibouti|DO:dominican republic|EC:ecuador|EG:egypt|SV:el salvador|ER:eritrea|EE:estonia|ET:ethiopia|FI:finland|FR:france|GA:gabon|GM:gambia|GE:georgia|DE:germany|GH:ghana|GR:greece|GT:guatemala|GN:guinea|GY:guyana|HT:haiti|HN:honduras|HU:hungary|IS:iceland|IN:india|ID:indonesia|IR:iran|IQ:iraq|IE:ireland|IL:israel|IT:italy|JM:jamaica|JP:japan|JO:jordan|KZ:kazakhstan|KE:kenya|KP:north korea|KR:south korea|KW:kuwait|KG:kyrgyzstan|LA:laos|LV:latvia|LB:lebanon|LR:liberia|LY:libya|LT:lithuania|MG:madagascar|MW:malawi|MY:malaysia|ML:mali|MR:mauritania|MX:mexico|MD:moldova|MN:mongolia|ME:montenegro|MA:morocco|MZ:mozambique|MM:myanmar|NA:namibia|NP:nepal|NL:netherlands|NZ:new zealand|NI:nicaragua|NE:niger|NG:nigeria|MK:north macedonia|NO:norway|OM:oman|PK:pakistan|PS:palestinian|PA:panama|PG:papua new guinea|PY:paraguay|PE:peru|PH:philippines|PL:poland|PT:portugal|QA:qatar|RO:romania|RU:russia|RW:rwanda|SA:saudi arabia|SN:senegal|RS:serbia|SL:sierra leone|SG:singapore|SK:slovakia|SI:slovenia|SO:somalia|ZA:south africa|SS:south sudan|ES:spain|LK:sri lanka|SD:sudan|SE:sweden|CH:switzerland|SY:syria|TW:taiwan|TJ:tajikistan|TZ:tanzania|TH:thailand|TG:togo|TN:tunisia|TR:turkey|TM:turkmenistan|UG:uganda|UA:ukraine|AE:uae|GB:britain|US:united states|UY:uruguay|UZ:uzbekistan|VE:venezuela|VN:vietnam|YE:yemen|ZM:zambia|ZW:zimbabwe".split("|"))
 
 
+GER = re.compile(r"attack|strike|missile|drone|troop|soldier|militar|war[^a-z]|warn|threat|sanction|tension|border|nuclear|weapon|navy|warship|hezbollah|houthi|ceasefire|truce|tariff|embassy|ambassador|condemn|killed|sabotage|airspace|saldır|füze|iha|siha|asker|savaş|tehdit|yaptırım|gerilim|gerginlik|sınır|nükleer|kınad|ateşkes|gemi|büyükelçi|çatışma")
 KOK = {"RU": "rus|moskova|putin|kremlin|russia|moscow", "UA": "ukrayna|kiev|zelensk|ukrain|kyiv", "IL": "israil|i̇srail|ısrail|netanyahu|tel aviv|israel", "IR": "iran|i̇ran|ıran|tahran|hamaney|tehran", "PS": "filistin|gazze|hamas|batı şeria|gaza|palestin|west bank", "US": "abd|amerika|trump|washington|beyaz saray|pentagon|u\\.?s\\.?[^a-z]|united states|america", "TR": "türk|ankara|erdoğan|turk|erdogan", "SY": "suriye|şam|syria|damascus", "LB": "lübnan|hizbullah|beyrut|leban|hezbollah|beirut", "IQ": "irak|ırak|bağdat|iraq|baghdad", "CN": "çin|pekin|china|chinese|beijing", "TW": "tayvan|taiwan|taipei", "JP": "japon|tokyo|japan", "KP": "kuzey kore|kim jong|north korea|pyongyang", "KR": "güney kore|seul|south korea|seoul", "GR": "yunan|atina|miçotakis|greek|greece|athens", "CY": "kıbrıs|rum |cypr", "SA": "suudi|riyad|saudi|riyadh", "YE": "yemen|husi|houthi", "AE": "bae[^a-z]|birleşik arap|dubai|abu dabi|uae|emirat", "KW": "kuveyt|kuwait", "QA": "katar|doha|qatar", "FI": "finland|helsinki|finnish|finn", "PL": "polonya|varşova|poland|polish|warsaw", "GB": "ingilt|i̇ngilt|ıngilt|britanya|londra|britain|british|uk[^a-z]|london", "FR": "fransa|fransız|paris|macron|france|french", "DE": "alman|berlin|merz|german", "CU": "küba|havana|cuba", "VE": "venezu|maduro|karakas|caracas", "AF": "afgan|taliban|kabil|kabul", "PK": "pakistan|islamabad|i̇slamabad", "IN": "hindistan|hint|modi|yeni delhi|india|delhi", "AM": "ermeni|erivan|paşinyan|armenia|yerevan", "AZ": "azerbaycan|bakü|aliyev|azerbaij|baku", "RS": "sırbistan|sırp|belgrad|vucic|vuçiç|serbia", "XK": "kosova|kosovo", "SD": "sudan|hartum|khartoum|rsf", "ET": "etiyopya|ethiop|addis", "ER": "eritre", "EG": "mısır|kahire|sisi|egypt|cairo", "LY": "libya|trablus|hafter", "CO": "kolombiya|bogota|petro|colombia", "MX": "meksika|mexic", "CA": "kanada|canad|carney", "CD": "kongo|m23|congo|goma|drc", "RW": "ruanda|rwanda|kigali", "SO": "somali", "EE": "eston", "LT": "litvanya|lithuan", "LV": "letonya|latvia", "BY": "belarus|lukaşenko|minsk", "MD": "moldova", "RO": "romanya|romania", "BG": "bulgar", "ES": "ispanya|i̇spanya|spain|spanish|madrid", "IT": "italya|i̇talya|ital", "DK": "danimarka|grönland|denmark|danish|greenland", "NG": "nijerya|nigeria", "TD": "çad|chad", "NE": "nijer|niger", "JO": "ürdün|amman|jordan", "SE": "isveç|i̇sveç|swed", "NO": "norveç|norw", "AU": "avustralya|austral", "BR": "brezilya|brazil", "PA": "panama", "KZ": "kazak", "GE": "gürcistan|tiflis|georgia"}
 
 
