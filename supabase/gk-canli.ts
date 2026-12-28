@@ -1,6 +1,6 @@
 // GakMaps canlı veri: GitHub'dan ve bilgisayardan bağımsız çalışır (Supabase Edge Function adı: gk-canli).
 // Zamanlayıcı pg_cron'dur. Çıktılar herkese açık "canli" depolama kovasına yazılır.
-//   ?p=a , ?p=b : dünyanın iki yarısının uçakları (adsb.lol, ODbL)  -> ucak-a.json, ucak-b.json   (her biri 10 dakikada bir)
+//   ?p=a , b , c : dünyadaki uçaklar, tiplerine göre üç bölüm (adsb.lol, ODbL) -> ucak-a.json, ucak-b.json, ucak-c.json (her biri 10 dakikada bir)
 //   ?p=jeo      : GDELT 2.0 olay kayıtlarından ülke çiftleri gerginliği -> jeo.json                (3 saatte bir)
 // Dışarıdan çağrılsa bile son çalışmadan beri yeterli süre geçmediyse hiçbir şey yapmaz.
 const U = Deno.env.get("SUPABASE_URL")!, K = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -33,16 +33,10 @@ async function depo(ad: string, o: unknown) {
 }
 
 /* ---------------------------------------------------------------- uçaklar */
-function daireler(): [number, number][] {                                 // yoğun hava sahaları; yarıçap 250 deniz mili
-  const o: [number, number][] = [];
-  for (const [a0, a1, o0, o1] of [[33, 61, -9, 48], [22, 27, 38, 58], [28, 48, -122, -72], [10, 30, 72, 92], [2, 16, 98, 107], [23, 41, 104, 141], [-38, -27, 116, 152], [-30, -8, -58, -40], [19, 24, -104, -74]]) {
-    let la = a0, k = 0;
-    while (la <= a1 + .1) { const dl = 7.2 / Math.cos(la * Math.PI / 180); let lo = o0 + (k % 2 ? dl / 2 : 0); while (lo <= o1 + .1) { o.push([+la.toFixed(2), +lo.toFixed(2)]); lo += dl; } la += 6.2; k++; }
-  }
-  return o;
-}
-async function ucak(p: "a" | "b") {
-  const t0 = Date.now(), C = daireler().filter((_, i) => (i % 2 === 0) === (p === "a")), ac = new Map<string, unknown[]>(), ask = new Set<string>();
+// Uçak tipine göre istek: tek yanıtta o tipin dünyadaki bütün uçakları gelir (okyanuslar dahil). Sık tipler başta.
+const TIP = "B738 A320 A21N B38M A20N A321 A319 BCS3 B789 E75L A359 B77W A333 B788 B737 B739 E190 B763 B39M B77L CRJ9 E295 AT76 B772 PC12 CRJ7 A339 A388 A332 B78X E195 A35K E170 E55P B752 EC45 C56X EC35 B712 BCS1 DH8D C68A B748 CL35 E550 P28A P208 C208 CL60 C172 SR22 B744 A139 CRJX E145 GLEX E35L AT75 BE20 PC24 AS50 B764 CRJ2 GLF6 BE40 C25A B407 B773 A169 GLF5 E45X B350 C25B B753 SU95 GLF4 B734 GL7T F2TH H25B B190 DA42 S22T C680".split(" ");
+async function ucak(p: "a" | "b" | "c") {
+  const t0 = Date.now(), C = TIP.filter((_, i) => i % 3 === "abc".indexOf(p)), ac = new Map<string, unknown[]>(), ask = new Set<string>();
   let hata = 0, istek = 0; const son: string[] = [];
   const al = async (u: string, mil: boolean): Promise<boolean> => {
     istek++;
@@ -52,7 +46,7 @@ async function ucak(p: "a" | "b") {
       const j = await r.json(), now = (j.now ?? Date.now()) / 1000;
       for (const a of j.ac ?? []) {
         const h = String(a.hex).replace("~", ""); if (mil) ask.add(h);
-        if (a.lat == null || a.lon == null || (a.seen_pos ?? 0) > (mil ? 240 : 90)) continue;
+        if (a.lat == null || a.lon == null || (a.seen_pos ?? 0) > 240) continue;
         const al2 = a.alt_baro === "ground" ? 0 : typeof a.alt_baro === "number" ? a.alt_baro : a.alt_geom ?? -1;
         const x: unknown[] = [h, String(a.flight ?? "").trim(), a.r ?? "", a.t ?? "", +a.lat.toFixed(4), +a.lon.toFixed(4), Math.trunc(al2), Math.round(a.gs ?? 0), Math.round(a.track ?? a.true_heading ?? 0), Math.trunc(a.baro_rate ?? 0), Math.trunc(now - (a.seen_pos ?? 0))];
         if ((a.dbFlags ?? 0) & 1 || ask.has(h)) x.push(1);
@@ -61,19 +55,19 @@ async function ucak(p: "a" | "b") {
       return true;
     } catch (e) { son.push(String(e).slice(0, 60)); return false; }
   };
-  const Q: { u: string; m: boolean; n: number }[] = [{ u: "https://api.adsb.lol/v2/mil", m: true, n: 0 }, ...C.map(([a, o]) => ({ u: `https://api.adsb.lol/v2/point/${a}/${o}/250`, m: false, n: 0 }))];
-  let ara = 1050; const kos: Promise<void>[] = [];
-  while (Date.now() - t0 < 112000) {                                      // istekler sırayla başlar, yanıt beklenirken sıradaki yola çıkar
+  const Q: { u: string; m: boolean; n: number }[] = [...(p === "a" ? [{ u: "https://api.adsb.lol/v2/mil", m: true, n: 0 }] : []), ...C.map((x) => ({ u: "https://api.adsb.lol/v2/type/" + x, m: false, n: 0 }))];
+  let ara = 2500; const kos: Promise<void>[] = [];
+  while (Date.now() - t0 < 80000) {                                      // istekler sırayla başlar, yanıt beklenirken sıradaki yola çıkar
     const q = Q.shift();
     if (!q) { if (!kos.length) break; await Promise.all(kos.splice(0)); if (!Q.length) break; continue; }
-    const is = al(q.u, q.m).then((ok) => { if (ok) return; ara = Math.min(2200, ara + 120); if (++q.n < 4) Q.push(q); else hata++; });
+    const is = al(q.u, q.m).then((ok) => { if (ok) return; ara = Math.min(4000, ara + 250); if (++q.n < 4) Q.push(q); else hata++; });
     if (q.m) await is; else kos.push(is);
     await bekle(ara);
   }
-  await Promise.race([Promise.all(kos), bekle(8000)]);
+  await Promise.race([Promise.all(kos), bekle(6000)]);
   hata += Q.length;
   const o = { t: sn(), src: "adsb.lol (ODbL)", ask: ask.size, istek, hata, sure: Math.round((Date.now() - t0) / 1000), ac: [...ac.values()] };
-  if (ac.size < 150) throw new Error(`çok az uçak ${ac.size} hata ${hata} ${son.slice(-4).join(" | ")}`);
+  if (ac.size < 60) throw new Error(`çok az uçak ${ac.size} hata ${hata} ${son.slice(-4).join(" | ")}`);
   await depo(`ucak-${p}.json`, o);
   return { n: ac.size, ask: ask.size, istek, hata, sure: o.sure, son: son.slice(-3) };
 }
@@ -168,8 +162,8 @@ async function tohum() {                                                  // bir
   for (let i = 0; i < R.length; i += 8) await yazSatir(R.slice(i, i + 8)); return { gun: R.length };
 }
 
-const IS: Record<string, [number, () => Promise<unknown>]> = { a: [8.5, () => ucak("a")], b: [8.5, () => ucak("b")], jeo: [100, jeo], tohum: [1e6, tohum] };
-Deno.serve((q: Request) => {
+const IS: Record<string, [number, () => Promise<unknown>]> = { a: [8.5, () => ucak("a")], b: [8.5, () => ucak("b")], c: [8.5, () => ucak("c")], jeo: [100, jeo], tohum: [1e6, tohum], kur: [1, async () => { await yazSatir([{ k: "anahtar", d: { v: Deno.env.get("SUPABASE_ANON_KEY") ?? "" } }]); return (Deno.env.get("SUPABASE_ANON_KEY") ?? "").length; }] };
+Deno.serve((q: Request) => {                                            // JWT denetimi açık kalır; zamanlayıcı genel (anon) anahtarı ?p=kur ile yazılan satırdan okur
   const p = new URL(q.url).searchParams.get("p") ?? "", i = IS[p]; if (!i) return new Response("yok", { status: 404 });
   const is = (async () => {
     if (!await kilit(p, i[0])) return "erken";
