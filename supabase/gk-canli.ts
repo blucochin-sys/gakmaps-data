@@ -56,20 +56,20 @@ async function ucak(p: "a" | "b" | "c") {
     } catch (e) { son.push(String(e).slice(0, 60)); return false; }
   };
   const Q: { u: string; m: boolean; n: number }[] = [...(p === "a" ? [{ u: "https://api.adsb.lol/v2/mil", m: true, n: 0 }] : []), ...C.map((x) => ({ u: "https://api.adsb.lol/v2/type/" + x, m: false, n: 0 }))];
-  let ara = 2500; const kos: Promise<void>[] = [];
-  while (Date.now() - t0 < 80000) {                                      // istekler sırayla başlar, yanıt beklenirken sıradaki yola çıkar
+  const yaz = async () => { if (ac.size < 60) throw new Error(`çok az uçak ${ac.size} istek ${istek} ${son.slice(-4).join(" | ")}`); await depo(`ucak-${p}.json`, { t: sn(), src: "adsb.lol (ODbL)", ask: ask.size, istek, hata, sure: Math.round((Date.now() - t0) / 1000), ac: [...ac.values()] }); };
+  let ara = 1500, ara1 = 0; const kos: Promise<void>[] = [];
+  while (Date.now() - t0 < 126000) {                                      // istekler sırayla başlar, yanıt beklenirken sıradaki yola çıkar
+    if (!ara1 && Date.now() - t0 > 72000 && ac.size > 200) { ara1 = 1; await yaz(); }     // ara kayıt: iş yarıda kesilirse eldeki veri yayında kalır
     const q = Q.shift();
     if (!q) { if (!kos.length) break; await Promise.all(kos.splice(0)); if (!Q.length) break; continue; }
-    const is = al(q.u, q.m).then((ok) => { if (ok) return; ara = Math.min(4000, ara + 250); if (++q.n < 4) Q.push(q); else hata++; });
+    const is = al(q.u, q.m).then((ok) => { if (ok) { ara = Math.max(900, ara * .92); return; } ara = Math.min(5000, ara * 1.35); if (++q.n < 6) Q.splice(Math.min(Q.length, 3), 0, q); else hata++; });
     if (q.m) await is; else kos.push(is);
     await bekle(ara);
   }
   await Promise.race([Promise.all(kos), bekle(6000)]);
   hata += Q.length;
-  const o = { t: sn(), src: "adsb.lol (ODbL)", ask: ask.size, istek, hata, sure: Math.round((Date.now() - t0) / 1000), ac: [...ac.values()] };
-  if (ac.size < 60) throw new Error(`çok az uçak ${ac.size} hata ${hata} ${son.slice(-4).join(" | ")}`);
-  await depo(`ucak-${p}.json`, o);
-  return { n: ac.size, ask: ask.size, istek, hata, sure: o.sure, son: son.slice(-3) };
+  await yaz();
+  return { n: ac.size, ask: ask.size, istek, hata, sure: Math.round((Date.now() - t0) / 1000), kalan: Q.map((q) => q.u.slice(-4)), son: son.slice(-3) };
 }
 
 /* ---------------------------------------------------------------- jeopolitik */
