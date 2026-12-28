@@ -51,8 +51,17 @@
   /* ---------- veri kaynakları: {ms: yenileme süresi, get: () => Promise<[nokta]>} ---------- */
   const move = (p, sec) => { const d = p.v * sec / 6371000, b = p.h * Math.PI / 180, la = p.lat * Math.PI / 180; const la2 = Math.asin(Math.sin(la) * Math.cos(d) + Math.cos(la) * Math.sin(d) * Math.cos(b)); return [la2 * 180 / Math.PI, p.lon + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(la), Math.cos(d) - Math.sin(la) * Math.sin(la2)) * 180 / Math.PI]; };
   const altCol = a => a <= 0 ? '#9aa6b8' : a < 6000 ? '#ff9d3c' : a < 15000 ? '#ffe14d' : a < 25000 ? '#6fe06a' : a < 33000 ? '#45c8ff' : a < 38000 ? '#7d8bff' : '#d77bff';
+  /* uçaklar: Supabase (pg_cron, 10 dakikada bir); üç bölüm birleşir, bir bölüm gecikirse önceki turda görülenler 15 dakika durur */
+  const SB = 'https://fooomakmkcyunxhhrdus.supabase.co/storage/v1/object/public/canli/', UC = new Map();
+  async function ucakVeri() {
+    const R = await Promise.allSettled(['a', 'b', 'c'].map(k => fetch(SB + 'ucak-' + k + '.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('uçak ' + r.status); return r.json(); }))), s = Date.now() / 1000;
+    for (const r of R) if (r.status === 'fulfilled') for (const a of r.value.ac) { const o = UC.get(a[0]); if (!o || a[10] >= o[10]) UC.set(a[0], a); }
+    for (const [k, a] of UC) if (s - a[10] > 1200) UC.delete(k);
+    if (UC.size > 800) return { t: s, ac: [...UC.values()] };
+    return branch('live-data', 'planes.json');
+  }
   async function ucaklar(ticari) {
-    const j = await branch('live-data', 'planes.json');
+    const j = await ucakVeri();
     return j.ac.filter(a => !ticari || /^[A-Z]{3}\d/.test(a[1])).map(a => ({
       id: a[0], lat: a[4], lon: a[5], h: a[8], v: a[7] * .5144, t: a[10], raw: a, mil: milU(a), ic: JET.test(a[3]) ? 'j' : 'p', c: altCol(a[6]), mv: a[6] > 0 && a[7] > 60,
       get cc() { return hexCc(a[0]); }, info: () => { const cc = hexCc(a[0]); return [a[1] || a[2] || a[0].toUpperCase(), milU(a) ? 'Askerî uçak' : 'Uçak', [['Ülke', ulke(cc)], ['Tip', a[3]], ['Tescil', a[2]], ['İrtifa', a[6] > 0 ? n1(a[6] * .3048 / 1000, 1) + ' km (' + a[6].toLocaleString('tr-TR') + ' ft)' : 'Yerde'], ['Hız', Math.round(a[7] * 1.852) + ' km/sa'], ['Yön', a[8] + '°'], ['Dikey', a[9] > 200 ? 'Tırmanıyor' : a[9] < -200 ? 'Alçalıyor' : 'Düz uçuş'], ['Son sinyal', ago(a[10])]], 'adsb.lol (ODbL)']; } }));
