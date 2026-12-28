@@ -457,7 +457,7 @@
     if (v) world().then(() => { Q.forEach(name); draw(); list(); }).catch(() => {}); if (on.quake) { if (F.fault || F.plate) tect(); cities(); loadQ(); live(); } else if (ws) { try { ws.close(); } catch (_) {} } if (on.virus) loadV();
     anim(); draw(); list(); mark();
   }
-  function mark() { document.querySelectorAll('[data-live]').forEach(b => { const k = b.dataset.live; b.classList.toggle('on', !!(on[k] || (window.GKLIVE && GKLIVE.on[k]) || (k === 'op' && window.GKOPS && GKOPS.on))); }); }
+  function mark() { document.querySelectorAll('[data-live]').forEach(b => { const k = b.dataset.live; b.classList.toggle('on', !!(on[k] || (window.GKLIVE && GKLIVE.on[k]) || (k === 'op' && window.GKOPS && GKOPS.on))); }); const ec = document.getElementById('ecoBtn'); if (ec) ec.classList.toggle('on', on.quake || on.virus || on.jeo || !!(window.GKLIVE && (GKLIVE.on.planes || GKLIVE.on.ships)) || !!(window.GKOPS && GKOPS.on)); }
   setInterval(() => { if (document.hidden) return; if (on.quake) { loadQ(); if (!sel) list(); } if (on.virus) loadV(); if (on.jeo) ek('jeo.json', j => { JEO = j; }); }, 30000);
   window.GKHAZ = { on, toggle, mark, _: { F, V, get Q() { return Q; }, get EV() { return EV; }, get FLU() { return FLU; }, get EU() { return EU; }, rate, covD, evs, own, SND, VZ, vz, world, list, counts, lands, txt, inC, shown, TRB, loadV, loadQ, cities, sutun, cizgi, get W() { return W; }, get COV() { return COV; }, get JEO() { return JEO; }, set JEO(v) { JEO = v; }, get V27() { return V27; }, set V27(v) { V27 = v; }, Y7, pick, get sel() { return sel; } } };
 })();

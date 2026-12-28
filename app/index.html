@@ -1109,7 +1109,7 @@ body.sea-layer .label-tiles, body.sea-layer .leaflet-marker-pane, body.sea-layer
   <button class="lbtn" data-layer="storm" aria-label="Fırtınalar (Oraj)" title="Fırtınalar (Oraj)"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.7 14.5h11a3.7 3.7 0 0 0 .1-7.4 5.7 5.7 0 0 0-10.9-1.2 4.4 4.4 0 0 0-.2 8.6Z"/><path d="m13 13-3 4h3l-1 4 4-5h-3l1-3"/></svg></span><span class="lb">Fırtına</span></button>
   <button class="lbtn" data-layer="snow" aria-label="Yeni kar" title="Yeni kar"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8v18.4M4 7.4l16 9.2M4 16.6l16-9.2M9.5 4.2 12 6.7l2.5-2.5M9.5 19.8 12 17.3l2.5 2.5M3.8 10.3l3.4-.9-.9-3.4M20.2 13.7l-3.4.9.9 3.4M3.8 13.7l3.4.9-.9 3.4M20.2 10.3l-3.4-.9.9-3.4"/></svg></span><span class="lb">Yeni Kar</span></button>
   <button class="lbtn" data-layer="temp" aria-label="Sıcaklık" title="Sıcaklık"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.2V5.1a3 3 0 0 0-6 0v9.1a5.2 5.2 0 1 0 6 0Z"/><path d="M11 7v9.1M11 18.2h.01"/></svg></span><span class="lb">Sıcaklık</span></button>
-  <button class="lbtn new" data-live="virus" aria-label="Virüs" title="Virüs"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 16.600 4.700v5.300L12 12.700 7.400 10V4.700ZM7.400 4.700 12 7.400l4.600-2.700M12 7.400v5.300M12 12.700v5.300M8.900 18h6.200M8.900 18 6.300 15.300 3.600 21.500M15.100 18l2.600-2.700 2.700 6.200M10.600 18l-1.100 4M13.400 18l1.100 4"/></svg></span><span class="lb">Virüs</span></button>
+  <button class="lbtn new" id="ecoBtn" data-eco="1" aria-label="GakEco" title="GakEco" aria-haspopup="dialog"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.200"/><circle cx="12" cy="4" r="1.900"/><circle cx="19.400" cy="9.500" r="1.900"/><circle cx="16.600" cy="18.700" r="1.900"/><circle cx="7.400" cy="18.700" r="1.900"/><circle cx="4.600" cy="9.500" r="1.900"/><path d="M12 5.900v2.900M17.600 10.100l-2.600.9M15.500 17.100l-1.600-2.500M8.500 17.100l1.600-2.500M6.400 10.100l2.600.9"/></svg></span><span class="lb">GakEco</span></button>
 </div>
 
 <div id="menuScrim"></div>
@@ -7753,10 +7753,24 @@ function menuBackV12() {
   menuShow(MENU_ROOT_FOR[menuView] || 'home', false);
 }
 function refreshSettingsView() { if (menuView === 'settings') { const top = $('menuPanel').scrollTop; renderSettingsView(); $('menuPanel').scrollTop = top; } }
-const LIVE_MENU = [['planes', 'Uçaklar', 'Havadaki uçaklar, uçuş no, irtifa'], ['ships', 'Gemiler', 'Küçük, orta ve büyük ticari gemiler'], ['quake', 'Deprem Haritası', 'Son depremler, faylar, levhalar'], ['virus', 'Virüs Haritası', 'Aktif salgınlar, grip, RSV, 2027'], ['jeo', 'Jeopolitik', 'Güncel krizler, ülkeler arası gerginlik'], ['op', 'Geçmiş Operasyonlar', 'Maduro ve İran: uçuşlar dakika dakika']];
+const LIVE_MENU = [['planes', 'Uçaklar', 'Havadaki uçaklar, uçuş no, irtifa'], ['ships', 'Gemiler', 'Küçük, orta ve büyük ticari gemiler'], ['quake', 'Deprem Haritası', 'Son depremler, faylar, levhalar'], ['virus', 'Virüs Haritası', 'Aktif salgınlar, grip, RSV, 2027'], ['jeo', 'Jeopolitik', 'Güncel krizler, ülkeler arası gerginlik'], ['op', 'Geçmiş Operasyonlar', 'Küba, İran, Venezuela ve WW3 Eşiği']];
+const ECO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.200"/><circle cx="12" cy="4" r="1.900"/><circle cx="19.400" cy="9.500" r="1.900"/><circle cx="16.600" cy="18.700" r="1.900"/><circle cx="7.400" cy="18.700" r="1.900"/><circle cx="4.600" cy="9.500" r="1.900"/><path d="M12 5.900v2.900M17.600 10.100l-2.600.9M15.500 17.100l-1.600-2.500M8.500 17.100l1.600-2.500M6.400 10.100l2.600.9"/></svg>';
 const LIVE_ICON = { jeo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3.500 9.500h17M3.500 14.500h17M12 3c-3 3-3.800 6-3.800 9s.8 6 3.800 9"/><path d="m16 8-3.200 4.200h3.400L13 16.500"/></svg>', op: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v5h5M4.600 9A8.500 8.500 0 1 1 3.600 13.500"/><path d="M12 7.500v5l3.500 2"/></svg>', planes: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.9 0 1.4 1.2 1.4 2.600v4l7.600 4.600v1.900l-7.600-2.300v4.200l2.200 1.700v1.500L12 19.700l-3.600 1v-1.500l2.200-1.700v-4.200L3 15.600v-1.900l7.600-4.600v-4c0-1.400.5-2.600 1.400-2.600Z"/></svg>', ships: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.500h18l-2.300 5H5.300L3 14.500Z"/><path d="M6.500 14.500V9.500h9l2 5M9.500 9.500v-4h3v4"/></svg>', quake: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l2-6 3.200 13L14 8l1.800 6 1.200-2h5"/></svg>', virus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 16.600 4.700v5.300L12 12.700 7.400 10V4.700ZM7.400 4.700 12 7.400l4.600-2.700M12 7.400v5.300M12 12.700v5.300M8.900 18h6.200M8.900 18 6.300 15.300 3.600 21.500M15.100 18l2.600-2.700 2.700 6.200M10.600 18l-1.100 4M13.400 18l1.100 4"/></svg>' };
-function gkLive(k) { if (window.GKOPS && GKOPS.on && k !== 'op') GKOPS.toggle(); const m = k === 'op' ? window.GKOPS : k === 'quake' || k === 'virus' || k === 'jeo' ? window.GKHAZ : window.GKLIVE; if (m) m.toggle(k); else toast('Canlı harita yüklenemedi, sayfayı yenile.'); }
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#sidebar [data-live]'); if (b) { e.preventDefault(); gkLive(b.dataset.live); } });
+/* GakEco: canlı haritalar tek simgede */
+const gkEcoOn = k => !!((window.GKLIVE && GKLIVE.on[k]) || (window.GKHAZ && GKHAZ.on[k]) || (k === 'op' && window.GKOPS && GKOPS.on));
+function gkEco(v) {
+  let p = $('ecoP'); if (!p) {
+    const st = document.createElement('style'); st.textContent = `#ecoP{position:fixed;inset:0;z-index:100001;display:none;background:rgba(4,8,16,.55);font:14px/1.35 system-ui,sans-serif;color:#f2f6fc}#ecoP.on{display:block}#ecoP .ek{position:absolute;right:calc(14px + var(--ecoR,136px));top:50%;transform:translateY(-50%);width:min(560px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow-y:auto;background:#0c1523;border:1px solid #20304a;border-radius:18px;padding:16px}#ecoP .eh{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}#ecoP h2{margin:0;font-size:20px;letter-spacing:-.3px}#ecoP .ex{width:40px;height:40px;border:0;border-radius:11px;background:#16233a;color:#fff;font-size:24px;line-height:1;cursor:pointer}#ecoP .eg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}#ecoP .eb{border:2px solid transparent;border-radius:14px;background:#131f31;color:inherit;font:inherit;padding:0 0 11px;overflow:hidden;cursor:pointer;text-align:center;font-weight:700}#ecoP .eb:hover{background:#1a2a42}#ecoP .eb.on{border-color:#e9f0fa}#ecoP .eb:focus-visible,#ecoP .ex:focus-visible{outline:3px solid #86c5ff;outline-offset:1px}#ecoP .eb canvas{display:block;width:100%;height:auto;aspect-ratio:264/168;margin-bottom:9px}@media(max-width:760px){#ecoP .ek{right:0;left:0;top:auto;bottom:0;transform:none;width:auto;border-radius:18px 18px 0 0;border-width:1px 0 0;padding:14px 14px calc(16px + env(safe-area-inset-bottom))}#ecoP .eg{grid-template-columns:repeat(2,1fr)}}@media(max-height:480px){#ecoP .eg{grid-template-columns:repeat(3,1fr)}}`; document.head.appendChild(st);
+    p = document.createElement('div'); p.id = 'ecoP'; p.innerHTML = '<div class="ek" role="dialog" aria-label="GakEco"><div class="eh"><h2>GakEco</h2><button type="button" class="ex" aria-label="Kapat">×</button></div><div class="eg"></div></div>'; document.body.appendChild(p);
+    p.addEventListener('click', e => { const b = e.target.closest('.eb'); if (b) { gkEco(0); gkLive(b.dataset.k); } else if (e.target === p || e.target.closest('.ex')) gkEco(0); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && p.classList.contains('on')) { gkEco(0); const b = $('ecoBtn'); if (b) b.focus(); } });
+  }
+  if (!v) { p.classList.remove('on'); return; }
+  const g = p.querySelector('.eg'); g.textContent = ''; for (const [k, n] of LIVE_MENU) { const b = document.createElement('button'); b.type = 'button'; b.className = 'eb' + (gkEcoOn(k) ? ' on' : ''); b.dataset.k = k; b.setAttribute('aria-pressed', gkEcoOn(k)); try { b.appendChild(gkLiveThumb(k)); } catch (_) {} b.appendChild(document.createTextNode(n)); g.appendChild(b); }
+  const sb = $('sidebar'); if (sb) p.style.setProperty('--ecoR', Math.round(innerWidth - sb.getBoundingClientRect().left) + 'px'); p.classList.add('on'); p.querySelector('.ex').focus({ preventScroll: true });
+}
+function gkLive(k) { if (k === 'eco') return gkEco(1); if (window.GKOPS && GKOPS.on && k !== 'op') GKOPS.toggle(); const m = k === 'op' ? window.GKOPS : k === 'quake' || k === 'virus' || k === 'jeo' ? window.GKHAZ : window.GKLIVE; if (m) m.toggle(k); else toast('Canlı harita yüklenemedi, sayfayı yenile.'); }
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#sidebar [data-live]'); if (b) { e.preventDefault(); gkLive(b.dataset.live); } if (e.target.closest && e.target.closest('#ecoBtn')) { e.preventDefault(); gkEco(1); } });
 function renderHomeV12() {
   const item = (act, ico, t, s, cls = '') => `<button class="mitem ${cls}" data-act="${act}"><span class="ic">${v12svg(ico)}</span><span><b>${t}</b><small>${s}</small></span><span class="go">›</span></button>`;
   $('mHome').innerHTML = `
@@ -7768,7 +7782,7 @@ function renderHomeV12() {
     <div class="qlayers" id="qlayers"></div>
     <div class="msecT">Canlı haritalar</div>
     <div class="mgrid">
-    ${LIVE_MENU.map(x => `<button class="mitem" data-act="live" data-live="${x[0]}"><span class="ic">${LIVE_ICON[x[0]]}</span><span><b>${x[1]}</b><small>${x[2]}</small></span><span class="go">›</span></button>`).join('')}
+    <button class="mitem" data-act="live" data-live="eco"><span class="ic">${ECO_ICON}</span><span><b>GakEco</b><small>Uçak, gemi, deprem, virüs, jeopolitik, operasyonlar</small></span><span class="go">›</span></button>
     </div>
     <div class="msecT">Menü</div>
     <div class="mgrid">
@@ -7841,8 +7855,8 @@ function buildQuickTiles() {                                                  //
   const close = () => ov.classList.remove('on');
   function build() {
     col.textContent = '';
-    LIVE_MENU.forEach(([k, n]) => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'wmI' + ((window.GKLIVE && GKLIVE.on[k]) || (window.GKHAZ && GKHAZ.on[k]) || (k === 'op' && window.GKOPS && GKOPS.on) ? ' on' : '');
+    [['eco', 'GakEco']].forEach(([k, n]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'wmI' + (LIVE_MENU.some(x => gkEcoOn(x[0])) ? ' on' : '');
       const l = document.createElement('span'); l.textContent = n; b.appendChild(l);
       const t = document.createElement('span'); t.className = 'wmT'; try { t.appendChild(gkLiveThumb(k)); } catch (_) {} b.appendChild(t);
       b.onclick = () => { close(); gkLive(k); }; col.appendChild(b);
@@ -9530,10 +9544,7 @@ const LAYER_CATALOG = [
     { k: 'swellp', n: 'Ölü Dalga Periyodu', d: 'Dalga periyodu (saniye)', isNew: 1, ok: 1 },
     { k: 'current', n: 'Akıntı', d: 'Deniz yüzeyi akıntı hızı ve yönü', isNew: 1, ok: 1 }] },
   { cat: 'Canlı Takip', items: [
-    { k: 'planes', n: 'Uçak Takipçisi', d: 'Havadaki uçaklar, uçuş no, hız, irtifa, ülke', isNew: 1, ok: 1, live: 1 },
-    { k: 'ships', n: 'Gemi Takipçisi', d: 'Gemiler ve bayrak ülkeleri', isNew: 1, ok: 1, live: 1 },
-    { k: 'quake', n: 'Deprem Haritası', d: 'Son depremler, fay hatları, levha sınırları', isNew: 1, ok: 1, live: 1 },
-    { k: 'virus', n: 'Virüs Haritası', d: 'Aktif salgınlar, grip, RSV, COVID-19', isNew: 1, ok: 1, live: 1 },
+    { k: 'eco', n: 'GakEco', d: 'Uçak, gemi, deprem, virüs, jeopolitik, geçmiş operasyonlar', isNew: 1, ok: 1, live: 1 },
     { k: 'stations', n: 'İstasyonlar', d: 'İstasyon, şamandıra, uydu, radyosonde, sensör, kamera', isNew: 1, ok: 1, live: 1 }] },
   { cat: 'Yağış ve Şimşek', items: [
     { k: 'radar', n: 'Radar', d: 'Gerçek zamanlı yağış radarı (RainViewer)', isNew: 1, ok: 1 },
