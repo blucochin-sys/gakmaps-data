@@ -9266,6 +9266,7 @@ const GP = [
   { k: 'extra', n: 'Premium Extra', tag: '', sub: 'Her şey, en yüksek sınırlarla', m: [289.99, 144.99], y: [3479.88, 1739.94], f: ['Premium Plus içindeki her şey', 'Tüm yeni katmanlara erken erişim', 'Daha yüksek kullanım sınırları', 'Daha uzun ve daha büyük video çıktıları', 'Yeni modellere ilk erişim', 'Gelişmiş uyarı ve bildirimler', 'En yüksek öncelikli destek'] }
 ];
 let gpPer = 'm';
+const GP_SATIS = false; /* gecici: site kaydi onaylaninca true */
 const gpTL = n => '₺' + n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 function gpRender() {
   const box = document.getElementById('gpBox'); if (!box) return;
@@ -9274,12 +9275,13 @@ function gpRender() {
     const v = gpPer === 'm' ? p.m : p.y, per = gpPer === 'm' ? '/ay' : '/yıl';
     return `<div class="gpC ${p.tag ? 'hot' : ''}"><div class="gpN">${p.n}${p.tag ? `<span class="gpT">${p.tag}</span>` : ''}</div><div class="gpSub">${p.sub}</div>
       <div class="gpOld">${gpTL(v[0])}</div><div class="gpPr">${gpTL(v[1])}<small>${per}</small></div><div class="gpOff">%50 indirim</div>
-      <button class="gpB" data-gp="${p.k}">${p.n}'a geç</button>
+      <button class="gpB" data-gp="${p.k}"${GP_SATIS ? '' : ' disabled style="opacity:.55;cursor:default"'}>${GP_SATIS ? p.n + "'a geç" : 'Geçici olarak kapalı'}</button>
       <ul>${p.f.map(x => `<li>${x}</li>`).join('')}</ul></div>`;
   }).join('');
   box.querySelectorAll('.gpPer button').forEach(b => b.classList.toggle('on', b.dataset.per === gpPer));
   box.querySelector('.gpS').textContent = act ? `Premium etkin: ${premiumLeftDays()} gün kaldı` : '';
   box.querySelectorAll('[data-gp]').forEach(b => b.onclick = async () => {
+    if (!GP_SATIS) return;
     if (!window.gkAuth) return toast('Giriş sistemi yükleniyor, tekrar dene.', 3000);
     b.disabled = true;
     try {
