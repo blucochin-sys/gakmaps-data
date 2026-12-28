@@ -11,7 +11,9 @@ Bir kaynak hata verirse önceki dosya korunur.
 """
 import asyncio
 import csv
+import gzip
 import html
+import http.client
 import io
 import json
 import math
@@ -22,6 +24,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from collections import Counter
 from pathlib import Path
 
 UA = {"User-Agent": "gakmaps-data/1.0 (+https://gakmap.online)"}
@@ -63,48 +66,84 @@ def circles():
             k += 1
 
 
+UCAK_SURE = 440                                                   # saniye: tur bu sürede biter, o ana kadar toplanan kesin kaydedilir
+
+
 def planes():
-    ac, fail, n, ask = {}, 0, 0, set()
-    try:                                                          # yanıt vermeyen çemberlerde 15 dakikadan yeni önceki konumlar kalsın
+    """Yoğun ve en uzun süredir yenilenmeyen bölge önce istenir. Süre dolunca eldekiler kaydedilir; hiçbir tur boşa gitmez."""
+    bas, ac, ask, say = time.time(), {}, set(), Counter()
+    try:                                                          # bu turda yetişmeyen bölgelerin son konumları kalsın
         for a in json.loads((OUT / "planes.json").read_text(encoding="utf-8"))["ac"]:
-            if time.time() - a[10] < 900:
+            if bas - a[10] < 1500:
                 ac[a[0]] = a
     except Exception:
         pass
-    bas, liste = time.time(), [("mil", 0)] + list(circles())      # ilk istek: dünya genelindeki askerî uçaklar
-    tur1 = len(liste)
-    for la, lo in liste:
-        n += 1
-        if n > tur1 and time.time() - bas > 480:
-            break
-        for k in range(1 if n > tur1 else 2):
+    dur = OUT / "planes-durum.json"
+    try:
+        D = json.loads(dur.read_text(encoding="utf-8"))
+    except Exception:
+        D = {}
+    C = [f"{la}/{lo}" for la, lo in circles()]
+    C.sort(key=lambda c: -(bas - D.get(c, [0, 40])[0]) * (D.get(c, [0, 40])[1] + 15) if c in D else -1e12)
+    con, ara, yeni, liste, ist = None, .7, 0, ["mil"] + C, 0
+    while liste and time.time() - bas < UCAK_SURE:
+        c = liste.pop(0)
+        ist += 1
+        t0 = time.time()
+        try:
+            if con is None:
+                con = http.client.HTTPSConnection("api.adsb.lol", timeout=15)
+            con.request("GET", "/v2/mil" if c == "mil" else f"/v2/point/{c}/250", headers={**UA, "Accept-Encoding": "gzip"})
+            r = con.getresponse()
+            b = r.read()
+            if r.status != 200:
+                say[r.status] += 1
+                if r.status == 429 or r.status >= 500:            # yavaşla, bölgeyi birkaç istek sonrasına al
+                    try:
+                        bek = float(r.headers.get("Retry-After") or 0)
+                    except ValueError:
+                        bek = 0
+                    ara = min(6, ara * 1.5 + .2)
+                    liste.insert(min(len(liste), 4), c)
+                    time.sleep(min(20, max(bek, ara)))
+                continue
+            j = json.loads(gzip.decompress(b) if r.headers.get("Content-Encoding") == "gzip" else b)
+        except Exception as e:
+            say[type(e).__name__] += 1
             try:
-                j = json.loads(get("https://api.adsb.lol/v2/mil" if la == "mil" else f"https://api.adsb.lol/v2/point/{la}/{lo}/250", 25))
-                if la == "mil":
-                    for a in j.get("ac", []):
-                        a["dbFlags"] = 1
-                        ask.add(a["hex"].strip("~"))
-                now = j.get("now", time.time() * 1000) / 1000
-                for a in j.get("ac", []):
-                    if "lat" not in a or "lon" not in a or a.get("seen_pos", 0) > (240 if la == "mil" else 90):
-                        continue
-                    alt = a.get("alt_baro")
-                    alt = 0 if alt == "ground" else (alt if isinstance(alt, (int, float)) else a.get("alt_geom") or -1)
-                    ac[a["hex"].strip("~")] = [a["hex"].strip("~"), (a.get("flight") or "").strip(), a.get("r") or "", a.get("t") or "", round(a["lat"], 4), round(a["lon"], 4), int(alt),
-                                    round(a.get("gs") or 0), round(a.get("track") or a.get("true_heading") or 0), int(a.get("baro_rate") or 0), int(now - a.get("seen_pos", 0))] + ([1] if a.get("dbFlags", 0) & 1 or a["hex"].strip("~") in ask else [])
-                break
-            except Exception as e:
-                if k and n <= tur1:                               # yanıt vermeyen bölge listenin sonunda bir kez daha istenir
-                    liste.append((la, lo))
-                elif n > tur1:
-                    fail += 1
-                    print("planes", la, lo, e)
-                time.sleep(6)
-        time.sleep(1.1)
-    print("uçak", len(ac), "askerî", sum(len(x) > 11 for x in ac.values()), "istek", n, "hata", fail)
-    if len(ac) < 300:
-        raise RuntimeError("çok az uçak")
+                con.close()
+            except Exception:
+                pass
+            con = None
+            liste.append(c)
+            time.sleep(1)
+            continue
+        say["tamam"] += 1
+        say["istek ms"] += int((time.time() - t0) * 1000)
+        ara = max(.45, ara * .93)
+        now = j.get("now", time.time() * 1000) / 1000
+        n = 0
+        for a in j.get("ac", []):
+            h = a["hex"].strip("~")
+            if c == "mil":
+                a["dbFlags"] = 1
+                ask.add(h)
+            if "lat" not in a or "lon" not in a or a.get("seen_pos", 0) > (240 if c == "mil" else 90):
+                continue
+            alt = a.get("alt_baro")
+            alt = 0 if alt == "ground" else (alt if isinstance(alt, (int, float)) else a.get("alt_geom") or -1)
+            ac[h] = [h, (a.get("flight") or "").strip(), a.get("r") or "", a.get("t") or "", round(a["lat"], 4), round(a["lon"], 4), int(alt),
+                     round(a.get("gs") or 0), round(a.get("track") or a.get("true_heading") or 0), int(a.get("baro_rate") or 0), int(now - a.get("seen_pos", 0))] + ([1] if a.get("dbFlags", 0) & 1 or h in ask else [])
+            n += 1
+        if c != "mil":
+            D[c] = [int(time.time()), n]
+        time.sleep(ara)
+    taze = sum(time.time() - a[10] < 660 for a in ac.values())
+    print("uçak", len(ac), "taze", taze, "askerî", sum(len(x) > 11 for x in ac.values()), "istek", ist, dict(say), "kalan bölge", len(liste), "ara", round(ara, 2), "süre", int(time.time() - bas), flush=True)
+    if taze < 100:
+        raise RuntimeError("yeni uçak gelmedi")
     save("planes.json", {"t": int(time.time()), "src": "adsb.lol (ODbL)", "ask": len(ask), "ac": list(ac.values())})
+    save("planes-durum.json", D)
 
 
 def buoys():

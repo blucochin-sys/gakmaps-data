@@ -448,58 +448,7 @@ def gemi():
         save("gemi-iran.json", {"sar": by, "vos": I})
 
 
-def kuba():
-    """28 Aralık 2026 Havana saldırısı: adsb.lol ısı dosyalarından (yarım saatlik, tüm dünya) Karayip kutusundaki uçuşlar; bir kez üretilir"""
-    f = OUT / "op-kuba.json"
-    if f.exists() and "kuba" not in SEC:
-        return
-    M = {}
-    try:                                                             # tescil, tip, askerî işareti: tar1090-db
-        import csv as _c
-        for r in _c.reader(io.StringIO(gzip.decompress(get("https://raw.githubusercontent.com/wiedehopf/tar1090-db/csv/aircraft.csv.gz", 120)).decode("utf-8", "replace")), delimiter=";"):
-            if len(r) > 3:
-                M[r[0].lower()] = (r[1], r[2], 1 if r[3][:1] == "1" else 0)
-    except Exception as e:
-        log("uçak listesi", e)
-    A, t = {}, 0
-    for n in range(10, 26):
-        try:
-            b = get(f"https://adsb.lol/globe_history/2026/12/28/heatmap/{n:02d}.bin.ttf", 180, 2)
-        except Exception as e:
-            log("kuba", n, e)
-            continue
-        if b[:2] == b"\x1f\x8b":
-            b = gzip.decompress(b)
-        say = 0
-        for h, la, lo, alt, gs in struct.iter_unpack("<Iiihh", b[:len(b) // 16 * 16]):
-            if h == 0xe7f7c9d:
-                t = (la & 0xffffffff) * 4294967.296 + (lo & 0xffffffff) / 1000
-                continue
-            x = h & 0xffffff
-            if la > 1073741824:
-                if x in A:
-                    c = struct.pack("<ihh", lo, alt, gs).decode("latin1").strip("\0 ")
-                    if c and c.isprintable():
-                        A[x]["c"][c] = A[x]["c"].get(c, 0) + 1
-                continue
-            if t and 9e6 < la < 34e6 and -96e6 < lo < -60e6:
-                o = A.setdefault(x, {"c": {}, "p": []})
-                if not o["p"] or t - o["p"][-1][0] >= 25:
-                    o["p"].append([round(t), round(la / 1e6, 4), round(lo / 1e6, 4), 0 if alt == -123 else alt * 25])
-                    say += 1
-        log("kuba", n, len(b), "nokta", say, "uçak", len(A))
-    R = []
-    for x, o in A.items():
-        h = f"{x:06x}"
-        m = M.get(h, ("", "", 0))
-        if len(o["p"]) > 2:
-            R.append([h, m[0], m[1], 1 if m[2] or 0xadf7c8 <= x <= 0xafffff else 0, max(o["c"], key=o["c"].get) if o["c"] else "", o["p"]])
-    log("kuba uçak", len(R), "askerî", [(r[0], r[1], r[2], r[4], len(r[5])) for r in R if r[3]][:80])
-    if len(R) > 50:
-        save("op-kuba.json", R)
-
-
-for ad, f in (("kuba", kuba), ("jeo", jeo), ("v27", v27), ("gemi", gemi)):
+for ad, f in (("jeo", jeo), ("v27", v27), ("gemi", gemi)):
     if SEC and ad not in SEC:
         continue
     if ad == "v27" and not SEC and (OUT / "v27.json").exists() and (lambda v: v.get("b") == 2 and time.time() - v["t"] < 6.5 * 86400)(json.loads((OUT / "v27.json").read_text(encoding="utf-8"))):
