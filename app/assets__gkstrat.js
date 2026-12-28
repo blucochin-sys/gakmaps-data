@@ -116,12 +116,12 @@ body.strat{--bottombar-h:30px!important}body.strat #modelRow,body.strat #hourRow
   document.head.appendChild(css);
   document.addEventListener('DOMContentLoaded', kr); function kr() { const a = document.getElementById('attrib'); if (a && !document.getElementById('gsKr')) { const s = document.createElement('span'); s.id = 'gsKr'; s.textContent = '© OpenStreetMap, OpenFreeMap, AWS Terrain Tiles'; a.appendChild(s); } } kr();
   /* hava katmanı seçilince hava haritasına dönülür */
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-layer]'); if (!b || !b.dataset.layer || !US.size) return; if (US.has('virus') && window.GKHAZ) return GKHAZ.toggle('virus'); rel = 1; uygula(); }, true);
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-layer]'); if (!b || !b.dataset.layer || !US.size) return; if (US.has('virus') && window.GKHAZ) return GKHAZ.toggle('virus'); if (US.has('jeo') && window.GKHAZ) return GKHAZ.toggle('jeo'); rel = 1; uygula(); }, true);
   const eski = window.glbApply; if (typeof eski === 'function') window.glbApply = function () { const r = eski.apply(this, arguments); if (act) kabart(); return r; };
   const yaz = () => { try { if (kur && GL().maps[1].getSource('gs-ad')) GL().maps[1].getSource('gs-ad').setData(yazi()); } catch (_) {} };
   let vk = '';
   window.GKSTRAT = {
-    use(k, v) { if (v) { US.add(k); rel = 0; } else US.delete(k); tintO = US.has('virus') ? 0 : 1; air = US.has('planes') || US.has('air') ? 1 : 0; if (act) ince(); uygula(); },
+    use(k, v) { if (v) { US.add(k); rel = 0; } else US.delete(k); tintO = US.has('virus') || US.has('jeo') ? 0 : 1; air = US.has('planes') || US.has('air') ? 1 : 0; if (act) ince(); uygula(); },
     get on() { return !!act; }, hazir,
     world(w) { if (W === w) return; W = w; yaz(); },
     /* v: ülke -> ad altında yazılacak değer, m: işareti olan ülkeler (ad işaretin altına iner) */

@@ -1109,6 +1109,8 @@ body.sea-layer .label-tiles, body.sea-layer .leaflet-marker-pane, body.sea-layer
   <button class="lbtn" data-layer="snow" aria-label="Yeni kar" title="Yeni kar"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8v18.4M4 7.4l16 9.2M4 16.6l16-9.2M9.5 4.2 12 6.7l2.5-2.5M9.5 19.8 12 17.3l2.5 2.5M3.8 10.3l3.4-.9-.9-3.4M20.2 13.7l-3.4.9.9 3.4M3.8 13.7l3.4.9-.9 3.4M20.2 10.3l-3.4-.9.9-3.4"/></svg></span><span class="lb">Yeni Kar</span></button>
   <button class="lbtn" data-layer="temp" aria-label="Sıcaklık" title="Sıcaklık"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.2V5.1a3 3 0 0 0-6 0v9.1a5.2 5.2 0 1 0 6 0Z"/><path d="M11 7v9.1M11 18.2h.01"/></svg></span><span class="lb">Sıcaklık</span></button>
   <button class="lbtn new" data-live="virus" aria-label="Virüs" title="Virüs"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 16.600 4.700v5.300L12 12.700 7.400 10V4.700ZM7.400 4.700 12 7.400l4.600-2.700M12 7.400v5.300M12 12.700v5.300M8.900 18h6.200M8.900 18 6.300 15.300 3.600 21.500M15.100 18l2.600-2.700 2.700 6.200M10.600 18l-1.100 4M13.400 18l1.100 4"/></svg></span><span class="lb">Virüs</span></button>
+  <button class="lbtn new" data-live="jeo" aria-label="Jeopolitik" title="Jeopolitik"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3.500 9.500h17M3.500 14.500h17M12 3c-3 3-3.800 6-3.800 9s.8 6 3.800 9"/><path d="m16 8-3.200 4.200h3.400L13 16.500"/></svg></span><span class="lb">Jeopolitik</span></button>
+  <button class="lbtn new" data-live="op" aria-label="Geçmiş operasyonlar" title="Geçmiş operasyonlar"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v5h5M4.600 9A8.500 8.500 0 1 1 3.600 13.500"/><path d="M12 7.500v5l3.500 2"/></svg></span><span class="lb">Operasyon</span></button>
 </div>
 
 <div id="menuScrim"></div>
@@ -7752,9 +7754,9 @@ function menuBackV12() {
   menuShow(MENU_ROOT_FOR[menuView] || 'home', false);
 }
 function refreshSettingsView() { if (menuView === 'settings') { const top = $('menuPanel').scrollTop; renderSettingsView(); $('menuPanel').scrollTop = top; } }
-const LIVE_MENU = [['planes', 'Uçaklar', 'Havadaki uçaklar, uçuş no, irtifa'], ['ships', 'Gemiler', 'Küçük, orta ve büyük ticari gemiler'], ['quake', 'Deprem Haritası', 'Son depremler, faylar, levhalar'], ['virus', 'Virüs Haritası', 'Aktif salgınlar, grip, RSV']];
-const LIVE_ICON = { planes: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.9 0 1.4 1.2 1.4 2.600v4l7.600 4.600v1.900l-7.600-2.300v4.200l2.200 1.700v1.500L12 19.700l-3.600 1v-1.500l2.200-1.700v-4.200L3 15.600v-1.900l7.600-4.600v-4c0-1.400.5-2.600 1.400-2.600Z"/></svg>', ships: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.500h18l-2.300 5H5.300L3 14.500Z"/><path d="M6.500 14.500V9.500h9l2 5M9.500 9.500v-4h3v4"/></svg>', quake: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l2-6 3.200 13L14 8l1.800 6 1.200-2h5"/></svg>', virus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 16.600 4.700v5.300L12 12.700 7.400 10V4.700ZM7.400 4.700 12 7.400l4.600-2.700M12 7.400v5.300M12 12.700v5.300M8.900 18h6.200M8.900 18 6.300 15.300 3.600 21.500M15.100 18l2.600-2.700 2.700 6.200M10.600 18l-1.100 4M13.400 18l1.100 4"/></svg>' };
-function gkLive(k) { const m = k === 'quake' || k === 'virus' ? window.GKHAZ : window.GKLIVE; if (m) m.toggle(k); else toast('Canlı harita yüklenemedi, sayfayı yenile.'); }
+const LIVE_MENU = [['planes', 'Uçaklar', 'Havadaki uçaklar, uçuş no, irtifa'], ['ships', 'Gemiler', 'Küçük, orta ve büyük ticari gemiler'], ['quake', 'Deprem Haritası', 'Son depremler, faylar, levhalar'], ['virus', 'Virüs Haritası', 'Aktif salgınlar, grip, RSV, 2027'], ['jeo', 'Jeopolitik', 'Güncel krizler, ülkeler arası gerginlik'], ['op', 'Geçmiş Operasyonlar', 'Maduro ve İran: uçuşlar dakika dakika']];
+const LIVE_ICON = { jeo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3.500 9.500h17M3.500 14.500h17M12 3c-3 3-3.800 6-3.800 9s.8 6 3.800 9"/><path d="m16 8-3.200 4.200h3.400L13 16.500"/></svg>', op: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v5h5M4.600 9A8.500 8.500 0 1 1 3.600 13.500"/><path d="M12 7.500v5l3.500 2"/></svg>', planes: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.9 0 1.4 1.2 1.4 2.600v4l7.600 4.600v1.900l-7.600-2.300v4.200l2.200 1.700v1.500L12 19.700l-3.600 1v-1.500l2.200-1.700v-4.200L3 15.600v-1.900l7.600-4.600v-4c0-1.400.5-2.600 1.400-2.600Z"/></svg>', ships: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.500h18l-2.300 5H5.300L3 14.500Z"/><path d="M6.500 14.500V9.500h9l2 5M9.500 9.500v-4h3v4"/></svg>', quake: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l2-6 3.200 13L14 8l1.800 6 1.200-2h5"/></svg>', virus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 16.600 4.700v5.300L12 12.700 7.400 10V4.700ZM7.400 4.700 12 7.400l4.600-2.700M12 7.400v5.300M12 12.700v5.300M8.900 18h6.200M8.900 18 6.300 15.300 3.600 21.500M15.100 18l2.600-2.700 2.700 6.200M10.600 18l-1.100 4M13.400 18l1.100 4"/></svg>' };
+function gkLive(k) { if (window.GKOPS && GKOPS.on && k !== 'op') GKOPS.toggle(); const m = k === 'op' ? window.GKOPS : k === 'quake' || k === 'virus' || k === 'jeo' ? window.GKHAZ : window.GKLIVE; if (m) m.toggle(k); else toast('Canlı harita yüklenemedi, sayfayı yenile.'); }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#sidebar [data-live]'); if (b) { e.preventDefault(); gkLive(b.dataset.live); } });
 function renderHomeV12() {
   const item = (act, ico, t, s, cls = '') => `<button class="mitem ${cls}" data-act="${act}"><span class="ic">${v12svg(ico)}</span><span><b>${t}</b><small>${s}</small></span><span class="go">›</span></button>`;
@@ -7841,7 +7843,7 @@ function buildQuickTiles() {                                                  //
   function build() {
     col.textContent = '';
     LIVE_MENU.forEach(([k, n]) => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'wmI' + ((window.GKLIVE && GKLIVE.on[k]) || (window.GKHAZ && GKHAZ.on[k]) ? ' on' : '');
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'wmI' + ((window.GKLIVE && GKLIVE.on[k]) || (window.GKHAZ && GKHAZ.on[k]) || (k === 'op' && window.GKOPS && GKOPS.on) ? ' on' : '');
       const l = document.createElement('span'); l.textContent = n; b.appendChild(l);
       const t = document.createElement('span'); t.className = 'wmT'; try { t.appendChild(gkLiveThumb(k)); } catch (_) {} b.appendChild(t);
       b.onclick = () => { close(); gkLive(k); }; col.appendChild(b);
@@ -9974,7 +9976,7 @@ try { notifySchedule(); notifySync('init'); } catch (e) { console.warn(e); }
 
 </script>
 <script src="assets/scen.js" defer></script>
-<script src="assets/gkstrat.js" defer></script><script src="assets/gklive.js" defer></script><script src="assets/gkhaz.js" defer></script><script src="assets/gkkitos.js" defer></script>
+<script src="assets/gkstrat.js" defer></script><script src="assets/gklive.js" defer></script><script src="assets/gkhaz.js" defer></script><script src="assets/gkkitos.js" defer></script><script src="assets/gkops.js" defer></script>
 <script>if ('serviceWorker' in navigator && /(^|\.)gakmap\.online$/.test(location.hostname)) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 <script>
 (function(){
