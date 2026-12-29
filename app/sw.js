@@ -42,3 +42,12 @@ self.addEventListener('fetch', e => {
   if ((own || raw) && u.searchParams.has('r')) { e.respondWith(data(e)); return; }
   if (own && !/\.(mp4|mp3)$/.test(u.pathname)) e.respondWith(page(e, q.mode === 'navigate'));
 });
+/* Çatışma uyarısı bildirimi: sayfa kapalıyken de gelir */
+self.addEventListener('push', e => { let d = {}; try { d = e.data.json(); } catch (_) {} e.waitUntil((async () => {
+  for (const c of await self.clients.matchAll({ type: 'window' })) c.postMessage({ gk: 'uyari', d });
+  await self.registration.showNotification(d.b || 'GakMaps', { body: d.m || '', icon: '/icon-512.png', badge: '/favicon.png', lang: 'tr', tag: d.id || 'gk', renotify: true, requireInteraction: !!d.s, vibrate: d.s ? [500, 150, 500, 150, 1000] : [120], data: { u: d.u || '/' } });
+})()); });
+self.addEventListener('notificationclick', e => { e.notification.close(); const u = new URL(e.notification.data && e.notification.data.u || '/', self.location.origin); e.waitUntil((async () => {
+  for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) if (new URL(c.url).pathname === '/') { await c.focus(); if (u.hash === '#aktif') c.postMessage({ gk: 'git' }); return; }
+  await self.clients.openWindow(u.href);
+})()); });
