@@ -1,6 +1,6 @@
 """Cephe hatları: Wikimedia Commons'taki gönüllü haritacıların savaş haritaları (CC BY-SA). Her sürüm yükleme saatiyle okunur, renkler taraflara ayrılır.
 Harita köşeleri ve renk anahtarları: github.com/Stinkychz/military-tracker (MIT). Çıktı: cephe-data dalı, <savaş>/<zaman>.png sınıf görüntüleri ve liste.json"""
-import io, json, os, subprocess, sys, tempfile, time, urllib.parse, urllib.request
+import io, json, os, re, subprocess, sys, tempfile, time, urllib.parse, urllib.request
 import numpy as np
 from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
@@ -26,7 +26,7 @@ def al(u, n=4):
         try:
             time.sleep(.6)
             with urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=120) as r: return r.read()
-        except Exception as e: err = e; time.sleep(4 * (i + 1) ** 2)
+        except Exception as e: err = e; time.sleep(4 * (i + 1))
     print('yok', u[:140], err); return None
 def api(**k): b = al(API + urllib.parse.urlencode({'action': 'query', 'format': 'json', 'formatversion': 2, **k})); return json.loads(b) if b else {}
 def surum(f):
@@ -40,8 +40,17 @@ def surum(f):
 def ciz(b, en, svg=True):
     if not svg: im = Image.open(io.BytesIO(b)).convert('RGB'); return im.resize((en, round(im.height * en / im.width)))
     with tempfile.TemporaryDirectory() as d:
-        open(d + '/a.svg', 'wb').write(b); _r = subprocess.run(['rsvg-convert', '-u', '-w', str(en), '--keep-aspect-ratio', '-b', 'white', '-o', d + '/a.png', d + '/a.svg'], timeout=240, capture_output=True, text=True); r = _r
-        if r.returncode or not os.path.exists(d + '/a.png'): raise ValueError('svg ' + r.stderr.strip()[:140])
+        def yap(veri, ek):
+            open(d + '/a.svg', 'wb').write(veri)
+            if os.path.exists(d + '/a.png'): os.remove(d + '/a.png')
+            r = subprocess.run(['rsvg-convert', '-u', *ek, '-b', 'white', '-o', d + '/a.png', d + '/a.svg'], timeout=300, capture_output=True, text=True); return '' if r.returncode == 0 and os.path.exists(d + '/a.png') else r.stderr.strip()[-200:] or 'boş'
+        h = yap(b, ['-w', str(en), '--keep-aspect-ratio'])
+        if h:                                                   # ölçüsü bozuk SVG: kök etiketin boyutu yeniden yazılır
+            t = b.decode('utf8', 'replace'); m = re.search(r'<svg\b[^>]*>', t, re.S); k = m.group(0); al1 = lambda n: re.search(r'\s' + n + r'\s*=\s*["\']([^"\']+)', k); vb = al1('viewBox'); sayi = lambda q: float(re.match(r'[\d.]+', q.group(1)).group(0)) if q else 0
+            if vb: x, y, w, hh = [float(q) for q in re.split(r'[\s,]+', vb.group(1).strip())]
+            else: x, y, w, hh = 0, 0, sayi(al1('width')), sayi(al1('height'))
+            k2 = re.sub(r'\s(width|height|viewBox)\s*=\s*("[^"]*"|\'[^\']*\')', '', k); k2 = k2[:4] + f' viewBox="{x} {y} {w} {hh}" width="{en}" height="{round(en * hh / w)}"' + k2[4:]; h2 = yap((t[:m.start()] + k2 + t[m.end():]).encode(), [])
+            if h2: raise ValueError(f'svg {h} | {h2} | {k[:300]}')
         return Image.open(d + '/a.png').convert('RGB')
 def sinif(im, R):
     a = np.asarray(im).astype(np.int16); r, g, b = a[..., 0], a[..., 1], a[..., 2]; o = np.full(r.shape, 255, np.uint8)
@@ -66,7 +75,7 @@ def savas(k):
             try: im = ciz(b, en, v['url'].lower().split('?')[0].endswith('.svg'))
             except Exception as e:
                 if not hv: hv = 1; print(k, 'küçük resme geçildi:', e, flush=True); open(yol + '/ham.svg', 'wb').write(b[:3000000])
-                b = al(v['thumburl']); im = Image.open(io.BytesIO(b)).convert('RGB') if b else None
+                b = al(v['thumburl'], 2); im = Image.open(io.BytesIO(b)).convert('RGB') if b else None
                 if im is None: continue
             if R: sinif(im, R).save(f'{yol}/{z}.png', optimize=True)
             else: im.quantize(48, dither=0).save(f'{yol}/{z}.png', optimize=True)
