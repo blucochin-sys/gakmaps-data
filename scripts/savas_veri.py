@@ -1,14 +1,14 @@
 """2026 çatışma olayları: UCDP Candidate Events (Uppsala Üniversitesi, CC BY 4.0), son aylık sürümden sonrası için GDELT 1.0 günlük olay dosyaları.
 Çıktı: savas-data dalı, ucdp.csv.gz ve gdelt.csv.gz"""
 import csv, gzip, io, re, sys, urllib.request, zipfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date, timedelta
 csv.field_size_limit(1 << 30)
 def al(u):
     try:
         with urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'gakmaps-data/1.0 (+https://gakmap.online)'}), timeout=240) as r: return r.read()
     except Exception as e: print('yok', u, e); return None
-out = sys.argv[1]; son = date(2026, 1, 1); R = {}; SUT = ['id', 'type_of_violence', 'conflict_name', 'dyad_name', 'side_a', 'side_b', 'where_prec', 'where_coordinates', 'latitude', 'longitude', 'country', 'date_prec', 'date_start', 'date_end', 'best']
+out = sys.argv[1]; son = date(2026, 1, 1); R = {}; GUN = Counter(); SUT = ['id', 'type_of_violence', 'conflict_name', 'dyad_name', 'side_a', 'side_b', 'where_prec', 'where_coordinates', 'latitude', 'longitude', 'country', 'date_prec', 'date_start', 'date_end', 'best']
 for y in ['26_01_26_03', '26_01_26_06', '26_01_26_09', '26_01_26_12'] + [f'26_0_{m}' for m in range(1, 13)]:
     b = al(f'https://ucdp.uu.se/downloads/candidateged/GEDEvent_v{y}.csv')
     if not b or b[:1] == b'<': continue
@@ -16,9 +16,10 @@ for y in ['26_01_26_03', '26_01_26_06', '26_01_26_09', '26_01_26_12'] + [f'26_0_
     for r in csv.DictReader(io.StringIO(b.decode('utf-8', 'replace'))):
         r = {k.strip().strip('"').lstrip('\ufeff'): v for k, v in r.items() if k}
         if not r.get('date_start', '').startswith('2026'): continue
-        R[r['id']] = [r.get(k, '') for k in SUT]; n += 1; d = date.fromisoformat(r['date_end'][:10]); son = max(son, d)
-    print(y, n, 'son', son)
+        R[r['id']] = [r.get(k, '') for k in SUT]; n += 1; GUN[r['date_start'][:10]] += 1
+    print(y, n)
 with gzip.open(out + '/ucdp.csv.gz', 'wt', newline='') as f: w = csv.writer(f); w.writerow(SUT); w.writerows(R.values())
+son = max(date.fromisoformat(g) for g, n in GUN.items() if n >= 15)          # son sürümün gerçekten kapsadığı gün
 print('ucdp', len(R), son)
 VUR = re.compile(r'\b(air-?strikes?|strikes?|struck|attack(s|ed)?|bomb(s|ed|ing|ings)?|missiles?|rockets?|drones?|shell(ing|ed)|killed|kill|clash(es)?|fighting|explosions?|blasts?|raids?|artillery|offensive)\b')
 G = defaultdict(set); d = son + timedelta(1)
