@@ -1,0 +1,39 @@
+name: Cephe verisi
+
+on:
+  schedule:
+    - cron: '10 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/cephe_veri.py']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cephe-veri
+  cancel-in-progress: false
+
+jobs:
+  topla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/cephe_veri.py
+          sparse-checkout-cone-mode: false
+      - name: Topla ve yaz
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sudo apt-get install -y -qq librsvg2-bin >/dev/null; pip install -q numpy pillow
+          URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          mkdir -p dal
+          if git ls-remote --exit-code --heads "$URL" cephe-data >/dev/null 2>&1; then git clone -q --depth 1 --branch cephe-data "$URL" dal && rm -rf dal/.git; fi
+          python3 scripts/cephe_veri.py dal
+          cd dal && git init -q -b cephe-data
+          git config user.name "gakmaps-cephe"; git config user.email "obs@users.noreply.github.com"
+          git add -A && git commit -q -m "cephe $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" cephe-data
