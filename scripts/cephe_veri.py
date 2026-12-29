@@ -50,7 +50,10 @@ def ciz(b, en, svg=True):
             if vb: x, y, w, hh = [float(q) for q in re.split(r'[\s,]+', vb.group(1).strip())]
             else: x, y, w, hh = 0, 0, sayi(al1('width')), sayi(al1('height'))
             k2 = re.sub(r'\s(width|height|viewBox)\s*=\s*("[^"]*"|\'[^\']*\')', '', k); k2 = k2[:4] + f' viewBox="{x} {y} {w} {hh}" width="{en}" height="{round(en * hh / w)}"' + k2[4:]; h2 = yap((t[:m.start()] + k2 + t[m.end():]).encode(), [])
-            if h2: raise ValueError(f'svg {h} | {h2} | {k[:300]}')
+            if h2:
+                H = round(en * hh / w); subprocess.run(['google-chrome', '--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', f'--window-size={en},{H}', '--default-background-color=FFFFFFFF', f'--screenshot={d}/a.png', f'file://{d}/a.svg'], timeout=300, capture_output=True)
+                if not os.path.exists(d + '/a.png'): raise ValueError(f'svg {h} | {h2}')
+                im = Image.open(d + '/a.png').convert('RGB'); im.load(); return im.crop((0, 0, en, min(H, im.height)))
         return Image.open(d + '/a.png').convert('RGB')
 def sinif(im, R):
     a = np.asarray(im).astype(np.int16); r, g, b = a[..., 0], a[..., 1], a[..., 2]; o = np.full(r.shape, 255, np.uint8)
