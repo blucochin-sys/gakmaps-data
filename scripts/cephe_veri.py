@@ -30,7 +30,7 @@ def api(**k): b = al(API + urllib.parse.urlencode({'action': 'query', 'format': 
 def surum(f):
     o = []; m = {}
     for _ in range(12):
-        j = api(titles='File:' + f, prop='imageinfo', iiprop='timestamp|url|size|comment|user', iilimit=100, **m); q = j.get('query', {}).get('pages', [{}])[0].get('imageinfo', []); o += q
+        j = api(titles='File:' + f, prop='imageinfo', iiprop='timestamp|url|size|comment|user', iiurlwidth=3840, iilimit=50, **m); q = j.get('query', {}).get('pages', [{}])[0].get('imageinfo', []); o += q
         c = j.get('continue')
         if not c or (q and q[-1]['timestamp'] < '2025-11'): break
         m = {'iistart': c['iistart']} if 'iistart' in c else c
@@ -38,7 +38,9 @@ def surum(f):
 def ciz(b, en, svg=True):
     if not svg: im = Image.open(io.BytesIO(b)).convert('RGB'); return im.resize((en, round(im.height * en / im.width)))
     with tempfile.TemporaryDirectory() as d:
-        open(d + '/a.svg', 'wb').write(b); subprocess.run(['rsvg-convert', '-u', '-w', str(en), '--keep-aspect-ratio', '-b', 'white', '-o', d + '/a.png', d + '/a.svg'], check=True, timeout=240, stderr=subprocess.DEVNULL); return Image.open(d + '/a.png').convert('RGB')
+        open(d + '/a.svg', 'wb').write(b); _r = subprocess.run(['rsvg-convert', '-u', '-w', str(en), '--keep-aspect-ratio', '-b', 'white', '-o', d + '/a.png', d + '/a.svg'], timeout=240, capture_output=True, text=True); r = _r
+        if r.returncode or not os.path.exists(d + '/a.png'): raise ValueError('svg ' + r.stderr.strip()[:140])
+        return Image.open(d + '/a.png').convert('RGB')
 def sinif(im, R):
     a = np.asarray(im).astype(np.int16); r, g, b = a[..., 0], a[..., 1], a[..., 2]; o = np.full(r.shape, 255, np.uint8)
     if any(c[1] == 'h' for c in R):
@@ -50,7 +52,7 @@ def sinif(im, R):
 out = sys.argv[1]
 def savas(k):
     f, gor, en, R = M[k]; yol = f'{out}/{k}'; os.makedirs(yol, exist_ok=True); D = json.load(open(yol + '/liste.json')) if os.path.exists(yol + '/liste.json') else {'dosya': f, 'gor': gor, 'v': {}}
-    V = surum(f); V.sort(key=lambda v: v['timestamp']); eski = [v for v in V if v['timestamp'] < '2026-01-01'][-2:]; V = eski + [v for v in V if v['timestamp'] >= '2026-01-01']; print(k, 'sürüm', len(V), V[0]['timestamp'] if V else '', V[-1]['timestamp'] if V else '', flush=True); t0 = time.time()
+    V = surum(f); V.sort(key=lambda v: v['timestamp']); eski = [v for v in V if v['timestamp'] < '2026-01-01'][-2:]; V = eski + [v for v in V if v['timestamp'] >= '2026-01-01']; print(k, 'sürüm', len(V), V[0]['timestamp'] if V else '', V[-1]['timestamp'] if V else '', flush=True); t0 = time.time(); hv = 0
     for i, v in enumerate(V):
         z = v['timestamp'].replace('-', '').replace(':', '')[:13]
         if z in D['v'] and os.path.exists(f'{yol}/{z}.png'): continue
@@ -58,7 +60,11 @@ def savas(k):
         b = al(v['url'])
         if not b: continue
         try:
-            im = ciz(b, en, v['url'].lower().split('?')[0].endswith('.svg'))
+            try: im = ciz(b, en, v['url'].lower().split('?')[0].endswith('.svg'))
+            except Exception as e:
+                if not hv: hv = 1; print(k, 'küçük resme geçildi:', e, flush=True); open(yol + '/ham.svg', 'wb').write(b[:3000000])
+                b = al(v['thumburl']); im = Image.open(io.BytesIO(b)).convert('RGB') if b else None
+                if im is None: continue
             if R: sinif(im, R).save(f'{yol}/{z}.png', optimize=True)
             else: im.quantize(48, dither=0).save(f'{yol}/{z}.png', optimize=True)
             if i in (0, len(V) - 1): im.resize((1400, round(im.height * 1400 / im.width))).save(f'{yol}/ornek{0 if i == 0 else 1}.jpg', quality=82)
