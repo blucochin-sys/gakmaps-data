@@ -10,9 +10,11 @@ precision highp float;precision highp sampler2D;in vec2 q;out vec4 o;
 uniform sampler2D a,b,l,z;uniform float f,ol,op,ts,yb,tr;uniform vec4 kt;uniform vec3 rk[4];uniform vec3 hk;uniform int nc;
 vec4 al(vec4 v){return nc==1?vec4(v.r,-1.,-1.,-1.):nc==2?vec4(v.rg,-1.,-1.):nc==3?vec4(v.rgb,-1.):v;}
 void tar(vec4 d,out int i,out float m){i=0;m=d.x;if(d.y>m){m=d.y;i=1;}if(d.z>m){m=d.z;i=2;}if(d.w>m){m=d.w;i=3;}}
+/* alan 11 dokudan uzağı doymuş verir: uzak görünümde bile hat sanılmaz */
+float uz(float v,float s){return v*s+sign(v)*smoothstep(.45,.69,abs(v))*14.;}
 void main(){vec2 u=q*kt.zw+kt.xy;vec4 A,B,L,Z;bool ic=u.x>0.&&u.y>0.&&u.x<1.&&u.y<1.;
 if(ic){A=al(texture(a,u));B=al(texture(b,u));L=al(texture(l,u));Z=al(texture(z,u));}else{A=B=L=Z=vec4(-1.);}
-float s=15.875*ol;vec4 D=mix(A,B,f);int i,j,k;float d,e,g;tar(D,i,d);tar(L,j,e);tar(Z,k,g);d*=s;e*=s;g*=s;
+float s=15.875*ol;vec4 D=mix(A,B,f);int i,j,k;float d,e,g;tar(D,i,d);tar(L,j,e);tar(Z,k,g);d=uz(d,s);e=uz(e,s);g=uz(g,s);
 float c=clamp(d+.5,0.,1.),lc=clamp(e+.5,0.,1.),zc=clamp(g+.5,0.,1.);if(d<=-.5)i=e>0.?j:i;
 vec3 R=rk[i];float ic2=.5+.5*exp(-max(d,0.)/9.);float al1=mix(.34,.78,ic2);
 float ya=(i==j)?lc:0.,yz=(i==k)?zc:0.;
