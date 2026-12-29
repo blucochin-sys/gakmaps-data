@@ -8,8 +8,10 @@ UA = {'User-Agent': 'gakmaps-data/1.0 (https://gakmap.online; iletisim@gakweathe
 API = 'https://commons.wikimedia.org/w/api.php?'
 DIS = [(0, 224, 224, 224), (0, 198, 236, 255)]
 M = {   # dosya, [batı, doğu, kuzey, güney], en, renkler: 1.. taraf, 0 dışarısı
- 'sudan': ('War in Sudan (2023).svg', (21.453, 38.977, 23.292, 8.422), 4200, [(1, 255, 204, 204), (2, 127, 166, 166), (3, 255, 174, 112), (4, 227, 217, 117), (5, 128, 0, 51)] + DIS),
- 'yemen': ('Yemeni Civil War.svg', (41.805, 54.688, 19.5, 11.383), 4200, [(1, 255, 204, 204), (2, 127, 166, 166), (3, 255, 255, 255)] + DIS),
+ 'sudan': ('War in Sudan (2023).svg', (21.453, 38.977, 23.292, 8.422), 4200, None),
+ 'yemen': ('Yemeni Civil War.svg', (41.805, 54.688, 19.5, 11.383), 4200, None),
+ 'yemen2': ('2026 Yemen Offensives.svg', None, 4200, None),
+ 'haiti': ('Battle of Port-au-Prince.svg', None, 3200, None),
  'myanmar': ('Myanmar civil war simplified.svg', (92.172, 101.18, 28.539, 9.664), 2400, [(1, 255, 170, 170), (2, 202, 231, 196), (3, 255, 238, 170), (4, 255, 255, 255), (0, 224, 224, 224), (0, 175, 198, 233)]),
  'gsudan': ('Southern Sudan Civil War.svg', (23.188, 36.328, 12.714, 3.172), 3400, [(1, 255, 204, 204), (2, 204, 255, 204), (0, 240, 223, 153), (0, 179, 215, 223)] + DIS),
  'somali': ('Map of the Somali Civil War.svg', (40.453, 51.906, 12.422, -2.086), 3000, [(1, 253, 202, 202), (2, 178, 177, 172), (3, 238, 185, 238), (4, 224, 215, 116), (5, 121, 212, 123), (0, 224, 224, 224), (0, 200, 235, 255)]),
@@ -52,6 +54,7 @@ def sinif(im, R):
 out = sys.argv[1]
 def savas(k):
     f, gor, en, R = M[k]; yol = f'{out}/{k}'; os.makedirs(yol, exist_ok=True); D = json.load(open(yol + '/liste.json')) if os.path.exists(yol + '/liste.json') else {'dosya': f, 'gor': gor, 'v': {}}
+    if D.get('ham', 0) != (R is None): D = {'dosya': f, 'gor': gor, 'v': {}, 'ham': R is None}
     V = surum(f); V.sort(key=lambda v: v['timestamp']); eski = [v for v in V if v['timestamp'] < '2026-01-01'][-2:]; V = eski + [v for v in V if v['timestamp'] >= '2026-01-01']; print(k, 'sürüm', len(V), V[0]['timestamp'] if V else '', V[-1]['timestamp'] if V else '', flush=True); t0 = time.time(); hv = 0
     for i, v in enumerate(V):
         z = v['timestamp'].replace('-', '').replace(':', '')[:13]
@@ -74,6 +77,9 @@ def savas(k):
 from concurrent.futures import ThreadPoolExecutor
 with ThreadPoolExecutor(5) as P: list(P.map(lambda k: savas(k), M))
 A = {}
-for q in ['M23 campaign map', 'Kivu conflict map 2026', 'M23 controle carte', 'Democratic Republic of the Congo M23 map', 'Kidal Mali 2026 map', 'Rojava 2026 map', 'northeastern Syria offensive 2026', 'Sudan war map 2026', 'Kordofan campaign map', 'Yemen offensive 2026 map', 'Gaza yellow line map', 'Haiti gang control map', 'Afghanistan Pakistan 2026 conflict map', 'Ethiopia Fano map', 'Colombia armed groups map']:
-    j = api(generator='search', gsrsearch=q + ' filetype:drawing|bitmap', gsrnamespace=6, gsrlimit=20, prop='imageinfo', iiprop='timestamp|size'); A[q] = sorted([[p['title'], p['imageinfo'][0]['timestamp'], p['imageinfo'][0]['width']] for p in j.get('query', {}).get('pages', []) if p.get('imageinfo')], key=lambda x: x[1], reverse=True)[:12]
+for lang, p in [('en', x) for x in ['M23 campaign (2022–present)', 'Kivu conflict', 'M23 offensive (2025)', 'Sudanese civil war (2023–present)', 'Fano insurgency', 'War in Amhara', 'Insurgency in Khyber Pakhtunkhwa', 'Insurgency in Balochistan', '2026 Afghanistan–Pakistan war', '2026 Iran war', '2026 Lebanon war', 'Gaza war', 'Israeli occupation of Southern Lebanon (2026)', 'Boko Haram insurgency', 'Jihadist insurgency in Burkina Faso', 'Jihadist insurgency in Niger', 'Colombian conflict', 'Insurgency in Cabo Delgado', 'Anglophone Crisis', 'Gang war in Haiti', 'Mexican drug war', 'Somali Civil War (2009–present)', 'South Sudanese Civil War', '2026 Yemen offensives', '2026 northeastern Syria offensive', 'Yellow Line (Gaza)', 'Myanmar civil war (2021–present)', 'Oromo conflict', 'Allied Democratic Forces insurgency', '2026 in the Sudanese civil war']] + [('fr', 'Guerre du Kivu'), ('fr', 'Offensive du M23 (2022-présent)'), ('fr', 'Rébellion du M23')]:
+    b = al(f'https://{lang}.wikipedia.org/w/api.php?' + urllib.parse.urlencode({'action': 'query', 'format': 'json', 'formatversion': 2, 'redirects': 1, 'generator': 'images', 'titles': p, 'gimlimit': 100, 'prop': 'imageinfo', 'iiprop': 'timestamp|size'}), 2); j = json.loads(b) if b else {}
+    A[p] = sorted([[q['title'], q['imageinfo'][0]['timestamp'], q['imageinfo'][0]['width'], q['imageinfo'][0].get('height')] for q in j.get('query', {}).get('pages', []) if q.get('imageinfo') and q['title'].lower().rsplit('.', 1)[-1] in ('svg', 'png') and not q['title'].lower().split(':')[1].startswith(('flag', 'emblem', 'seal', 'coat', 'logo', 'symbol'))], key=lambda x: x[1], reverse=True)[:14]
+for q in ['M23 map', 'Kivu map', 'North Kivu control', 'Fano map', 'Afghanistan Pakistan border clashes map', 'Boko Haram map', 'Iran strikes 2026 map']:
+    j = api(generator='search', gsrsearch=q, gsrnamespace=6, gsrlimit=30, prop='imageinfo', iiprop='timestamp|size'); A['ara ' + q] = sorted([[p['title'], p['imageinfo'][0]['timestamp'], p['imageinfo'][0]['width'], 0] for p in j.get('query', {}).get('pages', []) if p.get('imageinfo')], key=lambda x: x[1], reverse=True)[:12]
 json.dump(A, open(out + '/arama.json', 'w'), ensure_ascii=False, indent=0)
