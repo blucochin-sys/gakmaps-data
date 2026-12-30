@@ -319,15 +319,22 @@
 
   /* ================= geçiş: izobarlar merkezden kapanır, GakMaps logosu, harita gibi açılır ================= */
   let gecT = null;
-  const HERO = () => `/assets/tam-${tel() ? 'hero-t' : 'hero'}.webp?v=2`;
   window.gkGecis = function (ortada, yazi) {
     if (settings.gecis === false && !yazi) { ortada && ortada(); return; }
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { ortada && ortada(); return; }
     if (gecT) { ortada && ortada(); return; }
-    const ilk = !!yazi, o = el('div', ilk ? 'ilk' : ''); o.id = 'gkGec'; o.innerHTML = `<i></i><div class="lg"><div><img src="${logo()}" alt=""><b>GakMaps</b></div>${yazi ? `<small>${yazi}</small>` : ''}</div>`; document.body.appendChild(o);
-    let yapildi = 0; const yap = () => { if (yapildi) return; yapildi = 1; try { ortada && ortada(); } catch (e) { console.warn(e); } };
-    gecT = 1; const bas = () => { o.classList.add('gor'); setTimeout(yap, ilk ? 0 : 360); setTimeout(() => { yap(); o.classList.add('git'); }, ilk ? 1500 : 620); setTimeout(() => { o.remove(); gecT = null; }, ilk ? 2150 : 1220); };
-    const im = new Image(); let b0 = 0; const bir = () => { if (!b0) { b0 = 1; requestAnimationFrame(() => requestAnimationFrame(bas)); } }; im.onload = im.onerror = bir; im.src = HERO(); setTimeout(bir, ilk ? 700 : 250);
+    const o = el('div'); o.id = 'gkGec'; o.innerHTML = `<canvas></canvas><div class="lg"><div><img src="${logo()}" alt=""><b>GakMaps</b></div>${yazi ? `<small>${yazi}</small>` : ''}</div>`; document.body.appendChild(o);
+    const c = q('canvas', o), g = c.getContext('2d'), W = c.width = Math.min(1600, innerWidth), H = c.height = Math.round(W * innerHeight / innerWidth), lg = q('.lg', o), N = 120, R = Math.hypot(W, H) * .58, ilk = !!yazi;
+    const kenar = (t, f, k) => { const p = []; for (let i = 0; i <= N; i++) { const a = i / N * 6.2832, d = 1 + .13 * Math.sin(a * 3 + f) + .08 * Math.sin(a * 5 - f * 1.7) + .05 * Math.sin(a * 2 + f * .6); const r = Math.max(0, t) * R * 1.32 * d * k; p.push([W * .5 + Math.cos(a) * r * 1.12, H * .5 + Math.sin(a) * r * .94]); } return p; };
+    const yol = p => { g.beginPath(); p.forEach((x, i) => i ? g.lineTo(x[0], x[1]) : g.moveTo(x[0], x[1])); g.closePath(); };
+    const e1 = x => 1 - Math.pow(1 - x, 3), e2 = x => x * x * (3 - 2 * x), T1 = ilk ? 0 : 380, T2 = ilk ? 1150 : 330, T3 = 560; let t0 = 0, yapildi = 0;
+    gecT = 1; const kare = t => { if (!t0) t0 = t; const s = t - t0; g.clearRect(0, 0, W, H);
+      const f = s / 900;
+      if (s < T1) { const k = e1(s / T1); yol(kenar(k * 1.05, f, 1)); g.fillStyle = '#0a0f18'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#ea3b32'; g.stroke(); for (let i = 1; i < 5; i++) { yol(kenar(k - i * .13, f, 1)); g.lineWidth = 1.4; g.strokeStyle = `rgba(150,176,214,${.34 - i * .05})`; g.stroke(); } lg.style.opacity = Math.max(0, (s - T1 * .55) / (T1 * .45)); }
+      else if (s < T1 + T2) { g.fillStyle = '#0a0f18'; g.fillRect(0, 0, W, H); const h = (s - T1) / T2; for (let i = 0; i < 9; i++) { const k = ((i / 9 + h * .16 + .05) % 1); yol(kenar(k, f, 1)); g.lineWidth = i === 4 ? 2 : 1.3; g.strokeStyle = `rgba(150,176,214,${.26 * Math.sin(k * 3.14)})`; g.stroke(); } lg.style.opacity = ilk ? Math.min(1, s / 260) : 1; if (!yapildi) { yapildi = 1; try { ortada && ortada(); } catch (e) { console.warn(e); } } }
+      else { if (!yapildi) { yapildi = 1; ortada && ortada(); } const h = Math.min(1, (s - T1 - T2) / T3), k = e2(h); g.fillStyle = '#0a0f18'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'destination-out'; yol(kenar(k * 1.15, f, 1)); g.fillStyle = '#000'; g.fill(); g.globalCompositeOperation = 'source-over'; for (let i = 0; i < 4; i++) { yol(kenar(k * 1.15 + i * .1 * k, f, 1)); g.lineWidth = i ? 1.4 : 3.2; g.strokeStyle = i ? `rgba(150,176,214,${.34 - i * .07})` : '#ea3b32'; g.stroke(); } lg.style.opacity = Math.max(0, 1 - h * 3.2); if (h >= 1) { o.remove(); gecT = null; return; } }
+      requestAnimationFrame(kare); }; requestAnimationFrame(kare);
+    setTimeout(() => { if (gecT) { if (!yapildi) { yapildi = 1; ortada && ortada(); } o.remove(); gecT = null; } }, 5200);
   };
   const sar = (ad) => { const f = window[ad]; if (typeof f !== 'function') return; window[ad] = function () { const a = arguments; gkGecis(() => f.apply(window, a)); }; };
   sar('gkOpenD3'); sar('openGakPremium');

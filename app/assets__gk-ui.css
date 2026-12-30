@@ -147,8 +147,7 @@ button.st:hover b{color:#fff}.st .gki.ok{width:15px;height:15px;color:#6f7e97}
 #gkCk .sos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#gkCk .sos button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 2px 8px;border-radius:11px;background:var(--gkz2);font-size:11.5px;font-weight:600;color:#c3cede}#gkCk .sos button:hover{background:var(--gkz3);color:#fff}#gkCk .sos .gki{width:24px;height:24px}
 /* geçiş */
 #gkGec{position:fixed;inset:0;z-index:100010;pointer-events:none;overflow:hidden;font-family:var(--yazi)}
-#gkGec i{position:absolute;inset:0;background:#03060b url(/assets/tam-hero.webp?v=2) center 44vh/max(100vw,155vh) auto no-repeat}
-#gkGec{opacity:0;transition:opacity .34s ease}#gkGec.ilk{opacity:1}#gkGec.gor{opacity:1}#gkGec.git{opacity:0;transition:opacity .58s ease}#gkGec .lg{top:27vh!important;opacity:1!important}
+#gkGec canvas{position:absolute;inset:0;width:100%;height:100%}
 #gkGec .lg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;opacity:0}
 #gkGec .lg div{display:flex;align-items:center;gap:16px}#gkGec img{width:clamp(64px,9vw,104px);height:auto}#gkGec b{font-size:clamp(38px,6.4vw,76px);font-weight:750;letter-spacing:-.035em;color:#fff}
 #gkGec small{font-size:clamp(14px,1.7vw,19px);font-weight:600;color:#ffb4ae;margin-top:6px}
