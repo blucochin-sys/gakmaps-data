@@ -6149,7 +6149,7 @@ const POLICIES = [
   { t: 'Veri Kaynakları ve Atıf', h: `<p>Hava verisi: <b>ECMWF IFS açık verisi</b> (CC BY 4.0), <b>NOAA/NCEP GFS</b> (ABD kamu verisi) ve <b>DWD ICON</b> (Deutscher Wetterdienst, CC BY 4.0); GRIB2'den GakMaps tarafından ızgaraya dönüştürülmüş ve değiştirilmiştir.</p>
     <p>Radar: RainViewer. Harita altlığı: Esri, HERE, Garmin ve OpenStreetMap katkıcıları (ODbL). Sınırlar: Natural Earth. Yer arama: Photon (komoot) ve OpenStreetMap katkıcıları (ODbL).</p>` },
   { t: 'Abonelik ve İade', h: `<p>Abonelikler seçilen dönem sonunda yenilenir ve dönem bitmeden istediğiniz zaman iptal edilebilir; iptal sonrası dönem sonuna kadar kullanım sürer.</p>
-    <p>İade ve cayma hakları, satın alma sırasında gösterilen koşullara ve yürürlükteki tüketici mevzuatına tabidir. Fiyatlar vergiler dâhil Türk lirası olarak gösterilir.</p>` },
+    <p>İade ve cayma hakları, satın alma sırasında gösterilen koşullara ve yürürlükteki tüketici mevzuatına tabidir. Fiyatlar vergiler dâhil gösterilir; tahsilat ABD doları ile yapılır. Aboneliğini GakPremium ekranından yönetip iptal edebilirsin.</p>` },
   { t: 'KVKK Aydınlatma Metni', h: `<p>Kişisel verileriniz 6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında, hizmeti sunmak, güvenliği sağlamak ve yasal yükümlülükleri yerine getirmek amacıyla ve yalnızca gerekli ölçüde işlenir.</p>
     <p>Veri sorumlusu Ownius'tur. Erişim, düzeltme ve silme gibi haklarınız için www.ownious.com üzerinden bize ulaşabilirsiniz.</p>` }
 ];
@@ -8908,16 +8908,16 @@ async function gkShot() {
 }
 async function gkGif() {
   try {
-    toast('GIF hazırlanıyor, 12 adım çekilecek. Haritayı oynatma.', 4500);
+    const ex = premiumLevel() >= 3, ad = ex ? 24 : 12; toast('GIF hazırlanıyor, ' + ad + ' adım çekilecek. Haritayı oynatma.', 4500);
     const { GIFEncoder, quantize, applyPalette } = await import('https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js');
     const enc = GIFEncoder(); let W = 0, H = 0;
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < ad; i++) {
       await new Promise(r => setTimeout(r, i ? 1600 : 400));
       let guard = 0; while (gribLoading && guard++ < 40) await new Promise(r => setTimeout(r, 250));
-      const cv = await gkCapture(720), c = cv.getContext('2d'); W = cv.width; H = cv.height;
+      const cv = await gkCapture(ex ? 1080 : 720), c = cv.getContext('2d'); W = cv.width; H = cv.height;
       const d = c.getImageData(0, 0, W, H).data, pal = quantize(d, 128), idx = applyPalette(d, pal);
       enc.writeFrame(idx, W, H, { palette: pal, delay: 450 });
-      if (i < 11) stepForecastHours(3);
+      if (i < ad - 1) stepForecastHours(3);
     }
     enc.finish();
     const b = new Blob([enc.bytes()], { type: 'image/gif' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'gakmaps-' + Date.now() + '.gif'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
@@ -8937,8 +8937,8 @@ function gkAnimOpen() {
     <div style="font-size:20px;font-weight:800;margin-bottom:12px">Animasyon modu</div>
     <button id="anSel" style="width:100%;padding:11px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-weight:700;cursor:pointer">Alanı seç (haritada sürükle)</button>
     <div id="anRect" style="font-size:12px;color:#9fb0c8;margin:6px 0 12px">Seçilmezse görünen harita alanı kullanılır.</div>
-    <label style="font-size:12px;color:#9fb0c8">Süre: <b id="anDv">20</b> sn (0-60)</label>
-    <input id="anD" type="range" min="1" max="60" step="1" value="20" style="width:100%;margin-bottom:12px">
+    <label style="font-size:12px;color:#9fb0c8">Süre: <b id="anDv">20</b> sn (1-120)</label>
+    <input id="anD" type="range" min="1" max="120" step="1" value="20" style="width:100%;margin-bottom:12px">
     <label style="font-size:12px;color:#9fb0c8">Hız</label>
     <div id="anS" style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px">${GK_ANIM_SPD.map(s => `<button data-s="${s}" style="padding:7px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:${s === 4 ? '#fff' : 'rgba(255,255,255,.08)'};color:${s === 4 ? '#0e1829' : '#fff'};font-weight:700;cursor:pointer">${String(s).replace('.', ',')}x</button>`).join('')}</div>
     <button id="anGo" style="width:100%;padding:12px;border-radius:999px;border:0;background:#fff;color:#0e1829;font-weight:800;font-size:14px;cursor:pointer">Video oluştur</button>
@@ -8964,7 +8964,8 @@ function gkAnimOpen() {
   };
   q('anGo').onclick = async () => {
     if (gkAnimBusy) return;
-    if ((spd === 0.3 || spd === 0.5 || spd === 128 || +q('anD').value >= 60) && !premiumActive()) { msg('0.3x, 0.5x, 128x hızı ve 60 sn süre Premium ile açılır.'); toast('0.3x, 0.5x, 128x ve 60 sn Premium ile açılır.', 3600); try { openGakPremium(); } catch (_) {} return; }
+    const sn = +q('anD').value, ger = sn > 60 ? 3 : sn >= 60 || spd === 0.3 || spd === 0.5 || spd === 128 ? 2 : 0;
+    if (premiumLevel() < ger) { const t = ger === 3 ? '60 sn üstü süre Premium Extra ile açılır.' : '0.3x, 0.5x, 128x hızı ve 60 sn süre Premium Plus ile açılır.'; msg(t); toast(t, 3600); try { openGakPremium(); } catch (_) {} return; }
     gkAnimBusy = true; q('anGo').disabled = true;
     try { const blob = await gkAnimRun(rect, +q('anD').value, spd, msg); if (blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'gakmaps-animasyon-' + Date.now() + (blob.type.indexOf('mp4') >= 0 ? '.mp4' : '.webm'); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); msg('Video indirildi.'); } else msg('Video oluşturulamadı.'); }
     catch (e) { console.warn(e); msg('Video oluşturulamadı.'); }
@@ -8976,14 +8977,14 @@ async function gkAnimRun(rect, dur, spd, msg) {
   const FPS = 8, total = Math.max(1, Math.round(dur * FPS)), hpf = 3 * spd / FPS;   // video saniyesi başına 3 x hız saat
   const R = document.getElementById('map').getBoundingClientRect();
   const r = rect || { x: 0, y: 0, w: R.width, h: R.height };
-  const outW = Math.min(960, Math.max(320, Math.round(r.w))) & ~1, outH = Math.round(outW * r.h / r.w) & ~1;
+  const lv = premiumLevel(), yog = Math.min(window.devicePixelRatio || 1, 2), outW = (lv >= 2 ? Math.min(lv >= 3 ? 1920 : 1280, Math.max(320, Math.round(r.w * yog))) : Math.min(960, Math.max(320, Math.round(r.w)))) & ~1, outH = Math.round(outW * r.h / r.w) & ~1;
   const cv = document.createElement('canvas'); cv.width = outW; cv.height = outH; const cx = cv.getContext('2d');
   const wasPlaying = state.playing; if (wasPlaying) togglePlay();
   /* 1. aşama: kareleri çek (her kare birkaç yüz ms sürebilir; bu yüzden doğrudan kayıt yapılmaz, videonun süresi bozulurdu) */
   const frames = []; let acc = 0;
   for (let i = 0; i < total; i++) {
     let guard = 0; while (gribLoading && guard++ < 80) await new Promise(r2 => setTimeout(r2, 150));
-    const full = await gkCapture(Math.min(1800, Math.round(R.width)));
+    const full = await gkCapture(Math.min(lv >= 3 ? 2400 : 1800, Math.round(R.width)));
     const k = full.width / R.width;
     cx.clearRect(0, 0, outW, outH);
     cx.drawImage(full, r.x * k, r.y * k, r.w * k, r.h * k, 0, 0, outW, outH);
@@ -9000,7 +9001,7 @@ async function gkAnimRun(rect, dur, spd, msg) {
   const types = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
   const mt = types.find(t => { try { return MediaRecorder.isTypeSupported(t); } catch (_) { return false; } }) || '';
   const stream = cv.captureStream(FPS), tr = stream.getVideoTracks()[0], parts = [];
-  const rec = new MediaRecorder(stream, mt ? { mimeType: mt, videoBitsPerSecond: 4000000 } : {});
+  const rec = new MediaRecorder(stream, mt ? { mimeType: mt, videoBitsPerSecond: lv >= 3 ? 12000000 : lv === 2 ? 7000000 : 4000000 } : {});
   rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
   const fin = new Promise(res => { rec.onstop = res; });
   const bm0 = await createImageBitmap(frames[0]); cx.clearRect(0, 0, outW, outH); cx.drawImage(bm0, 0, 0);
@@ -9050,7 +9051,7 @@ function tcRender() {
 function tcSchedule() { clearTimeout(tcTimer); tcTimer = setTimeout(tcRender, 120); }
 try { setTimeout(() => { if (typeof map !== 'undefined' && map) { map.on('moveend zoomend resize', tcSchedule); } }, 1500); } catch (_) {}
 
-async function gkSyncPremium() { try { if (!window.gkAuth) return; const p = await gkAuth.premium(); if (p && p.until) { const t = Date.parse(p.until); if (t > (+settings.premiumUntil || 0)) { settings.premiumUntil = t; try { saveSettings && saveSettings(); } catch (_) {} } } } catch (_) {} }
+async function gkSyncPremium() { try { if (!window.gkAuth) return; const p = await gkAuth.premium(); if (p && p.until) { const t = Date.parse(p.until); if (t !== +settings.premiumUntil || p.plan !== settings.premiumPlan) { settings.premiumUntil = t; settings.premiumPlan = p.plan; try { saveSettings && saveSettings(); gpRender(); } catch (_) {} } } } catch (_) {} }
 setTimeout(gkSyncPremium, 2500);
 function premiumActive() { return (+settings.premiumUntil || 0) > Date.now(); }
 function premiumTrialAvailable() { return !settings.premiumUntil; }
@@ -9275,20 +9276,31 @@ const QUICK_LAYERS = [['wind', 'Rüzgâr'], ['gust', 'Ani Rüzgâr'], ['rain', '
   ['ozone', 'Ozon Tabakası'], ['sst', 'Deniz Suyu Sıcaklığı'], ['swell', 'Ölü Dalga'], ['shear', 'Rüzgâr Makası'], ['radar', 'Radar'], ['rh', 'Bağıl Nem'], ['cloud', 'Bulut Örtüsü'], ['dew', 'Çiy Noktası'], ['swellp', 'Dalga Periyodu'], ['cape', 'Konvektif Enerji'], ['tprec', 'Toplam Yağış'], ['tsnow', 'Toplam Kar']];
 function notifyPlaces() { const a = getFavs(); return a.filter(f => f.kind).concat(a.filter(f => !f.kind)).slice(0, 10); }
 const GP = [
-  { k: 'premium', n: 'Premium', tag: '', sub: 'Kendi haritanı kişiselleştir', m: [99.99, 49.99], y: [1199.88, 599.94], f: ['İkon yerine kendi resmini koy', 'Resimli yer işaretleri', 'Profil fotoğrafı ve profil rengi', 'PNG olarak Çıktı Al', 'Renk paleti ayarları', 'Reklamsız deneyim', 'Hesabına bağlı ayarlar', 'Yeni özelliklerden haberdar ol'] },
-  { k: 'plus', n: 'Premium Plus', tag: 'En popüler', sub: 'Daha hızlı veri, video üretimi', m: [149.99, 74.99], y: [1799.88, 899.94], f: ['Premium içindeki her şey', 'Animasyon modu: 60 sn süre', 'Animasyon hızları 0.3x, 0.5x ve 128x', 'Öncelikli veri ve daha hızlı güncelleme', 'Yüksek çözünürlüklü yağış verisi', 'Ayrıntılı şehir sıcaklıkları', 'Öncelikli destek'] },
-  { k: 'extra', n: 'Premium Extra', tag: '', sub: 'Her şey, en yüksek sınırlarla', m: [289.99, 144.99], y: [3479.88, 1739.94], f: ['Premium Plus içindeki her şey', 'Tüm yeni katmanlara erken erişim', 'Daha yüksek kullanım sınırları', 'Daha uzun ve daha büyük video çıktıları', 'Yeni modellere ilk erişim', 'Gelişmiş uyarı ve bildirimler', 'En yüksek öncelikli destek'] }
+  { k: 'premium', n: 'Premium', tag: '', sub: 'Kendi haritanı kişiselleştir', p: { m: 1.03, y: 12.34, t: 24.69 }, f: ['İkon yerine kendi resmini koy', 'Resimli yer işaretleri', 'Profil fotoğrafı ve profil rengi', 'PNG olarak Çıktı Al', 'Hesabına bağlı, girdiğin her cihazda açık'] },
+  { k: 'plus', n: 'Premium Plus', tag: '', sub: 'Daha hızlı ve daha uzun videolar', p: { m: 1.54, y: 18.52, t: 37.04 }, f: ['Premium içindeki her şey', 'Animasyon modu: 60 sn süre', 'Animasyon hızları 0.3x, 0.5x ve 128x', '1280 piksele kadar video çıktısı', 'Öncelikli destek'] },
+  { k: 'extra', n: 'Premium Extra', tag: '', sub: 'Her şey, en yüksek sınırlarla', p: { m: 2.98, y: 35.8, t: 71.6 }, f: ['Premium Plus içindeki her şey', 'Animasyon modu: 120 sn süre', '1920 piksele kadar video çıktısı', '24 adımlı, 1080 piksele kadar GIF', 'En yüksek öncelikli destek'] }
 ];
-let gpPer = 'm';
-const GP_SATIS = false; /* gecici: site kaydi onaylaninca true */
+let gpPer = 'm', gpKur = 0;
+const GP_SATIS = false; /* Creem, gakmap.online icin acilacak ayri magazayi onaylayana kadar false kalir */
 const gpTL = n => '₺' + n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const gpUSD = n => '$' + n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const GP_PER = { m: ['/ay', 'Her ay otomatik yenilenir, istediğin zaman iptal edersin.', 'aylik'], y: ['/yıl', 'Her yıl otomatik yenilenir, istediğin zaman iptal edersin.', 'yillik'], t: [' / 1 yıl', 'Tek ödeme, otomatik yenilenmez.', 'tek'] };
+/* TL karşılığı yalnız bilgi içindir; tahsilat ABD doları ile yapılır */
+async function gpKurAl() { if (gpKur) return; try { const r = await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=TRY'), d = await r.json(); if (d.rates.TRY > 1) { gpKur = d.rates.TRY; gpRender(); } } catch (_) {} }
+/* 1 Premium, 2 Plus, 3 Extra */
+function premiumLevel() { return premiumActive() ? ({ premium: 1, plus: 2, extra: 3 })[settings.premiumPlan] || 2 : 0; }
+async function gpIste(govde) {
+  const tk = await gkAuth.token(); if (!tk) { toast('Önce GakMaps hesabınla giriş yap.', 3200); gkAuth.open(); return; }
+  const r = await fetch(gkAuth.fn, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tk, 'apikey': gkAuth.key }, body: JSON.stringify(govde) }), d = await r.json().catch(() => ({}));
+  if (d && d.url) location.href = d.url; else toast((d && d.hata) || 'Sayfa açılamadı.', 4200);
+}
 function gpRender() {
   const box = document.getElementById('gpBox'); if (!box) return;
-  const act = premiumActive();
+  const act = premiumActive(), P = GP_PER[gpPer];
   box.querySelector('.gpP').innerHTML = GP.map(p => {
-    const v = gpPer === 'm' ? p.m : p.y, per = gpPer === 'm' ? '/ay' : '/yıl';
+    const v = p.p[gpPer];
     return `<div class="gpC ${p.tag ? 'hot' : ''}"><div class="gpN">${p.n}${p.tag ? `<span class="gpT">${p.tag}</span>` : ''}</div><div class="gpSub">${p.sub}</div>
-      <div class="gpOld">${gpTL(v[0])}</div><div class="gpPr">${gpTL(v[1])}<small>${per}</small></div><div class="gpOff">%50 indirim</div>
+      <div class="gpPr" style="margin-top:14px">${gpUSD(v)}<small>${P[0]}</small></div>${gpKur ? `<div class="gpSub">Yaklaşık ${gpTL(v * gpKur)}</div>` : ''}<div class="gpSub">Vergiler dahil. ${P[1]}</div>${gpPer === 'y' ? '<div class="gpOff">Tek seferlik alıma göre yarı fiyatına</div>' : ''}
       <button class="gpB" data-gp="${p.k}"${GP_SATIS ? '' : ' disabled style="opacity:.55;cursor:default"'}>${GP_SATIS ? p.n + "'a geç" : 'Geçici olarak kapalı'}</button>
       <ul>${p.f.map(x => `<li>${x}</li>`).join('')}</ul></div>`;
   }).join('');
@@ -9297,13 +9309,9 @@ function gpRender() {
   box.querySelectorAll('[data-gp]').forEach(b => b.onclick = async () => {
     if (!GP_SATIS) return;
     if (!window.gkAuth) return toast('Giriş sistemi yükleniyor, tekrar dene.', 3000);
+    const ok = box.querySelector('#gpOk'); if (!ok || !ok.checked) { toast('Önce satış koşullarını onayla.', 3200); if (ok) ok.parentElement.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     b.disabled = true;
-    try {
-      const tk = await gkAuth.token();
-      if (!tk) { toast('Önce GakMaps hesabınla giriş yap.', 3200); gkAuth.open(); return; }
-      const r = await fetch(gkAuth.fn, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tk, 'apikey': gkAuth.key }, body: JSON.stringify({ plan: b.dataset.gp, donem: gpPer === 'm' ? 'aylik' : 'yillik' }) });
-      const d = await r.json().catch(() => ({}));
-      if (d && d.url) location.href = d.url; else toast((d && d.hata) || 'Ödeme sayfası açılamadı.', 3600);
+    try { await gpIste({ plan: b.dataset.gp, donem: GP_PER[gpPer][2], onay: true });
     } catch (e) { toast('Bağlantı hatası, tekrar dene.', 3200); } finally { b.disabled = false; }
   });
 }
@@ -9316,12 +9324,16 @@ function openGakPremium() {
   let box = document.getElementById('gpBox'); if (box) box.remove();
   box = document.createElement('div'); box.id = 'gpBox';
   const lg = document.querySelector('#brand img'), src = lg ? lg.getAttribute('src') : '';
-  box.innerHTML = `<div class="gpIn"><button class="gpX" aria-label="Kapat">×</button><div class="gpH">${src ? `<img src="${src}" alt="">` : ''}<h2>GakPremium</h2><div class="gpPer"><button data-per="m">Aylık</button><button data-per="y">Yıllık</button></div></div><div class="gpP"></div><div class="gpS"></div></div>`;
+  box.innerHTML = `<div class="gpIn"><button class="gpX" aria-label="Kapat">×</button><div class="gpH">${src ? `<img src="${src}" alt="">` : ''}<h2>GakPremium</h2><div class="gpPer"><button data-per="m">Aylık</button><button data-per="y">Yıllık</button><button data-per="t">Tek seferlik</button></div></div><div class="gpP"></div><div class="gpS"></div>
+    <div style="margin-top:20px;font-size:13.5px;line-height:1.6;color:#9fb0c6">${GP_SATIS ? '<label style="display:flex;gap:10px;align-items:flex-start;color:#e8f2ff;margin-bottom:10px;cursor:pointer"><input type="checkbox" id="gpOk" style="width:18px;height:18px;margin-top:2px;flex:none"><span><a href="/mesafeli-satis/" target="_blank" rel="noopener" style="color:#8fb8ff">Ön Bilgilendirme Formu ve Mesafeli Satış Sözleşmesi</a>\'ni okudum, onaylıyorum. Siparişi onayladığımda ödeme yükümlülüğü doğduğunu biliyorum.</span></label>' : ''}
+      Ödeme ABD doları ile, kayıtlı satıcı Creem üzerinden alınır. İlk 14 gün içinde koşulsuz iade edilir.<br><a href="/mesafeli-satis/" target="_blank" rel="noopener" style="color:#8fb8ff">Mesafeli Satış</a> &nbsp; <a href="/iade-politikasi/" target="_blank" rel="noopener" style="color:#8fb8ff">İptal ve İade</a> &nbsp; <a href="/sartlar/" target="_blank" rel="noopener" style="color:#8fb8ff">Kullanım Şartları</a> &nbsp; <a href="/gizlilik/" target="_blank" rel="noopener" style="color:#8fb8ff">Gizlilik</a> &nbsp; Destek: <a href="mailto:iletisim@gakweather.online" style="color:#8fb8ff">iletisim@gakweather.online</a>
+      <div id="gpYon" hidden style="margin-top:12px"><button style="padding:10px 18px;border-radius:999px;border:1px solid #33445f;background:#16202f;color:#e8f2ff;font-weight:700;cursor:pointer">Aboneliği yönet veya iptal et</button></div></div></div>`;
   document.body.appendChild(box);
   box.querySelector('.gpX').onclick = () => box.remove();
   box.addEventListener('click', e => { if (e.target === box) box.remove(); });
   box.querySelectorAll('.gpPer button').forEach(b => b.onclick = () => { gpPer = b.dataset.per; gpRender(); });
-  gpRender();
+  gpRender(); gpKurAl();
+  if (window.gkAuth) gkAuth.premium().then(p => { const y = box.querySelector('#gpYon'); if (!p || !y) return; y.hidden = false; const d = y.firstElementChild; d.onclick = async () => { d.disabled = true; try { await gpIste({ islem: 'yonet' }); } catch (_) { toast('Bağlantı hatası, tekrar dene.', 3200); } d.disabled = false; }; });
 }
 function renderSubsView() {
   $('mSub').innerHTML = '';
