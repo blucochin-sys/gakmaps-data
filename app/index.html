@@ -58,6 +58,7 @@ a.hubcard{text-decoration:none;color:inherit}
 #glbase{z-index:0}#glover{z-index:401}
 #map.glb-on #glbase,#map.glb-on #glover,#map.glb-ov #glover{display:block}
 #map.glb-ov canvas.world-lines{display:none!important}
+body.ruz-katman #glbase{filter:saturate(.3) brightness(1.12)}
 #map.glb-on .base-tiles,#map.glb-on .label-tiles,#map.glb-on .hi-tiles,#map.glb-on canvas.world-lines{display:none!important}
 #glbase .maplibregl-canvas,#glover .maplibregl-canvas{outline:none}
 
@@ -3227,8 +3228,8 @@ function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
 const RASTER_RAMPS = {
   temp: [[-60,115,70,105],[-55,202,172,195],[-50,255,255,255],[-40,255,255,255],[-35,238,236,252],[-30,208,204,246],[-25,150,152,240],[-20,96,128,238],[-10,60,160,245],[0,80,205,235],[6,60,205,170],[12,110,205,100],[17,190,215,70],[21,245,205,50],[25,255,150,35],[29,250,105,30],[33,238,70,40],[38,210,40,55],[44,160,25,70],[50,110,20,80]],
   rain: [[.1,64,108,236],[.6,44,140,255],[1,40,165,246],[2,30,204,214],[3,66,216,216],[4.5,140,240,230],[6,90,196,150],[7.5,30,148,52],[9,130,190,52],[12,250,226,48],[15,246,150,44],[19.5,228,44,44],[24,194,46,126],[28,152,52,206],[32,214,170,238],[38,255,255,255],[45,255,255,255],[50,255,255,255]],
-  wind: [[0,84,98,182],[4,54,108,178],[11,58,150,176],[18,56,156,130],[26,70,172,80],[34,92,180,58],[42,190,178,66],[50,206,150,58],[58,206,120,76],[66,190,72,82],[74,186,70,134],[82,142,76,160],[90,108,92,180],[97,66,110,162],[104,86,156,164],[118,96,104,176],[130,132,66,176],[150,186,146,206],[166,238,220,220],[184,226,218,132],[230,212,206,116],[280,214,208,112]],
-  gust: [[0,84,98,182],[4,54,108,178],[11,58,150,176],[18,56,156,130],[26,70,172,80],[34,92,180,58],[42,190,178,66],[50,206,150,58],[58,206,120,76],[66,190,72,82],[74,186,70,134],[82,142,76,160],[90,108,92,180],[97,66,110,162],[104,86,156,164],[118,96,104,176],[130,132,66,176],[150,186,146,206],[166,238,220,220],[184,226,218,132],[230,212,206,116],[280,214,208,112]],
+  wind: [[0,74,92,146],[4,62,108,152],[11,54,132,142],[18,48,134,108],[26,54,140,76],[34,92,154,68],[42,152,158,66],[50,194,146,62],[58,200,116,62],[66,188,76,72],[74,176,68,120],[82,138,74,154],[90,104,88,170],[97,62,108,158],[104,80,152,160],[118,98,100,172],[130,132,68,172],[150,186,146,206],[166,238,220,220],[184,226,218,136],[230,212,206,118],[280,212,206,118]],
+  gust: [[0,74,92,146],[4,62,108,152],[11,54,132,142],[18,48,134,108],[26,54,140,76],[34,92,154,68],[42,152,158,66],[50,194,146,62],[58,200,116,62],[66,188,76,72],[74,176,68,120],[82,138,74,154],[90,104,88,170],[97,62,108,158],[104,80,152,160],[118,98,100,172],[130,132,68,172],[150,186,146,206],[166,238,220,220],[184,226,218,136],[230,212,206,118],[280,212,206,118]],
   storm: [[.12,48,95,190],[.28,28,175,225],[.45,35,200,130],[.62,240,224,54],[.8,255,134,35],[1,236,38,51]],
   lightning: [[.12,70,60,150],[.3,120,90,220],[.5,200,120,255],[.7,255,200,60],[1,255,255,200]],
   wave: [[0,40,70,170],[.5,38,145,255],[1,32,210,185],[2,200,228,60],[3,250,190,48],[4,255,145,28],[5.5,246,96,32],[7,238,47,38],[9,166,48,200]],
@@ -4513,6 +4514,7 @@ function togglePlay() {
 function setLayer(key) {
   try { if (AUX.man && !layerReady(key)) { toast('Bu katmanın verisi bir sonraki veri güncellemesinde gelecek.'); key = 'wind'; } } catch (_) {}
   state.layer = key;
+  try { document.body.classList.toggle('ruz-katman', key === 'wind' || key === 'gust' || key === 'shear'); } catch (_) {}
   try { document.body.classList.toggle('sea-layer', key === 'wave' || key === 'swell' || key === 'swell1' || key === 'swell2' || key === 'swellp' || key === 'sst'); } catch (_) {}   // v32: deniz katmanlarında altlık biraz kısılır, yazılar üstte kalır
   if (key === 'wave' && state.gset !== 'ecmwf') {                  // gerçek dalga verisi yalnızca ECMWF'de var
     setModel('ecmwf', true);
@@ -5786,7 +5788,7 @@ void main(){
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo[nxt]); gl.viewport(0, 0, W, H); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
     gl.useProgram(pFade); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[cur]); gl.uniform1i(U.fade.t, 0);
     gl.uniform2f(U.fade.shift, ix / W, -iy / H);
-    gl.uniform2f(U.fade.k, Math.pow(kf || .938, dt), (cf || .0048) * dt);
+    gl.uniform2f(U.fade.k, Math.pow(kf || .952, dt), (cf || .0036) * dt);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     cur = nxt; n = 0;
     if (!data) data = new Float32Array(6 * 8192);
@@ -7533,7 +7535,7 @@ function initGeoLabels() {
     geoLblLayer.addLayer(L.marker([la, lo + off], { pane: 'labelsPane', interactive: false, keyboard: false,
       icon: L.divIcon({ className: 'geo-lbl geo-' + k, html: '<span>' + (en ? enn : tr) + '</span>', iconSize: [0, 0] }) }));
   }
-  const upd = () => { const z = map.getZoom(), on = z >= 2 && z <= 5.5; if (on && !map.hasLayer(geoLblLayer)) geoLblLayer.addTo(map); else if (!on && map.hasLayer(geoLblLayer)) map.removeLayer(geoLblLayer); map.getContainer().classList.toggle('geo-yakin', z > 4.1); map.getContainer().style.setProperty('--gz', String(Math.max(2, Math.min(5.5, z)))); };
+  const upd = () => { const z = map.getZoom(), on = z >= 2 && z <= 5.5; if (on && !map.hasLayer(geoLblLayer)) geoLblLayer.addTo(map); else if (!on && map.hasLayer(geoLblLayer)) map.removeLayer(geoLblLayer); map.getContainer().classList.toggle('geo-yakin', z >= 4); map.getContainer().style.setProperty('--gz', String(Math.max(2, Math.min(5.5, z)))); };
   map.on('zoomend', upd); upd();
 }
 const GEO_CACHE = new Map();
@@ -8363,7 +8365,7 @@ const AUXL = {
     ramp: [[940, 80, 20, 120], [975, 140, 60, 190], [995, 170, 150, 225], [1008, 215, 215, 235], [1013, 236, 236, 236], [1020, 200, 230, 200], [1030, 120, 200, 150], [1045, 40, 140, 110], [1060, 10, 80, 70]],
     al: () => .72, ticks: [960, 980, 1000, 1013, 1025, 1040], iso: true, bg: 1, note: 'Beyaz çizgiler 4 hPa aralıklı izobarlardır; H yüksek, L alçak basınç merkezidir.' },
   shear: { mode: 8, f: ['shear'], title: 'Rüzgâr makası', q: 'wind', mul: 3.6, st: { min: 0, max: 280, sqrt: true },
-    ramp: [[0,84,98,182],[4,54,108,178],[11,58,150,176],[18,56,156,130],[26,70,172,80],[34,92,180,58],[42,190,178,66],[50,206,150,58],[58,206,120,76],[66,190,72,82],[74,186,70,134],[82,142,76,160],[90,108,92,180],[97,66,110,162],[104,86,156,164],[118,96,104,176],[130,132,66,176],[150,186,146,206],[166,238,220,220],[184,226,218,132],[230,212,206,116],[280,214,208,112]],
+    ramp: [[0,74,92,146],[4,62,108,152],[11,54,132,142],[18,48,134,108],[26,54,140,76],[34,92,154,68],[42,152,158,66],[50,194,146,62],[58,200,116,62],[66,188,76,72],[74,176,68,120],[82,138,74,154],[90,104,88,170],[97,62,108,158],[104,80,152,160],[118,98,100,172],[130,132,68,172],[150,186,146,206],[166,238,220,220],[184,226,218,136],[230,212,206,118],[280,212,206,118]],
     al: () => .97, ticks: [0, 15, 30, 50, 75, 100, 140, 200], note: '10 m ile 500 hPa (yaklaşık 5,5 km) rüzgârı arasındaki vektörel fark. Yüksek makas, fırtına ve kasırga gelişimini bozar ya da organize eder.' },
   sst: { mode: 8, f: ['sst'], title: 'Deniz suyu sıcaklığı', q: 'temp', st: { min: -2, max: 34 }, mask: 'sea',
     ramp: [[-2, 70, 40, 150], [0, 60, 70, 200], [6, 40, 130, 230], [12, 40, 190, 220], [17, 70, 210, 150], [20, 170, 225, 70], [23, 250, 215, 50], [25, 252, 175, 42], [27, 247, 130, 36], [29.5, 240, 85, 38], [32, 222, 50, 56], [34, 180, 30, 70]],
@@ -8676,6 +8678,11 @@ async function hdField(key, ms, near) {
   try { const nx = st[b.i1 + 1]; if (nx != null && !(navigator.connection && navigator.connection.saveData)) setTimeout(() => hdFile(f, nx).catch(() => {}), 900); } catch (_) {}
   return { arr: o, rows: R, cols: C + 1, g: f.grid * d, f, off: b.off };
 }
+function hdYumusak(v, R, C) {
+  const K = [{ v, w: null, R, C }]; let a = v, r = R, c = C, w = new Float32Array(v.length); for (let i = 0; i < v.length; i++) w[i] = v[i] === v[i] ? 1 : 0; K[0].w = w;
+  while (r > 6) { const r2 = (r + 1) >> 1, c2 = (c + 1) >> 1, b = new Float32Array(r2 * c2), x = new Float32Array(r2 * c2); for (let j = 0; j < r; j++) for (let i = 0; i < c; i++) { const q = j * c + i, t = (j >> 1) * c2 + (i >> 1); if (w[q] > 0) { b[t] += a[q] * w[q]; x[t] += w[q]; } } for (let q = 0; q < b.length; q++) if (x[q] > 0) { b[q] /= x[q]; x[q] = Math.min(1, x[q]); } a = b; w = x; r = r2; c = c2; K.push({ v: a, w, R: r, C: c }); }
+  for (let l = K.length - 2; l >= 0; l--) { const A = K[l], B = K[l + 1]; for (let j = 0; j < A.R; j++) for (let i = 0; i < A.C; i++) { const q = j * A.C + i; if (A.w[q] >= 1) continue; const y = Math.max(0, Math.min(B.R - 1, j / 2 - .25)), x = Math.max(0, Math.min(B.C - 1, i / 2 - .25)), y0 = y | 0, x0 = x | 0, y1 = Math.min(B.R - 1, y0 + 1), x1 = Math.min(B.C - 1, x0 + 1), fy = y - y0, fx = x - x0, u = (B.v[y0 * B.C + x0] * (1 - fx) + B.v[y0 * B.C + x1] * fx) * (1 - fy) + (B.v[y1 * B.C + x0] * (1 - fx) + B.v[y1 * B.C + x1] * fx) * fy; A.v[q] = A.w[q] > 0 ? A.v[q] * A.w[q] + u * (1 - A.w[q]) : u; } }
+}
 async function hdBuild(layer, ms) {
   const keys = hdKeys(layer); if (!keys || typeof DecompressionStream !== 'function') return null;
   await hdManifest(); if (!HDV.man || !keys.every(k => HDV.man.fields[k])) return null;
@@ -8684,6 +8691,7 @@ async function hdBuild(layer, ms) {
   const h = H[0]; let v = h.arr;
   if (layer === 'aqi') { const p = H[1].arr; for (let i = 0; i < v.length; i++) { const x = aqiOf(v[i], AQI_BP25), y = aqiOf(p[i], AQI_BP10); v[i] = x === x && y === y ? Math.max(x, y) : x === x ? x : y; } }
   if (L.mul) for (let i = 0; i < v.length; i++) v[i] *= L.mul;
+  if (/^swell/.test(layer)) hdYumusak(v, h.rows, h.cols);
   if (L.mask === 'sea') dilateNaN(v, h.rows, h.cols, h.g < .15 ? 10 : h.g < .3 ? 14 : 8, true);
   const res = { grid: { key: 'hd|' + layer + '|' + Math.round(ms / 6e4) + '|' + keys.join('+'), typed: { [layer]: v }, rows: h.rows, cols: h.cols, spec: { latStep: h.g, lonStep: h.g }, minLat: -90, minLon: -180, wrapLon: true, global: true, glVer: 0 }, f: h.f, off: h.off };
   if (L.isoFrom && AUX.man && AUX.man.fields[L.isoFrom]) { try { const im = await auxFieldAt(L.isoFrom, ms, false); res.iso = { vals: im.arr, rows: im.f.rows, cols: im.f.cols, g: im.f.grid }; } catch (_) {} }
@@ -10099,7 +10107,7 @@ boot();
 try { notifySchedule(); notifySync('init'); } catch (e) { console.warn(e); }
 
 </script>
-<link rel="stylesheet" href="assets/gk-ui.css?v=3"><script src="assets/gk-ikon.js?v=1" defer></script><script src="assets/gk-ui.js?v=3" defer></script><script src="assets/gk-tam.js?v=2" defer></script>
+<link rel="stylesheet" href="assets/gk-ui.css?v=4"><script src="assets/gk-ikon.js?v=1" defer></script><script src="assets/gk-ui.js?v=4" defer></script><script src="assets/gk-tam.js?v=3" defer></script>
 <script src="assets/scen.js" defer></script>
 <script src="assets/gkstrat.js" defer></script><script src="assets/gklive.js" defer></script><script src="assets/gkhaz.js" defer></script><script src="assets/gkkitos.js" defer></script><script src="assets/gkops.js" defer></script><script src="assets/gkuyari.js" defer></script>
 <script>if ('serviceWorker' in navigator && /(^|\.)gakmap\.online$/.test(location.hostname)) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>

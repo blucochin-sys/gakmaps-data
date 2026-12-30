@@ -52,6 +52,20 @@ body{font-family:var(--yazi)}
 .dk-alt{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:8px 10px;border-top:1px solid var(--bd)}
 .dk-alt button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px 6px;border-radius:9px;font-size:11px;font-weight:600;color:#aebbd0}
 .dk-alt button:hover{background:var(--gkz3);color:#fff}.dk-alt .gki{width:22px;height:22px}
+.kg{display:block;flex:none;background:#101827 url(/assets/gk-katman.webp?v=1) 0 0/100% 3700% no-repeat}
+.dk-gov{padding-top:2px}
+.dk-g,.dk-g.ac{margin:0 0 8px;border-radius:12px;background:none}
+.dk-b{position:relative;height:58px;padding:0 12px 0 14px;overflow:hidden;color:#fff;font-size:15.5px;font-weight:650;isolation:isolate}
+.dk-b .kg{position:absolute;inset:0;z-index:-2;border-radius:12px;height:auto;background-size:100% auto}
+.dk-b::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:12px;background:linear-gradient(90deg,rgba(5,9,16,.86),rgba(5,9,16,.5) 45%,rgba(5,9,16,.08))}
+.dk-b:hover::after{background:linear-gradient(90deg,rgba(5,9,16,.7),rgba(5,9,16,.3) 45%,rgba(5,9,16,0))}
+.dk-b .ok{color:#fff}
+.dk-l{padding:6px 0 0}
+.dk-k{min-height:44px;padding:5px 10px 5px 5px;gap:12px;font-size:14px;color:#d5deec}
+.dk-k .kg{width:64px;height:34px;border-radius:7px;background-size:100% auto}
+.dk-k.on{padding-bottom:5px}.dk-k.on::after{display:none}
+.dk-tam{height:74px;align-items:flex-end;padding:0 14px 10px;background:linear-gradient(90deg,rgba(3,6,11,.88),rgba(3,6,11,.55) 55%,rgba(3,6,11,.05)),#03060b url(/assets/tam-hero-t.webp?v=2) center 24%/cover no-repeat}.dk-tam:hover{background:linear-gradient(90deg,rgba(3,6,11,.7),rgba(3,6,11,.35) 55%,transparent),#03060b url(/assets/tam-hero-t.webp?v=2) center 24%/cover no-repeat}
+.dk-tam b{font-size:15px;text-shadow:0 1px 8px #000}.dk-tam small{color:#fff;font-size:12px;text-shadow:0 1px 6px #000}
 /* dar şerit */
 #dkSerit{display:none;position:fixed;right:10px;top:calc(var(--topbar-h) + 10px);z-index:850;flex-direction:column;background:var(--gkz);border:1px solid var(--bd);border-radius:14px;padding:4px;gap:2px;font-family:var(--yazi)}
 #dkSerit button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:60px;height:50px;border-radius:10px;font-size:10.5px;font-weight:600;color:#aebbd0}
@@ -59,6 +73,7 @@ body{font-family:var(--yazi)}
 #dkSerit button:hover{background:var(--gkz2);color:#fff}
 #dkSerit button.on{background:#f1f5fb;color:#0c121d}#dkSerit button.on .gki{color:#0c121d}
 #dkSerit .tam{background:#a81f1a;color:#fff;margin-top:2px}#dkSerit .tam .gki{color:#fff}
+#dkSerit .kg{width:44px;height:24px;border-radius:6px;background-size:100% auto}#dkSerit .tam{background:none}#dkSerit .tam:hover{background:var(--gkz2)}
 body.dk-dar #sidebar{display:none!important}body.dk-dar #dkSerit{display:flex}
 body.dk-dar{--dock:82px}
 #dkPerde{display:none}
@@ -132,7 +147,8 @@ button.st:hover b{color:#fff}.st .gki.ok{width:15px;height:15px;color:#6f7e97}
 #gkCk .sos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#gkCk .sos button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 2px 8px;border-radius:11px;background:var(--gkz2);font-size:11.5px;font-weight:600;color:#c3cede}#gkCk .sos button:hover{background:var(--gkz3);color:#fff}#gkCk .sos .gki{width:24px;height:24px}
 /* geçiş */
 #gkGec{position:fixed;inset:0;z-index:100010;pointer-events:none;overflow:hidden;font-family:var(--yazi)}
-#gkGec canvas{position:absolute;inset:0;width:100%;height:100%}
+#gkGec i{position:absolute;inset:0;background:#03060b url(/assets/tam-hero.webp?v=2) center 44vh/max(100vw,155vh) auto no-repeat}
+#gkGec{opacity:0;transition:opacity .34s ease}#gkGec.ilk{opacity:1}#gkGec.gor{opacity:1}#gkGec.git{opacity:0;transition:opacity .58s ease}#gkGec .lg{top:27vh!important;opacity:1!important}
 #gkGec .lg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;opacity:0}
 #gkGec .lg div{display:flex;align-items:center;gap:16px}#gkGec img{width:clamp(64px,9vw,104px);height:auto}#gkGec b{font-size:clamp(38px,6.4vw,76px);font-weight:750;letter-spacing:-.035em;color:#fff}
 #gkGec small{font-size:clamp(14px,1.7vw,19px);font-weight:600;color:#ffb4ae;margin-top:6px}

@@ -20,6 +20,9 @@
     { k: 'atmosfer', n: 'Atmosfer', i: 'cloud', c: '#b8c4d8', l: [['cloud', 'Bulut örtüsü', 'cloud'], ['rh', 'Bağıl nem', 'drop-half-bottom'], ['pressure', 'Basınç', 'gauge'], ['fog', 'Sis ve görüş', 'cloud-fog'], ['ozone', 'Ozon tabakası', 'sun'], ['aqi', 'Hava kalitesi', 'leaf'], ['pm', 'Partikül madde', 'dots-nine']] },
     { k: 'eko', n: 'GakEco', i: 'globe-hemisphere-west', c: '#8fd06a', l: [['!planes', 'Uçaklar', 'airplane'], ['!ships', 'Gemiler', 'boat'], ['!quake', 'Depremler', 'waveform'], ['!virus', 'Salgın', 'virus'], ['!jeo', 'Jeopolitik', 'flag'], ['!op', 'Operasyonlar', 'clock-counter-clockwise'], ['*stations', 'İstasyonlar', 'crosshair'], ['*d3', '3D Dünya', 'planet']] }
   ];
+  const KG = 'wind|gust|shear|rain|ptype|tprec|radar|snow|snowd|tsnow|temp|feels|dew|t850|lightning|storm|cape|wave|sst|current|cloud|rh|pressure|fog|ozone|aqi|pm|!planes|!ships|!quake|!virus|!jeo|!op|*tc|*scen|*stations|*d3'.split('|');
+  const kg = k => { const i = KG.indexOf(k[0] === 's' && /^swell/.test(k) ? 'wave' : k); return `background-position:0 ${(Math.max(0, i) / (KG.length - 1) * 100).toFixed(3)}%`; };
+  const GG = { ruzgar: 'wind', yagis: 'rain', kar: 'snowd', sicaklik: 'temp', firtina: 'cape', deniz: 'wave', atmosfer: 'cloud', eko: '!quake' };
   const SERIT = [['wind', 'Rüzgâr', 'wind', '#5fb6e8'], ['rain', 'Yağmur', 'cloud-rain', '#6f9dff'], ['temp', 'Sıcaklık', 'thermometer-simple', '#ff9a62'], ['snow', 'Kar', 'cloud-snow', '#c4dcff'], ['wave', 'Dalga', 'waves', '#45cbb2'], ['cloud', 'Bulut', 'cloud', '#b8c4d8']];
   let acik = null;
   const hazir = k => /^[*!]/.test(k) || (() => { try { return layerReady(k); } catch (_) { return true; } })();
@@ -37,13 +40,13 @@
     const eski = sb.scrollTop; sb.innerHTML = ''; sb.className = '';
     sb.setAttribute('aria-label', 'Katmanlar');
     const ust = el('div', 'dk-ust', `<b>Katmanlar</b><button type="button" id="dkDar" aria-label="Paneli daralt">${ik('sidebar-simple')}</button>`); sb.appendChild(ust);
-    const tam = el('button', 'dk-tam', `${ik('calendar-star')}<span><b>GakMaps Tam Sürüm</b><small data-say></small></span>`); tam.type = 'button'; tam.onclick = () => { document.body.classList.remove('dk-ac'); window.gkTam && gkTam(); }; sb.appendChild(tam);
+    const tam = el('button', 'dk-tam', `<span><b>GakMaps Tam Sürüm</b><small data-say></small></span>`); tam.type = 'button'; tam.onclick = () => { document.body.classList.remove('dk-ac'); window.gkTam && gkTam(); }; sb.appendChild(tam);
     const gov = el('div', 'dk-gov'); sb.appendChild(gov);
     for (const g of G) {
       const d = el('div', 'dk-g'); d.dataset.g = g.k; d.style.setProperty('--c', g.c);
-      const b = el('button', 'dk-b', `${ik(g.i)}<span>${g.n}</span><span class="gki ok">${gkIkon('caret-right')}</span>`); b.type = 'button';
+      const b = el('button', 'dk-b', `<i class="kg" style="${kg(GG[g.k])}"></i><span>${g.n}</span><span class="gki ok">${gkIkon('caret-right')}</span>`); b.type = 'button';
       b.onclick = () => { acik = acik === g.k ? '' : g.k; grupla(); }; d.appendChild(b);
-      const l = el('div', 'dk-l'); for (const [k, n, i] of g.l) { if (!hazir(k)) continue; const x = el('button', 'dk-k', `${ik(i)}<span>${n}</span>`); x.type = 'button'; x.dataset[k[0] === '!' ? 'canli' : k[0] === '*' ? 'ozel' : 'layer'] = k.replace(/^[*!]/, ''); x.onclick = () => sec(k); l.appendChild(x); }
+      const l = el('div', 'dk-l'); for (const [k, n, i] of g.l) { if (!hazir(k)) continue; const x = el('button', 'dk-k', `<i class="kg" style="${kg(k)}"></i><span>${n}</span>`); x.type = 'button'; x.dataset[k[0] === '!' ? 'canli' : k[0] === '*' ? 'ozel' : 'layer'] = k.replace(/^[*!]/, ''); x.onclick = () => sec(k); l.appendChild(x); }
       d.appendChild(l); gov.appendChild(d);
     }
     const alt = el('div', 'dk-alt', [['share-fat', 'Paylaş', () => gkCikti('paylas')], ['camera', 'Çıktı al', () => gkCikti()], ['sliders-horizontal', 'Ayarlar', () => menuShow('settings')], ['list', 'Menü', () => openMenu()]].map((x, i) => `<button type="button" data-i="${i}">${ik(x[0] === 'camera' ? 'image' : x[0])}${x[1]}</button>`).join(''));
@@ -54,8 +57,8 @@
   }
   function seritCiz() {
     let s = q('#dkSerit'); if (!s) { s = el('nav'); s.id = 'dkSerit'; s.setAttribute('aria-label', 'Hızlı katmanlar'); document.body.appendChild(s); const p = el('div'); p.id = 'dkPerde'; p.onclick = () => document.body.classList.remove('dk-ac'); document.body.appendChild(p); }
-    s.innerHTML = `<button type="button" id="menuBtn" aria-label="Katmanlar">${ik('stack')}<span class="y">Katman</span></button>` + SERIT.map(x => `<button type="button" data-layer="${x[0]}" style="--c:${x[3]}">${ik(x[2])}<span class="y">${x[1]}</span></button>`).join('')
-      + `<button type="button" id="ecoBtn" style="--c:#8fd06a">${ik('globe-hemisphere-west')}<span class="y">GakEco</span></button><button type="button" class="tam" aria-label="GakMaps Tam Sürüm">${ik('calendar-star')}<span class="y">Yeni</span></button>`;
+    s.innerHTML = `<button type="button" id="menuBtn" aria-label="Katmanlar">${ik('stack')}<span class="y">Katman</span></button>` + SERIT.map(x => `<button type="button" data-layer="${x[0]}" style="--c:${x[3]}"><i class="kg" style="${kg(x[0])}"></i><span class="y">${x[1]}</span></button>`).join('')
+      + `<button type="button" id="ecoBtn" ><i class="kg" style="${kg('!quake')}"></i><span class="y">GakEco</span></button><button type="button" class="tam" aria-label="GakMaps Tam Sürüm"><i class="kg" style="${kg('*d3')}"></i><span class="y">Yeni</span></button>`;
     q('#menuBtn', s).onclick = () => { if (tel()) document.body.classList.toggle('dk-ac'); else dar(false); };
     q('.tam', s).onclick = () => window.gkTam && gkTam();
     s.querySelectorAll('[data-layer]').forEach(b => { b.onclick = () => setLayer(b.dataset.layer); });
@@ -128,9 +131,9 @@
   };
   window.refreshSettingsView = () => { if (P && P.classList.contains('on') && AY[menuView]) { const s = q('.ic', P), t = s.scrollTop; AY[menuView](q('#mSub')); s.scrollTop = t; } };
   function anaCiz(s) {
-    s.innerHTML = `<div class="mb"><a class="bk" href="/15-gunluk-hava-durumu/" target="_blank" rel="noopener" style="background-image:url(/assets/tam-sicaklik.webp),url(/assets/ev-snow.jpg)"><b>Hava durumu ve olasılık</b><small>Şehrini seç: 7, 15 ve 30 gün</small></a>
-      <button type="button" data-b="tam" style="background-image:url(/assets/tam-kar.webp),url(/assets/ev-blizzard.jpg)"><b>GakMaps Tam Sürüm</b><small data-say></small></button>
-      <button type="button" data-b="kitos" style="background-image:url(/assets/tam-yagis.webp),url(/assets/ev-thunder.jpg)"><b>Kitos</b><small>Haritaya soru sor</small></button></div>
+    s.innerHTML = `<div class="mb"><a class="bk" href="/15-gunluk-hava-durumu/" target="_blank" rel="noopener" style="background-image:url(/assets/tam-radar.webp?v=2),url(/assets/ev-snow.jpg)"><b>Hava durumu ve olasılık</b><small>Şehrini seç: 7, 15 ve 30 gün</small></a>
+      <button type="button" data-b="tam" style="background-image:url(/assets/tam-hero.webp?v=2),url(/assets/ev-blizzard.jpg)"><b>GakMaps Tam Sürüm</b><small data-say></small></button>
+      <button type="button" data-b="kitos" style="background-image:url(/assets/tam-diger.webp?v=2),url(/assets/ev-thunder.jpg)"><b>Kitos</b><small>Haritaya soru sor</small></button></div>
       <div class="ml">${[['book-open-text', 'Hava olayları', 'events'], ['hurricane', 'Kasırga takipçisi', 'tc'], ['chart-line-up', 'Seçili nokta analizi', 'weather'], ['house', 'Ülke seç', 'countries'], ['video-camera', 'Animasyon üret', 'anim'], ['planet', '3D Dünya', 'world3d'], ['newspaper', 'GakMedia haberleri', '/haberler/'], ['chats-teardrop', 'GakCommunity', '/community/'], ['user-circle', 'Profilim', 'profile'], ['crown', 'GakMaps planları', 'subs'], ['fan', 'GakMaps API', '/diger/gakmaps-api/'], ['question', 'Yardım', 'help'], ['device-mobile', 'Donanım gereksinimleri', 'hw'], ['corners-out', 'Tam ekran', 'fullscreen']]
         .map(x => x[2][0] === '/' ? `<a href="${x[2]}" target="_blank" rel="noopener">${ik(x[0])}${x[1]}</a>` : `<button type="button" data-act="${x[2]}">${ik(x[0])}${x[1]}</button>`).join('')}</div>
       <div class="ys"><a href="/gizlilik/" target="_blank" rel="noopener">Gizlilik</a><a href="/sartlar/" target="_blank" rel="noopener">Kullanım şartları</a><a href="/mesafeli-satis/" target="_blank" rel="noopener">Mesafeli satış</a><a href="/iade-politikasi/" target="_blank" rel="noopener">İptal ve iade</a><a href="/kvkk/" target="_blank" rel="noopener">KVKK</a><a href="/cerez-politikasi/" target="_blank" rel="noopener">Çerezler</a><a href="https://www.instagram.com/gakweather" target="_blank" rel="noopener noreferrer">Instagram</a><a href="https://www.gakweather.online/forum" target="_blank" rel="noopener noreferrer">Forum</a><a href="https://www.ownious.com" target="_blank" rel="noopener noreferrer">Ownius</a></div>`;
@@ -316,22 +319,15 @@
 
   /* ================= geçiş: izobarlar merkezden kapanır, GakMaps logosu, harita gibi açılır ================= */
   let gecT = null;
+  const HERO = () => `/assets/tam-${tel() ? 'hero-t' : 'hero'}.webp?v=2`;
   window.gkGecis = function (ortada, yazi) {
     if (settings.gecis === false && !yazi) { ortada && ortada(); return; }
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { ortada && ortada(); return; }
     if (gecT) { ortada && ortada(); return; }
-    const o = el('div'); o.id = 'gkGec'; o.innerHTML = `<canvas></canvas><div class="lg"><div><img src="${logo()}" alt=""><b>GakMaps</b></div>${yazi ? `<small>${yazi}</small>` : ''}</div>`; document.body.appendChild(o);
-    const c = q('canvas', o), g = c.getContext('2d'), W = c.width = Math.min(1600, innerWidth), H = c.height = Math.round(W * innerHeight / innerWidth), lg = q('.lg', o), N = 120, R = Math.hypot(W, H) * .58, ilk = !!yazi;
-    const kenar = (t, f, k) => { const p = []; for (let i = 0; i <= N; i++) { const a = i / N * 6.2832, d = 1 + .13 * Math.sin(a * 3 + f) + .08 * Math.sin(a * 5 - f * 1.7) + .05 * Math.sin(a * 2 + f * .6); const r = Math.max(0, t) * R * 1.32 * d * k; p.push([W * .5 + Math.cos(a) * r * 1.12, H * .5 + Math.sin(a) * r * .94]); } return p; };
-    const yol = p => { g.beginPath(); p.forEach((x, i) => i ? g.lineTo(x[0], x[1]) : g.moveTo(x[0], x[1])); g.closePath(); };
-    const e1 = x => 1 - Math.pow(1 - x, 3), e2 = x => x * x * (3 - 2 * x), T1 = ilk ? 0 : 380, T2 = ilk ? 1150 : 330, T3 = 560; let t0 = 0, yapildi = 0;
-    gecT = 1; const kare = t => { if (!t0) t0 = t; const s = t - t0; g.clearRect(0, 0, W, H);
-      const f = s / 900;
-      if (s < T1) { const k = e1(s / T1); yol(kenar(k * 1.05, f, 1)); g.fillStyle = '#0a0f18'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#ea3b32'; g.stroke(); for (let i = 1; i < 5; i++) { yol(kenar(k - i * .13, f, 1)); g.lineWidth = 1.4; g.strokeStyle = `rgba(150,176,214,${.34 - i * .05})`; g.stroke(); } lg.style.opacity = Math.max(0, (s - T1 * .55) / (T1 * .45)); }
-      else if (s < T1 + T2) { g.fillStyle = '#0a0f18'; g.fillRect(0, 0, W, H); const h = (s - T1) / T2; for (let i = 0; i < 9; i++) { const k = ((i / 9 + h * .16 + .05) % 1); yol(kenar(k, f, 1)); g.lineWidth = i === 4 ? 2 : 1.3; g.strokeStyle = `rgba(150,176,214,${.26 * Math.sin(k * 3.14)})`; g.stroke(); } lg.style.opacity = ilk ? Math.min(1, s / 260) : 1; if (!yapildi) { yapildi = 1; try { ortada && ortada(); } catch (e) { console.warn(e); } } }
-      else { if (!yapildi) { yapildi = 1; ortada && ortada(); } const h = Math.min(1, (s - T1 - T2) / T3), k = e2(h); g.fillStyle = '#0a0f18'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'destination-out'; yol(kenar(k * 1.15, f, 1)); g.fillStyle = '#000'; g.fill(); g.globalCompositeOperation = 'source-over'; for (let i = 0; i < 4; i++) { yol(kenar(k * 1.15 + i * .1 * k, f, 1)); g.lineWidth = i ? 1.4 : 3.2; g.strokeStyle = i ? `rgba(150,176,214,${.34 - i * .07})` : '#ea3b32'; g.stroke(); } lg.style.opacity = Math.max(0, 1 - h * 3.2); if (h >= 1) { o.remove(); gecT = null; return; } }
-      requestAnimationFrame(kare); }; requestAnimationFrame(kare);
-    setTimeout(() => { if (gecT) { if (!yapildi) { yapildi = 1; ortada && ortada(); } o.remove(); gecT = null; } }, 5200);
+    const ilk = !!yazi, o = el('div', ilk ? 'ilk' : ''); o.id = 'gkGec'; o.innerHTML = `<i></i><div class="lg"><div><img src="${logo()}" alt=""><b>GakMaps</b></div>${yazi ? `<small>${yazi}</small>` : ''}</div>`; document.body.appendChild(o);
+    let yapildi = 0; const yap = () => { if (yapildi) return; yapildi = 1; try { ortada && ortada(); } catch (e) { console.warn(e); } };
+    gecT = 1; const bas = () => { o.classList.add('gor'); setTimeout(yap, ilk ? 0 : 360); setTimeout(() => { yap(); o.classList.add('git'); }, ilk ? 1500 : 620); setTimeout(() => { o.remove(); gecT = null; }, ilk ? 2150 : 1220); };
+    const im = new Image(); let b0 = 0; const bir = () => { if (!b0) { b0 = 1; requestAnimationFrame(() => requestAnimationFrame(bas)); } }; im.onload = im.onerror = bir; im.src = HERO(); setTimeout(bir, ilk ? 700 : 250);
   };
   const sar = (ad) => { const f = window[ad]; if (typeof f !== 'function') return; window[ad] = function () { const a = arguments; gkGecis(() => f.apply(window, a)); }; };
   sar('gkOpenD3'); sar('openGakPremium');
