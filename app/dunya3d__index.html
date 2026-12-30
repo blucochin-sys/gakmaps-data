@@ -31,7 +31,7 @@ const BT=[['rad','cloud','Bulut'],['lig','lightning','Şimşek'],['cyc','hurrica
 const bar=document.getElementById('bar');
 bar.innerHTML=BT.map(b=>'<button type="button" data-k="'+b[0]+'">'+(window.gkIkon?gkIkon(b[1]):'')+b[2]+'</button>').join('');
 const st=await (await fetch('https://tiles.openfreemap.org/styles/dark')).json();
-st.layers=st.layers.filter(l=>!/oneway/.test(l.id));
+st.layers=st.layers.filter(l=>!/oneway/.test(l.id)); st.layers.forEach(l=>{ if(l.id==='place_state') l.minzoom=4.8; });
 for(const l of st.layers){ if(l.type==='symbol'&&l.layout&&l.layout['text-field']){ l.layout['text-field']=['coalesce',['get','name:tr'],['get','name:latin'],['get','name']]; l.paint=Object.assign({},l.paint,{'text-color':'#f1f5fb','text-halo-color':'rgba(4,8,16,.9)','text-halo-width':1.4}); } }
 const ilkYazi=st.layers.findIndex(l=>l.type==='symbol'), ilkCizgi=st.layers.findIndex(l=>/^boundary/.test(l.id));
 st.sources.uydu={type:'raster',tiles:['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/g/{z}/{y}/{x}.jpg'],tileSize:256,maxzoom:13,attribution:'Sentinel-2 cloudless © EOX'};

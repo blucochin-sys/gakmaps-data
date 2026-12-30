@@ -5452,9 +5452,10 @@ function renderScale() {
   if (key === 'snow') {
     cap = `<div class="scap">${state.dayIndex <= 0 ? 'Bugün, şimdiden gün sonuna kadar' : esc(dayLabel(state.dayIndex)) + ' günü (00:00-24:00)'} yağacak toplam yeni kar</div>`;
   }
+  const acik = key === 'pm' ? '' : cap.replace(/<[^>]+>/g, ''); if (key !== 'pm') cap = '';
   el.classList.toggle('hascap', !!cap);
   el.innerHTML = cap + `<button class="sunit" id="scaleUnit" title="${esc(LAYER_TITLE[key])} · birimi değiştirmek için tıkla">${esc(unit)} <i>▾</i></button>`
-    + `<div class="sbarwrap" title="${esc(LAYER_TITLE[key])}"><div class="sgrad" style="background:${rampGradientCss(key)}"></div>${ticks}<div class="sptr" id="scalePtr"><b id="scaleVal"></b></div></div>`;
+    + `<div class="sbarwrap" title="${esc(LAYER_TITLE[key])}${acik ? '. ' + acik : ''}"><div class="sgrad" style="background:${rampGradientCss(key)}"></div>${ticks}<div class="sptr" id="scalePtr"><b id="scaleVal"></b></div></div>`;
   el.classList.add('on');
   requestAnimationFrame(() => {
     try {
@@ -10098,7 +10099,7 @@ boot();
 try { notifySchedule(); notifySync('init'); } catch (e) { console.warn(e); }
 
 </script>
-<link rel="stylesheet" href="assets/gk-ui.css?v=2"><script src="assets/gk-ikon.js?v=1" defer></script><script src="assets/gk-ui.js?v=2" defer></script><script src="assets/gk-tam.js?v=1" defer></script>
+<link rel="stylesheet" href="assets/gk-ui.css?v=3"><script src="assets/gk-ikon.js?v=1" defer></script><script src="assets/gk-ui.js?v=3" defer></script><script src="assets/gk-tam.js?v=2" defer></script>
 <script src="assets/scen.js" defer></script>
 <script src="assets/gkstrat.js" defer></script><script src="assets/gklive.js" defer></script><script src="assets/gkhaz.js" defer></script><script src="assets/gkkitos.js" defer></script><script src="assets/gkops.js" defer></script><script src="assets/gkuyari.js" defer></script>
 <script>if ('serviceWorker' in navigator && /(^|\.)gakmap\.online$/.test(location.hostname)) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>

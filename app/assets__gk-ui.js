@@ -261,7 +261,7 @@
     for (const c of tcAll()) { if (o.length > 110) break;
       for (const f of [0, -360, 360]) { const ll = L.latLng(c[1], c[2] + f); if (!b.contains(ll)) continue; const p = map.latLngToContainerPoint(ll); if (p.x < 24 || p.y < 78 || p.x > sz.x - 20 - sag || p.y > sz.y - 130) continue;
         const key = Math.floor(p.x / 66) + ',' + Math.floor(p.y / 40); if (dolu.has(key)) continue; let v = null; try { v = ax ? auxValueAt(c[1], c[2], k) : localLayerValue(c[1], c[2], k); } catch (_) {} if (v == null || !Number.isFinite(v)) continue;
-        if ((qn === 'rain' || qn === 'snow') && v < .1) continue; dolu.add(key); const t = formatUnitValue(qn, v, u, false); o.push(`<div style="left:${p.x.toFixed(0)}px;top:${(p.y + (map.getZoom() >= 4 ? 15 : 0)).toFixed(0)}px">${esc(t)}${qn === 'temp' ? '°' : ''}</div>`); break; } }
+        if ((qn === 'rain' || qn === 'snow') && v < .1) continue; if ((k === 'cape' && v < 50) || (k === 'fog' && v > 15) || (k === 'cloud' && v < 1)) continue; dolu.add(key); const t = formatUnitValue(qn, v, u, false); o.push(`<div style="left:${p.x.toFixed(0)}px;top:${(p.y + (map.getZoom() >= 4 ? 15 : 0)).toFixed(0)}px">${esc(t)}${qn === 'temp' ? '°' : ''}</div>`); break; } }
     dE.innerHTML = o.join('');
   }
 

@@ -80,7 +80,7 @@
       if (b.dataset.b === 'hr') return kapat();
       if (b.dataset.b === 'tk') { const s = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//GakMaps//TR', 'BEGIN:VEVENT', 'UID:tam-surum@gakmap.online', 'DTSTAMP:20261230T000000Z', 'DTSTART;VALUE=DATE:20270122', 'DTEND;VALUE=DATE:20270123', 'SUMMARY:GakMaps Tam Sürüm', 'URL:https://gakmap.online/', 'BEGIN:VALARM', 'TRIGGER:-PT15H', 'ACTION:DISPLAY', 'DESCRIPTION:GakMaps Tam Sürüm yarın', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([s], { type: 'text/calendar' })); a.download = 'gakmaps-22-ocak.ics'; a.click(); return; }
       const m = 'GakMaps Tam Sürüm 22 Ocak 2027\'de geliyor'; if (navigator.share) { try { await navigator.share({ title: 'GakMaps', text: m, url: u }); return; } catch (_) { return; } } try { await navigator.clipboard.writeText(m + ' ' + u); b.textContent = 'Bağlantı kopyalandı'; } catch (_) { b.textContent = u; } setTimeout(() => { b.textContent = 'Arkadaşına gönder'; }, 2600); };
-    T._r = [...T.querySelectorAll('.rs')].map((k, i) => new Resim(k, B[i][0], i));
+    T._yz = [...T.querySelectorAll('.bl p,.bl h2,.sy')]; T._r = [...T.querySelectorAll('.rs')].map((k, i) => new Resim(k, B[i][0], i));
   }
   const sayYaz = () => { const k = gkKalan(), b = T.querySelectorAll('.sy b'); [k.h, k.sa, k.dk, k.sn].forEach((v, i) => { const t = String(v).padStart(i ? 2 : 1, '0'); if (b[i].textContent !== t) b[i].textContent = t; }); };
   function kar() {
@@ -91,10 +91,10 @@
     boy(); T._boy = boy; let son = performance.now(), ruz = 0;
     const dongu = t => { if (!acik) return; raf = requestAnimationFrame(dongu); const dt = Math.min(.05, (t - son) / 1000); son = t; if (document.hidden) return; ruz = Math.sin(t / 5300) * 26 + Math.sin(t / 1900) * 9;
       const gr = T._r.filter(r => { r.r = r.kap.getBoundingClientRect(); if (r.r.top < H + 500 && r.r.bottom > -200) r.al(); return r.r.top < H * .86 && r.r.bottom > 30; });
-      gr.forEach(r => r.kare(dt)); g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, W, H);
+      gr.forEach(r => r.kare(dt)); const yz = []; T._yz.forEach(e => { const q = e.getBoundingClientRect(); if (q.bottom > 0 && q.top < H) yz.push(q); }); g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, W, H);
       for (const p of P) { const y0 = p.y; p.y += p.v * dt; p.f += p.w * dt; p.x += (ruz * (.35 + p.z) + Math.sin(p.f) * 14) * dt; if (p.y > H + 12 || p.x < -120 || p.x > W + 120) { yeni(p, 1); continue; }
         if (p.z > .35 && p.z < .93) for (const r of gr) { const u = r.r.top; if (y0 < u && p.y >= u && p.x > r.r.left && p.x < r.r.right) { r.kondur(p.x); yeni(p, 1); break; } }
-        g.globalAlpha = p.a; g.drawImage(tane[p.t], p.x - p.r, p.y - p.r, p.r * 2, p.r * 2); }
+        g.globalAlpha = yz.some(q => p.x > q.left - 6 && p.x < q.right + 6 && p.y > q.top - 4 && p.y < q.bottom + 4) ? p.a * .16 : p.a; g.drawImage(tane[p.t], p.x - p.r, p.y - p.r, p.r * 2, p.r * 2); }
       g.globalAlpha = 1; gr.forEach(r => r.karCiz()); };
     raf = requestAnimationFrame(dongu);
   }
