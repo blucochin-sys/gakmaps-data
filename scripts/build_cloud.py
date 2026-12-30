@@ -164,6 +164,103 @@ def contours_geojson(dk_small, lat, lon):
     return {"type": "FeatureCollection", "features": feats}
 
 
+def gmgsi_frame(t):
+    """NOAA GMGSI uzun dalga küresel kare -> (uint8 dizi, enlem, boylam artan) ya da None."""
+    import urllib.request
+    import xml.etree.ElementTree as ET
+    import h5py
+    root = "https://noaa-gmgsi-pds.s3.amazonaws.com/"
+
+    def get(u):
+        with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "gakmap.online"}), timeout=90) as r:
+            return r.read()
+    xml = get(root + "?list-type=2&prefix=GMGSI_LW/%04d/%02d/%02d/%02d/" % (t.year, t.month, t.day, t.hour)).decode()
+    ks = sorted(e.text for e in ET.fromstring(xml).iter() if e.tag.endswith("Key") and e.text.endswith(".nc"))
+    if not ks:
+        return None
+    p = "/tmp/_gmgsi.nc"
+    open(p, "wb").write(get(root + ks[-1]))
+    with h5py.File(p, "r") as f:
+        nm = max((k for k in f.keys() if isinstance(f[k], h5py.Dataset) and f[k].ndim >= 2 and k not in ("lat", "lon")), key=lambda k: f[k].size)
+        a = np.array(f[nm][...]).reshape(f[nm].shape[-2:])
+        lat, lon = np.array(f["lat"][...]), np.array(f["lon"][...])
+    os.remove(p)
+    lat = lat[:, 0] if lat.ndim == 2 else lat
+    lon = lon[0] if lon.ndim == 2 else lon
+    lon = ((lon.astype(np.float64) + 180) % 360) - 180
+    o = np.argsort(lon)
+    return np.clip(np.nan_to_num(a[:, o].astype(np.float32), nan=255), 0, 255).astype(np.uint8), lat.astype(np.float64), lon[o]
+
+
+def dunya(out):
+    """Tüm dünya, uydunun kendi çözünürlüğü (~8 km): 4096 piksel Web Mercator, 8 bit bulut derinliği (değer = K x 3).
+    Uygulama bu tek dosyadan küre üstünde kabartmalı bulut yüzeyi çizer. Geçmiş kareler dala yazılmaz, her seferinde NOAA'dan alınır."""
+    now = dt.datetime.now(dt.timezone.utc)
+    fr, tag, lat, lon = [], None, None, None
+    for back in range(1, 15):
+        t = now - dt.timedelta(hours=back)
+        if fr and (back - fr[0][0]) % 2:
+            continue
+        try:
+            g = gmgsi_frame(t)
+        except Exception as e:  # noqa: BLE001
+            print("dunya", t.strftime("%H"), repr(e), flush=True)
+            continue
+        if g is None:
+            continue
+        a, la, lo = g
+        if not fr:
+            tag, lat, lon = t.strftime("%Y%m%d%H"), la, lo
+        if fr and a.shape != fr[0][1].shape:
+            continue
+        fr.append((back, a))
+        if len(fr) >= 7:
+            break
+    if len(fr) < 3:
+        raise ValueError("yetersiz kare")
+    warm = np.full(fr[0][1].shape, 255, np.uint8)
+    for _, a in fr:
+        warm = np.minimum(warm, np.where(a < 250, a, 255).astype(np.uint8))
+    cur = fr[0][1]
+    ok = (cur < 250) & (warm < 250)
+    dk = np.where(ok, np.maximum(cur.astype(np.float32) - warm.astype(np.float32), 0) / COUNT_PER_K, 0).astype(np.float32)
+    # Uzun süre yerinde duran bulutta "en sıcak" kare de bulutludur: enlem kuşağının açık gökyüzü sayımıyla (düşük yüzdelik) tabanı sınırla
+    sea = np.array([np.percentile(r[r < 250], 12) if (r < 250).sum() > 50 else np.nan for r in warm], np.float32)
+    sea = np.where(np.isfinite(sea), sea, np.nanmedian(sea))
+    sea = cv2.GaussianBlur(sea[:, None], (1, 0), 0, sigmaY=40)[:, 0] if len(sea) > 200 else sea
+    pers = np.where(ok, (cur.astype(np.float32) - (sea[:, None] + 22 * COUNT_PER_K)) / COUNT_PER_K, 0)
+    cap = np.clip((58 - np.abs(lat[:, None])) / 10, 0, 1).astype(np.float32)        # kutba yakın soğuk zemin buluta benzer: orada uygulanmaz
+    dk = np.maximum(dk, np.maximum(pers, 0) * cap)
+    la2, lo2 = lat[:, None], lon[None, :]
+
+    def sb(x, a, b, c, d):
+        return smoothstep(x, a, b) * (1 - smoothstep(x, c, d))
+    des = np.clip(sb(la2, 13, 17, 30, 34) * sb(lo2, -18, -14, 56, 62) + sb(la2, 21, 25, 33, 37) * sb(lo2, 50, 55, 70, 75)
+                  + sb(la2, -32, -29, -20, -17) * sb(lo2, 114, 118, 140, 145) + sb(la2, -30, -27, -18, -15) * sb(lo2, 13, 16, 24, 28)
+                  + sb(la2, 23, 27, 36, 40) * sb(lo2, -118, -115, -104, -101) + sb(la2, 36, 39, 46, 50) * sb(lo2, 75, 80, 108, 113), 0, 1)
+    dk = np.maximum(dk - DESERT_K * des.astype(np.float32), 0)
+    dk = cv2.GaussianBlur(dk, (0, 0), .8)
+    H0 = np.radians(72.0)
+    W = 4096
+    yn = math.log(math.tan(math.pi / 4 + H0 / 2))
+    H = int(round(W * yn / math.pi))
+    ys = yn - (np.arange(H) + .5) / H * 2 * yn
+    lt = np.degrees(2 * np.arctan(np.exp(ys)) - np.pi / 2)
+    if lat[0] < lat[-1]:
+        lat, dk = lat[::-1], dk[::-1]
+    fy = np.interp(-lt, -lat, np.arange(len(lat))).astype(np.float32)
+    lx = -180 + (np.arange(W) + .5) / W * 360
+    fx = np.interp(lx, lon, np.arange(len(lon))).astype(np.float32)
+    mx, my = np.meshgrid(fx, fy)
+    img = cv2.remap(dk, mx, my, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    img = np.clip(img * 3, 0, 255).astype(np.uint8)
+    cv2.imwrite(os.path.join(out, "dunya.jpg"), img, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    small = cv2.resize(img, (2048, H // 2), interpolation=cv2.INTER_AREA)
+    cv2.imwrite(os.path.join(out, "dunya-k.jpg"), small, [cv2.IMWRITE_JPEG_QUALITY, 90])
+    valid = dt.datetime.strptime(tag, "%Y%m%d%H").replace(tzinfo=dt.timezone.utc)
+    return {"valid_utc": valid.strftime("%Y-%m-%dT%H:%MZ"), "lat": 72.0, "w": W, "h": H, "k": 3, "frames": len(fr), "cover": round(float((img > 30).mean()), 3)}
+
+
 def main(argv):
     obs = argv[1]
     out = os.path.join(obs, "cloud")
@@ -193,6 +290,15 @@ def main(argv):
         except Exception as e:  # noqa: BLE001
             meta["regions"][region] = {"error": repr(e)}
             print(region, "hata", repr(e), flush=True)
+    try:
+        meta["dunya"] = dunya(out)
+        print("dunya", meta["dunya"], flush=True)
+    except Exception as e:  # noqa: BLE001
+        print("dunya hata", repr(e), flush=True)
+        try:
+            meta["dunya"] = json.load(open(os.path.join(out, "meta.json")))["dunya"]      # önceki görüntü kalır
+        except Exception:  # noqa: BLE001
+            pass
     json.dump(meta, open(os.path.join(out, "meta.json"), "w"), indent=1)
 
 

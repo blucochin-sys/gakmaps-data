@@ -1,0 +1,260 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+GakMaps yüksek çözünürlüklü ek katmanlar (hd-data dalı). Ana yayından bağımsızdır, Pages paketine girmez.
+
+  ec1 : ECMWF IFS 0,1° (9 km) bulut, bağıl nem, çiy noktası, hissedilen sıcaklık
+  ec2 : ECMWF IFS 0,1° (9 km) CAPE, yağış türü, toplam yağış, toplam kar, deniz yüzeyi sıcaklığı
+  ec3 : ECMWF IFS 0,25° 850 hPa sıcaklık, rüzgâr makası
+  noaa: GFS-Wave, GFS, GEFS-Aerosols 0,25° ölü dalga, görüş, ozon, partikül
+
+Çıktı: <out>/<alan>/sNNN.bin.gz ve <out>/man-<grup>.json. Her adım ayrı dosyadır; uygulama yalnız ekrandaki saatin dosyasını indirir.
+Biçim: uint8 kod, MED kestirimi, gzip (9 km rüzgâr dosyalarıyla aynı). değer = off + kod*scale ; sq ise değer = (kod*scale)^2 ; 255 = veri yok.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_grib as bg    # noqa: E402
+import build_extra as be   # noqa: E402
+import build_aux as ba     # noqa: E402
+
+log, iso, write_json = bg.log, bg.iso, bg.write_json
+NOW = dt.datetime.now(dt.timezone.utc)
+SOURCES = ["aws", "google", "ecmwf"]
+S9 = list(range(0, 73, 3)) + list(range(78, 145, 6)) + list(range(156, 241, 12))      # 9 km dosyaları büyük: uzak günlerde seyrek
+S25 = list(range(0, 145, 3)) + list(range(150, 241, 6))
+SST = list(range(0, 241, 24))
+NAN = 255
+F = {
+    "tcc": dict(scale=2.0, off=0.0), "rh": dict(scale=1.0, off=0.0), "dew": dict(scale=.5, off=-75.0), "feels": dict(scale=.5, off=-75.0),
+    "cape": dict(scale=.4, off=0.0, sq=1), "ptype": dict(scale=1.0, off=0.0), "tp": dict(scale=.12, off=0.0, sq=1), "sf": dict(scale=.08, off=0.0, sq=1),
+    "sst": dict(scale=.2, off=-3.0), "t850": dict(scale=.5, off=-75.0), "shear": dict(scale=.4, off=0.0),
+    "vis": dict(scale=.64, off=0.0, sq=1), "ozone": dict(scale=2.0, off=100.0), "swth": dict(scale=.06, off=0.0), "sw1h": dict(scale=.06, off=0.0),
+    "sw2h": dict(scale=.06, off=0.0), "sw1p": dict(scale=.1, off=0.0), "pm25": dict(scale=.1, off=0.0, sq=1), "pm10": dict(scale=.1, off=0.0, sq=1),
+}
+
+
+def code(a, spec):
+    a = np.asarray(a, np.float32)
+    ok = np.isfinite(a)
+    v = np.where(ok, a, 0.0)
+    q = np.sqrt(np.maximum(v, 0.0)) / spec["scale"] if spec.get("sq") else (v - spec["off"]) / spec["scale"]
+    return np.where(ok, np.clip(np.rint(q), 0, NAN - 1), NAN).astype(np.uint8)
+
+
+class Out:
+    def __init__(self, root, grup, run):
+        self.root, self.grup, self.run, self.man, self.tot = Path(root), grup, run, {}, 0
+
+    def put(self, key, step, a, src, run=None):
+        """a: enlem artan, boylam -180'den başlayan, tekrar sütunu olmayan ızgara."""
+        rows, cols = a.shape
+        g = 180.0 / (rows - 1)
+        data = bg.hr_encode(code(a, F[key]))
+        p = self.root / key / f"s{step:03d}.bin.gz"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+        self.tot += len(data)
+        m = self.man.setdefault(key, dict(F[key], rows=rows, cols=cols, grid=round(g, 4), run=iso(run or self.run), src=src, steps={}))
+        m["steps"][str(step)] = f"{key}/s{step:03d}.bin.gz"
+
+    def close(self, need):
+        for k in [k for k, m in self.man.items() if len(m["steps"]) < need.get(k, need["*"])]:
+            log(f"{k}: {len(self.man[k]['steps'])} adım, yayınlanmaz")
+            del self.man[k]
+        if not self.man:
+            raise SystemExit(f"{self.grup}: alan yok")
+        write_json(self.root / f"man-{self.grup}.json", {"generated": iso(NOW), "fields": self.man})
+        log(f"{self.grup} tamam: {self.tot / 1e6:.0f} MB, {', '.join(self.man)}")
+
+
+def grid_of(m, rows=None):
+    """decode_message sonucu -> tekrar sütunu olmayan tam küre dizisi (boylam -180'den)."""
+    if m["kind"] != "ll":
+        raise ValueError("düzenli enlem-boylam ızgarası bekleniyordu")
+    v = m["values"]
+    n = round(360.0 / (m["lons"][1] - m["lons"][0]))
+    return v[:, :n].astype(np.float32)
+
+
+def ec_loop(steps, want, table, res, fn, workers=3):
+    run = pick(res, steps[-1])
+    log(f"ECMWF {res}: {iso(run)}, {len(steps)} adım")
+
+    def work(s):
+        err = None
+        for _ in range(2):
+            try:
+                w = set(want(s))
+                msgs = ba.ec_fetch(SOURCES, run, s, w, table=table, res=res)
+                return {k: grid_of(be.decode_message(b)) for k, b in msgs.items()}, None
+            except Exception as e:      # noqa: BLE001
+                err = e
+                time.sleep(3)
+        return None, err
+
+    t0 = time.time()
+    for s, (r, err) in be.prefetch(work, steps, workers, workers + 1):
+        if err is not None:
+            log(f"  T+{s}: {err}")
+            continue
+        fn(s, r, run)
+        if s % 24 == 0:
+            log(f"  T+{s} ({time.time() - t0:.0f} sn)")
+    return run
+
+
+def pick(res, last):
+    for run in bg.candidate_runs(NOW, 6):
+        if run.hour % 12:
+            continue
+        for src in SOURCES:
+            if bg.http_ok(ba.ec_base(bg.SOURCES[src], run, last, res=res) + ".index"):
+                return run
+    raise SystemExit(f"ECMWF {res}: tam çalıştırma yok")
+
+
+A9, A25 = "ECMWF IFS 9 km (CC BY 4.0)", "ECMWF IFS 0.25° (CC BY 4.0)"
+
+
+def ec1(out):
+    o = Out(out, "ec1", None)
+    table = {("tcc", "sfc", ""): "tcc", ("2t", "sfc", ""): "t", ("2d", "sfc", ""): "d", ("10u", "sfc", ""): "u", ("10v", "sfc", ""): "v"}
+
+    def fn(s, r, run):
+        o.run = run
+        c = r.get("tcc")
+        if c is not None:
+            o.put("tcc", s, np.clip(c * (100.0 if np.nanmax(c) <= 1.01 else 1.0), 0, 100), A9)
+        if {"t", "d"} <= set(r):
+            t, d = r["t"] - 273.15, r["d"] - 273.15
+            es = lambda x: np.exp(17.625 * x / (243.04 + x))
+            o.put("dew", s, d, A9)
+            o.put("rh", s, np.clip(100.0 * es(d) / es(t), 0, 100), A9)
+            if {"u", "v"} <= set(r):
+                w = np.hypot(r["u"], r["v"])
+                fl = np.empty_like(t)
+                for i in range(0, t.shape[0], 200):                          # bellek: parça parça
+                    fl[i:i + 200] = ba.feels_like(t[i:i + 200], d[i:i + 200], w[i:i + 200])
+                o.put("feels", s, fl, A9)
+
+    ec_loop(S9, lambda s: table.values(), table, "0p1", fn)
+    o.close({"*": 36})
+
+
+def ec2(out):
+    o = Out(out, "ec2", None)
+    table = {("mucape", "sfc", ""): "cape", ("ptype", "sfc", ""): "ptype", ("tp", "sfc", ""): "tp", ("sf", "sfc", ""): "sf", ("skt", "sfc", ""): "skt", ("lsm", "sfc", ""): "lsm"}
+    st = {"tp": None, "s": 0, "sea": None}
+
+    def want(s):
+        w = {"cape"}
+        if s:
+            w |= {"tp", "sf"}
+            if s <= 144:
+                w.add("ptype")
+        if s in SST:
+            w.add("skt")
+        if s == 0:
+            w |= {"lsm"}
+        return w
+
+    def fn(s, r, run):
+        o.run = run
+        if "lsm" in r:
+            st["sea"] = r["lsm"] < .5
+        if "cape" in r:
+            o.put("cape", s, np.clip(r["cape"], 0, 10000), A9)
+            if s == 0:
+                z = np.zeros_like(r["cape"])
+                o.put("tp", 0, z, A9)
+                o.put("sf", 0, z, A9)
+                st["tp"] = z
+        if "tp" in r:
+            tp = np.clip(np.nan_to_num(r["tp"]) * 1000.0, 0, 3000)
+            o.put("tp", s, tp, A9)
+            if "ptype" in r and st["tp"] is not None:                        # tür kodu yağışsız yerde de dolu gelir: aralık yağışı ~0 olan hücre boş
+                wet = (tp - st["tp"]) / max(1, s - st["s"]) > .04
+                p = np.where(wet, np.rint(np.nan_to_num(r["ptype"])), 0)
+                o.put("ptype", s, p, A9)
+                if s == 3:
+                    o.put("ptype", 0, p, A9)
+            st["tp"], st["s"] = tp, s
+        if "sf" in r:
+            o.put("sf", s, np.clip(np.nan_to_num(r["sf"]) * 1000.0, 0, 400), A9)
+        if "skt" in r and st["sea"] is not None:
+            v = r["skt"] - 273.15
+            o.put("sst", s, np.where(st["sea"] & (v > -2.4) & (v < 42), v, np.nan), A9)
+
+    ec_loop(S9, want, table, "0p1", fn)
+    o.close({"*": 36, "ptype": 28, "sst": 8})
+
+
+def ec3(out):
+    o = Out(out, "ec3", None)
+    table = {("t", "pl", "850"): "t850", ("u", "pl", "500"): "u5", ("v", "pl", "500"): "v5", ("10u", "sfc", ""): "u", ("10v", "sfc", ""): "v"}
+
+    def fn(s, r, run):
+        o.run = run
+        if "t850" in r:
+            o.put("t850", s, r["t850"] - 273.15, A25)
+        if {"u5", "v5", "u", "v"} <= set(r):
+            o.put("shear", s, np.hypot(r["u5"] - r["u"], r["v5"] - r["v"]), A25)
+
+    ec_loop(S25, lambda s: table.values(), table, "0p25", fn, 5)
+    o.close({"*": 50})
+
+
+def noaa(out):
+    o = Out(out, "noaa", None)
+    root = ba.GFS_ROOTS[0][1]
+    run = ba.pick_run6(NOW, lambda r: bg.http_ok(ba.gfs_wave_url(root, r, 240) + ".idx") and bg.http_ok(ba.gfs_atmos_url(root, r, 240) + ".idx"))
+    if run:
+        log(f"GFS: {iso(run)}")
+
+        def work(s):
+            p = {}
+            for url, pk in ((ba.gfs_wave_url(root, run, s), ba.pick_wave), (ba.gfs_atmos_url(root, run, s), ba.pick_atmos)):
+                try:
+                    p.update({k: grid_of(be.decode_message(b)) for k, b in ba.noaa_fetch(url, pk, s).items()})
+                except Exception as e:      # noqa: BLE001
+                    log(f"  f{s:03d}: {e}")
+            return p
+
+        for s, p in be.prefetch(work, S25, 5, 8):
+            hs = [p[f"sw{n}h"] for n in (1, 2, 3) if f"sw{n}h" in p]
+            if hs:
+                ok = np.any([np.isfinite(h) for h in hs], axis=0)
+                o.put("swth", s, np.where(ok, np.sqrt(np.sum([np.where(np.isfinite(h), h, 0.0) ** 2 for h in hs], axis=0)), np.nan), ba.ATTRIB["gfs"], run)
+            for k in ("sw1h", "sw2h", "sw1p", "ozone", "vis"):
+                if k in p and not (k == "vis" and s > 144):
+                    o.put(k, s, p[k], ba.ATTRIB["gfs"], run)
+    rg = ba.pick_run6(NOW, lambda r: bg.http_ok(ba.gefs_url(r, ba.GEFS_STEPS[-1]) + ".idx"))
+    if rg:
+        def work2(s):
+            try:
+                return {k: grid_of(be.decode_message(b)) for k, b in ba.noaa_fetch(ba.gefs_url(rg, s), ba.pick_pm, s).items()}
+            except Exception as e:      # noqa: BLE001
+                log(f"  gefs f{s:03d}: {e}")
+                return {}
+
+        for s, p in be.prefetch(work2, ba.GEFS_STEPS, 5, 8):
+            for k, v in p.items():
+                o.put(k, s, np.clip(ba.to_ug(v), 0, None), ba.ATTRIB["gefs"], rg)
+    o.close({"*": 50, "vis": 40, "pm25": 30, "pm10": 30})
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--grup", required=True, choices=["ec1", "ec2", "ec3", "noaa"])
+    ap.add_argument("--out", default="out")
+    a = ap.parse_args()
+    dict(ec1=ec1, ec2=ec2, ec3=ec3, noaa=noaa)[a.grup](a.out)
