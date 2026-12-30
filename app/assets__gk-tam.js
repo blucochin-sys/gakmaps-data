@@ -19,7 +19,7 @@
 #gkT{position:fixed;inset:0;z-index:99990;background:#03060b;color:#fff;font-family:Onest,system-ui,sans-serif;display:none}
 #gkT.on{display:block}
 #gkT .ka{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#2b384f transparent;-webkit-overflow-scrolling:touch}
-#gkT .kar{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:4;mix-blend-mode:screen}
+#gkT .kar{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:4;mix-blend-mode:screen;opacity:.86}
 #gkT .isik{position:absolute;left:0;top:0;width:100%;height:210px;z-index:5;pointer-events:none;mix-blend-mode:screen}
 #gkT .kp{position:absolute;right:20px;top:20px;z-index:8;width:46px;height:46px;padding:12px;border-radius:50%;background:#fff;border:0;color:#0a0f18}#gkT .kp:hover{background:#dfe6f0}#gkT .kp svg{width:100%;height:100%;display:block}#gkT .kp svg [opacity]{display:none}
 #gkT .bs{position:relative;height:100vh;height:100dvh;min-height:560px;background:#03060b url(${R('hero')}) no-repeat center 41vh/max(100vw,155vh) auto;text-align:center;box-sizing:border-box}
@@ -39,19 +39,19 @@
   let T = null, acik = false, raf = 0, say = 0;
   /* ışık çekimi üst kenara sarkar: tek video, yan yana aynalanıp döşenir */
   function isik() {
-    const c = T.querySelector('.isik'), v = T._i, g = c.getContext('2d'); let W = 0, son = -1;
+    const c = T.querySelector('.isik'), v = T._i, g = c.getContext('2d'), b = document.createElement('canvas'), bg = b.getContext('2d'); let W = 0, son = -1;
     const kare = () => { if (!acik) return; raf = requestAnimationFrame(kare); if (v.readyState < 2) return; const d = Math.min(devicePixelRatio || 1, 1.5), r = c.getBoundingClientRect(); if (W !== r.width) { W = r.width; c.width = Math.round(W * d); c.height = Math.round(r.height * d); son = -1; } if (v.currentTime === son) return; son = v.currentTime;
-      const n = Math.max(1, Math.round(W / (tel() ? 330 : 600))), w = c.width / n, h = w * 9 / 16; g.clearRect(0, 0, c.width, c.height);
-      for (let i = 0; i < n; i++) { g.save(); g.translate(i * w + (i % 2 ? w : 0), 0); g.scale(i % 2 ? -1 : 1, -1); g.drawImage(v, 0, -h * .7, w, h); g.restore(); } };
+      const n = Math.max(1, Math.round(W / (tel() ? 330 : 600))), w = c.width / n, h = w * 9 / 16; if (!v.videoWidth || T.querySelector('.ka').scrollTop > innerHeight) return; b.width = Math.round(w); b.height = Math.round(h); bg.drawImage(v, 0, 0, b.width, b.height); g.clearRect(0, 0, c.width, c.height);
+      for (let i = 0; i < n; i++) { g.save(); g.translate(i * w + (i % 2 ? w : 0), 0); g.scale(i % 2 ? -1 : 1, -1); g.drawImage(b, 0, -h * .7, w + .6, h); g.restore(); } };
     raf = requestAnimationFrame(kare);
   }
   function kur() {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     T = document.createElement('div'); T.id = 'gkT'; T.setAttribute('role', 'dialog'); T.setAttribute('aria-modal', 'true'); T.setAttribute('aria-label', 'GakMaps Tam Sürüm, 22 Ocak 2027');
-    T.innerHTML = `<div class="ka" tabindex="-1"><div class="bs"><h1>22 Ocak, 2027</h1><div class="sy" role="timer">${['Hafta', 'Saat', 'Dakika', 'Saniye'].map(x => `<div><b>0</b><span>${x}</span></div>`).join('')}</div></div>
+    T.innerHTML = `<div class="ka" tabindex="-1"><div class="bs"><canvas class="isik" aria-hidden="true"></canvas><h1>22 Ocak, 2027</h1><div class="sy" role="timer">${['Hafta', 'Saat', 'Dakika', 'Saniye'].map(x => `<div><b>0</b><span>${x}</span></div>`).join('')}</div></div>
       ${B.map((b, i) => `<section class="bl"><img src="${R(b[0])}" alt="${b[1]} haritası" decoding="async"${i ? ' loading="lazy"' : ''}><div><h2>${b[1]}</h2><p>${b[2]}</p></div></section>`).join('')}
       <div class="sn"><button type="button" class="a" data-b="tk">Takvimime ekle</button><button type="button" data-b="py">Arkadaşına gönder</button><button type="button" data-b="hr">Haritaya dön</button></div></div>
-      <video class="kar" muted loop playsinline preload="auto" aria-hidden="true" src="${PX(5485148, tel() ? 'sd_960_540' : 'hd_1280_720')}"></video><canvas class="isik" aria-hidden="true"></canvas><button type="button" class="kp" aria-label="Kapat">${window.gkIkon ? gkIkon('x') : '×'}</button>`;
+      <video class="kar" muted loop playsinline preload="auto" aria-hidden="true" src="${PX(5485148, tel() ? 'sd_960_540' : 'hd_1280_720')}"></video><button type="button" class="kp" aria-label="Kapat">${window.gkIkon ? gkIkon('x') : '×'}</button>`;
     document.body.appendChild(T); T._k = T.querySelector('.kar'); T._k.muted = true;
     T._i = document.createElement('video'); Object.assign(T._i, { muted: true, loop: true, playsInline: true, preload: 'auto', src: PX(10396195, 'sd_960_540') }); T._i.setAttribute('playsinline', '');
     const kapat = () => gkGecis(() => { acik = false; T.classList.remove('on'); cancelAnimationFrame(raf); clearInterval(say); T._k.pause(); T._i.pause(); if (/[?&]tam=1/.test(location.search)) history.replaceState(null, '', location.pathname); });

@@ -52,8 +52,8 @@ body{font-family:var(--yazi)}
 .dk-alt{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:8px 10px;border-top:1px solid var(--bd)}
 .dk-alt button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px 6px;border-radius:9px;font-size:11px;font-weight:600;color:#aebbd0}
 .dk-alt button:hover{background:var(--gkz3);color:#fff}.dk-alt .gki{width:22px;height:22px}
-.kg{display:block;flex:none;background:#101827 url(/assets/gk-katman.webp?v=1) 0 0/100% 3700% no-repeat}
-.dk-gov{padding-top:2px}
+.kg{display:block;flex:none;background:#101827 url(/assets/gk-katman.webp?v=2) 0 0/100% 3800% no-repeat}
+.dk-gov{padding-top:2px;scrollbar-width:none}.dk-gov::-webkit-scrollbar{display:none}
 .dk-g,.dk-g.ac{margin:0 0 8px;border-radius:12px;background:none}
 .dk-b{position:relative;height:58px;padding:0 12px 0 14px;overflow:hidden;color:#fff;font-size:15.5px;font-weight:650;isolation:isolate}
 .dk-b .kg{position:absolute;inset:0;z-index:-2;border-radius:12px;height:auto;background-size:100% auto}

@@ -20,8 +20,8 @@
     { k: 'atmosfer', n: 'Atmosfer', i: 'cloud', c: '#b8c4d8', l: [['cloud', 'Bulut örtüsü', 'cloud'], ['rh', 'Bağıl nem', 'drop-half-bottom'], ['pressure', 'Basınç', 'gauge'], ['fog', 'Sis ve görüş', 'cloud-fog'], ['ozone', 'Ozon tabakası', 'sun'], ['aqi', 'Hava kalitesi', 'leaf'], ['pm', 'Partikül madde', 'dots-nine']] },
     { k: 'eko', n: 'GakEco', i: 'globe-hemisphere-west', c: '#8fd06a', l: [['!planes', 'Uçaklar', 'airplane'], ['!ships', 'Gemiler', 'boat'], ['!quake', 'Depremler', 'waveform'], ['!virus', 'Salgın', 'virus'], ['!jeo', 'Jeopolitik', 'flag'], ['!op', 'Operasyonlar', 'clock-counter-clockwise'], ['*stations', 'İstasyonlar', 'crosshair'], ['*d3', '3D Dünya', 'planet']] }
   ];
-  const KG = 'wind|gust|shear|rain|ptype|tprec|radar|snow|snowd|tsnow|temp|feels|dew|t850|lightning|storm|cape|wave|sst|current|cloud|rh|pressure|fog|ozone|aqi|pm|!planes|!ships|!quake|!virus|!jeo|!op|*tc|*scen|*stations|*d3'.split('|');
-  const kg = k => { const i = KG.indexOf(k[0] === 's' && /^swell/.test(k) ? 'wave' : k); return `background-position:0 ${(Math.max(0, i) / (KG.length - 1) * 100).toFixed(3)}%`; };
+  const KG = 'wind|gust|shear|rain|ptype|tprec|radar|snow|snowd|tsnow|temp|feels|dew|t850|lightning|storm|cape|wave|swell|sst|current|cloud|rh|pressure|fog|ozone|aqi|pm|!planes|!ships|!quake|!virus|!jeo|!op|*tc|*scen|*stations|*d3'.split('|');
+  const kg = k => { const i = KG.indexOf(k === 'swellp' ? 'swell' : k); return `background-position:0 ${(Math.max(0, i) / (KG.length - 1) * 100).toFixed(3)}%`; };
   const GG = { ruzgar: 'wind', yagis: 'rain', kar: 'snowd', sicaklik: 'temp', firtina: 'cape', deniz: 'wave', atmosfer: 'cloud', eko: '!quake' };
   const SERIT = [['wind', 'Rüzgâr', 'wind', '#5fb6e8'], ['rain', 'Yağmur', 'cloud-rain', '#6f9dff'], ['temp', 'Sıcaklık', 'thermometer-simple', '#ff9a62'], ['snow', 'Kar', 'cloud-snow', '#c4dcff'], ['wave', 'Dalga', 'waves', '#45cbb2'], ['cloud', 'Bulut', 'cloud', '#b8c4d8']];
   let acik = null;
