@@ -231,3 +231,6 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 a.evc{text-decoration:none;color:inherit}a.evc:hover{border-color:rgba(255,255,255,.3)}
 
 .aplan .aoff{position:absolute;top:16px;right:16px;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:#16a34a;color:#fff}.aplan .pp s.old{font-size:17px;font-weight:600;color:var(--mu);margin-right:4px}
+
+.aplan .aoff{position:static;align-self:flex-start}.aplan .pp{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;font-variant-numeric:tabular-nums}.aplan .pp s.old{flex:0 0 100%;margin:0;font-size:15px;letter-spacing:0;line-height:1.2}
+.aplan a.cta{display:block;margin-top:auto;padding:12px;border-radius:12px;background:#1d283b;border:1px solid #33415c;font-weight:700;font-size:13.5px;text-align:center;color:#fff;text-decoration:none}.aplan a.cta:hover{background:#28364e}.aplan.hl a.cta,.aplan.bz a.cta{background:#f1f5fb;border-color:#f1f5fb;color:#0c121d}

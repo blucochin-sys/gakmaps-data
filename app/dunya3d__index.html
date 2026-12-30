@@ -1,88 +1,150 @@
 <!DOCTYPE html>
-<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>3D Dünya - GakMaps</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.0.1/dist/maplibre-gl.css">
+<link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.0.1/dist/maplibre-gl.css">
 <style>
-html,body,#m{margin:0;height:100%;background:#03060b;overflow:hidden;font-family:system-ui,sans-serif;-webkit-user-select:none;user-select:none}
-.b{position:fixed;z-index:5;background:rgba(13,20,31,.86);color:#e8f2ff;border:1px solid #223048;border-radius:999px;padding:9px 16px;font:700 14px system-ui;text-decoration:none;cursor:pointer}
-#back{left:14px;top:14px}
-#bar{position:fixed;z-index:5;right:14px;top:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:70vw}
-#bar button{background:rgba(13,20,31,.86);color:#9fb0c8;border:1px solid #223048;border-radius:999px;padding:9px 16px;font:700 14px system-ui;cursor:pointer}
-#bar button.on{background:#e8f2ff;color:#0d141f;border-color:#e8f2ff}
-.cy{width:60px;height:60px;cursor:pointer}
-.cy .fl{width:100%;height:100%;will-change:transform}
-.cy.cw .fl{transform:scaleX(-1)}
-.cy img{width:100%;height:100%;display:block;animation:cyr 9s linear infinite;will-change:transform;filter:drop-shadow(0 0 5px rgba(120,170,255,.45))}
-@keyframes cyr{from{transform:rotate(0)}to{transform:rotate(-360deg)}}
+@font-face{font-family:Onest;src:url(/assets/onest-latin-ext.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F}
+@font-face{font-family:Onest;src:url(/assets/onest-latin.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+2000-206F,U+20AC}
+html,body,#m{margin:0;height:100%;background:#03060b;overflow:hidden;font-family:Onest,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+#back{position:fixed;z-index:5;left:14px;top:14px;display:flex;align-items:center;gap:9px;background:#0d131f;color:#f1f5fb;border:1px solid #263247;border-radius:12px;padding:7px 14px 7px 8px;font-weight:650;font-size:15px;text-decoration:none}
+#back img{width:28px;height:28px;object-fit:contain}
+#bar{position:fixed;z-index:5;right:14px;top:14px;display:flex;background:#0d131f;border:1px solid #263247;border-radius:12px;padding:4px;gap:2px;max-width:calc(100vw - 28px);box-sizing:border-box}
+#bar button{display:flex;align-items:center;gap:7px;background:none;color:#8d9bb3;border:0;border-radius:9px;padding:8px 12px;font:600 13px Onest,system-ui;cursor:pointer}
+#bar button svg{width:18px;height:18px;fill:currentColor;flex:none}
+#bar button:hover{color:#dce5f3}
+#bar button.on{background:#1c273a;color:#fff}
+.cyl{pointer-events:auto;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 10px;border-radius:9px;background:#0d131f;border:1px solid #33415c;color:#fff;font-size:12px;line-height:1.2;white-space:nowrap}
+.cyl b{font-weight:650}.cyl span{color:#ffb38a;font-size:11px;font-weight:600}
+.maplibregl-ctrl-attrib{font-size:10px!important}
+@media(max-width:760px){#back{left:8px;top:8px;padding:6px}#back b{display:none}#bar{left:8px;right:8px;top:auto;bottom:max(12px,env(safe-area-inset-bottom));justify-content:space-between}#bar button{flex:1;flex-direction:column;gap:3px;padding:7px 2px;font-size:11px}.maplibregl-ctrl-bottom-right{bottom:78px}}
 </style></head><body>
-<a class="b" id="back" href="/">GakMaps</a>
-<div id="bar"><button data-k="rad" class="on">Bulut</button><button data-k="c3" class="on">3B</button><button data-k="lig" class="on">Şimşek</button><button data-k="cyc" class="on">Kasırga</button><button data-k="spin" class="on">Dönüş</button></div>
+<a id="back" href="/"><img src="/apple-touch-icon.png" alt=""><b>GakMaps</b></a>
+<div id="bar"></div>
 <div id="m"></div>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.0.1/dist/maplibre-gl.js"></script>
+<script src="/assets/gk-ikon.js?v=1"></script>
 <script>
 (async()=>{
-const st=await (await fetch('https://tiles.openfreemap.org/styles/dark')).json();
-const map=new maplibregl.Map({container:'m',style:st,center:[35,39],zoom:1.7,attributionControl:{compact:true},maxPitch:70,pixelRatio:Math.min(window.devicePixelRatio||1,1.5),fadeDuration:0});
-const on={rad:true,c3:true,lig:true,cyc:true,spin:true};
-let spinTimer=0,last=0;
-const tick=t=>{ if(on.spin&&map.getZoom()<4.2){ const c=map.getCenter(); c.lng+=Math.min(60,t-last)*0.004; map.setCenter(c);} last=t; requestAnimationFrame(tick); };
-requestAnimationFrame(tick);
-['mousedown','touchstart','wheel'].forEach(e=>map.getCanvas().addEventListener(e,()=>{ if(on.spin){ on.spin=false; sync(); } },{passive:true}));
+const tel=innerWidth<760||matchMedia('(pointer:coarse)').matches;
+const on={rad:true,lig:true,cyc:true,uyd:true,spin:true};
+const BT=[['rad','cloud','Bulut'],['lig','lightning','Şimşek'],['cyc','hurricane','Kasırga'],['uyd','globe-hemisphere-west','Uydu'],['spin','arrows-clockwise','Dönüş']];
 const bar=document.getElementById('bar');
-function sync(){ bar.querySelectorAll('button').forEach(b=>b.classList.toggle('on',!!on[b.dataset.k])); }
+bar.innerHTML=BT.map(b=>'<button type="button" data-k="'+b[0]+'">'+(window.gkIkon?gkIkon(b[1]):'')+b[2]+'</button>').join('');
+const st=await (await fetch('https://tiles.openfreemap.org/styles/dark')).json();
+for(const l of st.layers){ if(l.type==='symbol'&&l.layout&&l.layout['text-field']){ l.layout['text-field']=['coalesce',['get','name:tr'],['get','name:latin'],['get','name']]; l.paint=Object.assign({},l.paint,{'text-color':'#f1f5fb','text-halo-color':'rgba(4,8,16,.9)','text-halo-width':1.4}); } }
+const ilkYazi=st.layers.findIndex(l=>l.type==='symbol'), ilkCizgi=st.layers.findIndex(l=>/^boundary/.test(l.id));
+st.sources.uydu={type:'raster',tiles:['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/g/{z}/{y}/{x}.jpg'],tileSize:256,maxzoom:13,attribution:'Sentinel-2 cloudless © EOX'};
+st.layers.splice(ilkCizgi>0?ilkCizgi:ilkYazi,0,{id:'uydu',type:'raster',source:'uydu',paint:{'raster-fade-duration':150,'raster-brightness-max':.86,'raster-saturation':-.08}});
+const map=new maplibregl.Map({container:'m',style:st,center:[35,34],zoom:tel?1.1:1.9,attributionControl:{compact:true},maxPitch:75,pixelRatio:Math.min(window.devicePixelRatio||1,1.6),fadeDuration:0,canvasContextAttributes:{antialias:!tel}});
+let last=0;
+const tick=t=>{ if(on.spin&&map.getZoom()<4.2&&!document.hidden){ const c=map.getCenter(); c.lng+=Math.min(60,t-last)*0.003; map.setCenter(c);} last=t; requestAnimationFrame(tick); };
+requestAnimationFrame(tick);
+function sync(){ bar.querySelectorAll('button').forEach(b=>{ b.classList.toggle('on',!!on[b.dataset.k]); b.setAttribute('aria-pressed',!!on[b.dataset.k]); }); }
+['mousedown','touchstart','wheel'].forEach(e=>map.getCanvas().addEventListener(e,()=>{ if(on.spin){ on.spin=false; sync(); } },{passive:true}));
 bar.onclick=e=>{ const b=e.target.closest('button'); if(!b) return; const k=b.dataset.k; on[k]=!on[k]; sync(); apply(); };
-const mod=new URLSearchParams(location.search).get('mod');
-if(mod==='radar'){ on.spin=false; map.setZoom(3.2); map.setCenter([32,43]); sync(); }
+if(new URLSearchParams(location.search).get('mod')==='radar'){ on.spin=false; map.jumpTo({zoom:3.4,center:[32,41],pitch:35}); }
+sync();
 await new Promise(r=>map.loaded()?r():map.once('load',r));
 try{ map.setProjection({type:'globe'}); }catch(e){}
 try{ map.setSky({'sky-color':'#04070d','horizon-color':'#0b1a2e','fog-color':'#0b1a2e','sky-horizon-blend':.6,'horizon-fog-blend':.5,'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,5,1,7,0]}); }catch(e){}
-// --- simsek (Blitzortung canli) ---
+
+/* ---- Bulutlar: tüm dünya, NOAA uydu görüntüsü. Görünen alana göre sıklaşan ağ, yükseklik görüntünün kendisinden gelir. ---- */
+const CB='https://raw.githubusercontent.com/blucochin-sys/gakmaps-data/obs-data/cloud/';
+const NX=tel?420:900, NY=tel?250:530;
+const gorsel=url=>new Promise((a,b)=>{ const i=new Image(); i.crossOrigin='anonymous'; i.onload=()=>a(i); i.onerror=b; i.src=url; });
+const V_BULUT=`in vec2 a; uniform vec4 uWin; uniform float uYn,uEx,uGol; uniform sampler2D uT; out vec2 vU; out float vK;
+void main(){ vec2 p=uWin.xy+a*uWin.zw; vU=vec2(p.x,(p.y-(.5-uYn))/(2.*uYn)); float k=textureLod(uT,vU,2.2).r*255./3.; k=max(0.,k-9.);
+ float h=uGol>.5?0.:(k*153.8+400.)*uEx; vK=1.;
+ gl_Position=projectTileFor3D(p,h);
+#ifdef GLOBE
+ vec3 s=projectToSphere(p)*(1.+h/6371008.8); vK=dot(s,u_projection_clipping_plane.xyz)+u_projection_clipping_plane.w; if(u_projection_transition<.5) vK=1.;
+#endif
+}`;
+const F_BULUT=`precision highp float; in vec2 vU; in float vK; uniform sampler2D uT; uniform float uGol,uEx; uniform vec2 uPx; out vec4 o;
+float K(vec2 u,float l){ return textureLod(uT,u,l).r*85.; }
+void main(){ if(vK<0.||vU.y<0.||vU.y>1.) discard; float k=texture(uT,vU).r*85.; float a=smoothstep(7.,30.,k);
+ if(uGol>.5){ float g=smoothstep(10.,34.,K(vU+vec2(-.0011,-.0012),2.)); if(g<.02) discard; o=vec4(0.,0.,0.,g*.42); return; }
+ if(a<.02) discard;
+ float e=1.2; vec2 d=uPx*e; float dx=K(vU+vec2(d.x,0.),.6)-K(vU-vec2(d.x,0.),.6), dy=K(vU+vec2(0.,d.y),.6)-K(vU-vec2(0.,d.y),.6);
+ float dx2=K(vU+vec2(d.x*5.,0.),2.6)-K(vU-vec2(d.x*5.,0.),2.6), dy2=K(vU+vec2(0.,d.y*5.),2.6)-K(vU-vec2(0.,d.y*5.),2.6);
+ vec3 n=normalize(vec3(-dx*.09-dx2*.05,-dy*.09-dy2*.05,1.)); float l=clamp(dot(n,normalize(vec3(-.55,-.6,.62))),0.,1.);
+ float t=clamp(k/60.,0.,1.); vec3 c=mix(vec3(.56,.63,.74),vec3(1.),smoothstep(.12,.62,t)); c*=.50+.66*l;
+ vec3 f=vec3(1.,.83,.30); f=mix(f,vec3(1.,.55,.16),smoothstep(62.,68.,k)); f=mix(f,vec3(.95,.24,.18),smoothstep(69.,75.,k)); f=mix(f,vec3(.76,.16,.78),smoothstep(77.,84.,k));
+ c=mix(c,f*(.62+.5*l),smoothstep(55.,63.,k)*.8);
+ a*=.95; o=vec4(min(c,1.)*a,a); }`;
+/* kasırga: NASA uydusunun o fırtınaya ait gerçek fotoğrafı, merkez çevresinde döner */
+const V_KAS=`in vec2 a; uniform vec3 uC; uniform vec2 uBoy; uniform float uEx; uniform sampler2D uT; uniform float uAci; out vec2 vQ; out float vK;
+void main(){ vec2 q=a*2.-1.; vQ=q; vec2 p=uC.xy+q*uBoy; float c=cos(uAci),s=sin(uAci); vec2 r=mat2(c,-s,s,c)*q; float al=textureLod(uT,r*.5+.5,2.5).a; float h=(2500.+al*9500.)*uEx; vK=1.; gl_Position=projectTileFor3D(p,h);
+#ifdef GLOBE
+ vec3 g=projectToSphere(p)*(1.+h/6371008.8); vK=dot(g,u_projection_clipping_plane.xyz)+u_projection_clipping_plane.w; if(u_projection_transition<.5) vK=1.;
+#endif
+}`;
+const F_KAS=`precision highp float; in vec2 vQ; in float vK; uniform sampler2D uT; uniform float uAci; out vec4 o; void main(){ if(vK<0.) discard; float c=cos(uAci),s=sin(uAci); vec2 r=mat2(c,-s,s,c)*vQ; if(dot(vQ,vQ)>1.) discard; vec4 t=texture(uT,r*.5+.5); if(t.a<.02) discard; o=vec4(t.rgb*t.a,t.a); }`;
+let kasirga=[], bulutG=null, bulutYeni=false, meta=null;
+const exAt=()=>{ const z=map.getZoom(); return z<3?11:z<5?11-(z-3)*2.5:z<8?6-(z-5)*1.1:2.7; };
+const katman={ id:'bulut3', type:'custom', renderingMode:'3d', P:{},
+ onAdd(m,gl){ this.gl=gl; const mk=(nx,ny)=>{ const v=new Float32Array((nx+1)*(ny+1)*2); let i=0; for(let y=0;y<=ny;y++) for(let x=0;x<=nx;x++){ v[i++]=x/nx; v[i++]=y/ny; } const d=new Uint32Array(nx*ny*6); i=0; for(let y=0;y<ny;y++) for(let x=0;x<nx;x++){ const q=y*(nx+1)+x; d[i++]=q; d[i++]=q+1; d[i++]=q+nx+1; d[i++]=q+1; d[i++]=q+nx+2; d[i++]=q+nx+1; }
+   const vb=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,vb); gl.bufferData(gl.ARRAY_BUFFER,v,gl.STATIC_DRAW); const ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,d,gl.STATIC_DRAW); return {vb,ib,n:d.length}; };
+   this.A=mk(NX,NY); this.B=mk(64,64); },
+ prog(gl,sd,ad,vs,fs){ const k=ad+sd.variantName; if(this.P[k]) return this.P[k]; const sh=(t,s)=>{ const x=gl.createShader(t); gl.shaderSource(x,s); gl.compileShader(x); if(!gl.getShaderParameter(x,gl.COMPILE_STATUS)) console.warn(ad,gl.getShaderInfoLog(x)); return x; };
+   const p=gl.createProgram(); gl.attachShader(p,sh(gl.VERTEX_SHADER,'#version 300 es\n'+sd.vertexShaderPrelude+'\n'+sd.define+'\n'+vs)); gl.attachShader(p,sh(gl.FRAGMENT_SHADER,'#version 300 es\n'+fs)); gl.bindAttribLocation(p,0,'a'); gl.linkProgram(p); const U={}; p.u=n=>n in U?U[n]:(U[n]=gl.getUniformLocation(p,n)); return this.P[k]=p; },
+ tex(gl,img,t){ t=t||gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR); return t; },
+ ortak(gl,p,d){ gl.useProgram(p); gl.uniformMatrix4fv(p.u('u_projection_matrix'),false,d.mainMatrix); if(p.u('u_projection_fallback_matrix')) gl.uniformMatrix4fv(p.u('u_projection_fallback_matrix'),false,d.fallbackMatrix); if(p.u('u_projection_tile_mercator_coords')) gl.uniform4f(p.u('u_projection_tile_mercator_coords'),...d.tileMercatorCoords); if(p.u('u_projection_clipping_plane')) gl.uniform4f(p.u('u_projection_clipping_plane'),...d.clippingPlane); if(p.u('u_projection_transition')) gl.uniform1f(p.u('u_projection_transition'),d.projectionTransition); },
+ bagla(gl,M){ gl.bindBuffer(gl.ARRAY_BUFFER,M.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,M.ib); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0); },
+ render(gl,args){ const d=args.defaultProjectionData, ex=exAt(); if(gl.bindVertexArray) gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0);
+  if(bulutYeni){ this.T=this.tex(gl,bulutG,this.T); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE); bulutYeni=false; }
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+  if(on.rad&&this.T&&meta){ const p=this.prog(gl,args.shaderData,'b',V_BULUT,F_BULUT); this.ortak(gl,p,d); this.bagla(gl,this.A); gl.bindTexture(gl.TEXTURE_2D,this.T);
+   const yn=Math.log(Math.tan(Math.PI/4+meta.lat*Math.PI/360))/(2*Math.PI), z=map.getZoom(), c=maplibregl.MercatorCoordinate.fromLngLat(map.getCenter());
+   const gen=Math.min(1,Math.max(.02,3.4/Math.pow(2,z)*Math.max(1,innerWidth/1300)*(1+map.getPitch()/45))), yuk=Math.min(2*yn,gen*.85), hx=gen/NX, hy=yuk/NY;
+   const x0=Math.floor((c.x-gen/2)/hx)*hx, y0=Math.floor(Math.max(.5-yn,Math.min(.5+yn-yuk,c.y-yuk/2))/hy)*hy;
+   gl.uniform4f(p.u('uWin'),x0,y0,gen,yuk); gl.uniform1f(p.u('uYn'),yn); gl.uniform1f(p.u('uEx'),ex); gl.uniform1i(p.u('uT'),0); gl.uniform2f(p.u('uPx'),1/bulutG.width,1/bulutG.height);
+   gl.uniform1f(p.u('uGol'),1); gl.depthMask(false); gl.disable(gl.DEPTH_TEST); gl.drawElements(gl.TRIANGLES,this.A.n,gl.UNSIGNED_INT,0);
+   gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.uniform1f(p.u('uGol'),0); gl.drawElements(gl.TRIANGLES,this.A.n,gl.UNSIGNED_INT,0); }
+  if(on.cyc&&kasirga.length){ const p=this.prog(gl,args.shaderData,'k',V_KAS,F_KAS); this.ortak(gl,p,d); this.bagla(gl,this.B); gl.disable(gl.DEPTH_TEST);
+   for(const s of kasirga){ if(!s.img) continue; if(!s.T){ s.T=this.tex(gl,s.img); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE); } else gl.bindTexture(gl.TEXTURE_2D,s.T);
+    gl.uniform3f(p.u('uC'),s.x,s.y,0); gl.uniform2f(p.u('uBoy'),s.bx,s.by); gl.uniform1f(p.u('uEx'),ex*.8); gl.uniform1i(p.u('uT'),0); gl.uniform1f(p.u('uAci'),(s.lat<0?-1:1)*performance.now()/1000*.16); gl.drawElements(gl.TRIANGLES,this.B.n,gl.UNSIGNED_INT,0); }
+   map.triggerRepaint(); }
+  gl.bindBuffer(gl.ARRAY_BUFFER,null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,null); } };
+const yazi1=map.getStyle().layers.find(l=>l.type==='symbol');
+map.addLayer(katman,yazi1&&yazi1.id);
+async function bulutYukle(){ try{ const m=await (await fetch(CB+'meta.json?t='+Math.floor(Date.now()/3e5),{cache:'no-store'})).json(); if(!m.dunya||(meta&&meta.run===m.run)) return; const g=await gorsel(CB+(tel?'dunya-k.jpg':'dunya.jpg')+'?r='+encodeURIComponent(m.run)); meta=Object.assign({run:m.run},m.dunya); bulutG=g; bulutYeni=true; map.triggerRepaint(); }catch(e){ console.warn('bulut',e); } }
+bulutYukle(); setInterval(bulutYukle,300000);
+
+/* ---- Şimşek (Blitzortung canlı) ---- */
 map.addSource('lg',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
-map.addLayer({id:'lg',type:'circle',source:'lg',paint:{'circle-radius':['interpolate',['linear'],['get','age'],0,7,20,4,90,2],'circle-color':['interpolate',['linear'],['get','age'],0,'#ffffff',15,'#ffe66b',90,'#ff9d2e'],'circle-opacity':['interpolate',['linear'],['get','age'],0,1,90,.05],'circle-blur':.3}});
+map.addLayer({id:'lgh',type:'circle',source:'lg',paint:{'circle-radius':['interpolate',['linear'],['get','age'],0,16,6,9,30,0],'circle-color':'#ffe9a8','circle-opacity':['interpolate',['linear'],['get','age'],0,.55,30,0],'circle-blur':1}});
+map.addLayer({id:'lg',type:'circle',source:'lg',paint:{'circle-radius':['interpolate',['linear'],['get','age'],0,5,20,3,90,1.6],'circle-color':['interpolate',['linear'],['get','age'],0,'#ffffff',15,'#ffe66b',90,'#ff9d2e'],'circle-opacity':['interpolate',['linear'],['get','age'],0,1,90,.05],'circle-blur':.2}});
 let strikes=[];
 function dec(b){ const e={},d=b.split(''); let c=d[0],f=c; const g=[c]; let h=256,o=h; for(let i=1;i<d.length;i++){ let a=d[i].charCodeAt(0); a=h>a?d[i]:(e[a]?e[a]:f+c); g.push(a); c=a.charAt(0); e[o]=f+c; o++; f=a; } return g.join(''); }
 function connect(){ const hs=['ws1','ws3','ws8']; const ws=new WebSocket('wss://'+hs[Math.floor(Math.random()*hs.length)]+'.blitzortung.org/'); ws.onopen=()=>ws.send('{"a":111}');
  ws.onmessage=ev=>{ try{ const j=JSON.parse(dec(ev.data)); if(typeof j.lat==='number'&&typeof j.lon==='number') strikes.push({t:Date.now(),lon:j.lon,lat:j.lat}); }catch(e){} };
  ws.onclose=()=>setTimeout(connect,4000); ws.onerror=()=>{ try{ws.close()}catch(e){} }; }
 connect();
-setInterval(()=>{ const n=Date.now(); strikes=strikes.filter(s=>n-s.t<90000).slice(-2500); const src=map.getSource('lg'); if(src) src.setData({type:'FeatureCollection',features:on.lig?strikes.map(s=>({type:'Feature',properties:{age:(n-s.t)/1000},geometry:{type:'Point',coordinates:[s.lon,s.lat]}})):[]}); },1000);
-// --- kasirgalar (GakMaps verisi): bulut seklinde, donen ---
-function cycloneSprite(){ const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d'); const C=128; let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
- const puff=(x,y,r,a,col)=>{ const q=g.createRadialGradient(x,y,0,x,y,r); q.addColorStop(0,'rgba('+col+','+a+')'); q.addColorStop(.55,'rgba('+col+','+a*.55+')'); q.addColorStop(1,'rgba('+col+',0)'); g.fillStyle=q; g.beginPath(); g.arc(x,y,r,0,7); g.fill(); };
- for(let arm=0;arm<5;arm++){ for(let k=0;k<70;k++){ const t=k/69, r=16+t*108, th=arm*Math.PI*2/5+t*3.3+(rnd()-.5)*.18; const x=C+Math.cos(th)*r, y=C+Math.sin(th)*r; puff(x+2,y+3,9+t*15+rnd()*5,.16*(1-t*.5),'120,140,175'); puff(x,y,8+t*14+rnd()*5,.5*(1-t*.65),'255,255,255'); } }
- for(let k=0;k<60;k++){ const th=rnd()*6.283, r=rnd()*34; puff(C+Math.cos(th)*r,C+Math.sin(th)*r,14+rnd()*10,.55,'255,255,255'); }
- const e=g.createRadialGradient(C,C,0,C,C,14); e.addColorStop(0,'rgba(8,16,30,.95)'); e.addColorStop(.7,'rgba(20,34,56,.7)'); e.addColorStop(1,'rgba(20,34,56,0)'); g.fillStyle=e; g.beginPath(); g.arc(C,C,14,0,7); g.fill();
- return c.toDataURL('image/png'); }
-const SPR=cycloneSprite();
-let marks=[];
-async function loadCy(){ try{ const j=await (await fetch('/tc/active.json',{cache:'no-cache'})).json(); marks.forEach(m=>m.remove()); marks=[];
- for(const s of (j.storms||[])){ const el=document.createElement('div'); el.className='cy'+(s.lat<0?' cw':''); el.title=(s.name||'')+(s.kmh?' · '+s.kmh+' km/sa':'');
-  el.innerHTML='<div class="fl"><img alt="" src="'+SPR+'"></div>';
-  const sz=Math.min(120,64+(s.cat||0)*12); el.style.width=el.style.height=sz+'px';
-  marks.push(new maplibregl.Marker({element:el}).setLngLat([s.lon,s.lat]).addTo(map)); } apply(); }catch(e){} }
-await loadCy(); setInterval(loadCy,900000);
-// --- bulut/firtina: NOAA uydu (GakMaps saatlik hat), pürüzsüz görüntü + 3B yükseklik konturları ---
-const CB='https://raw.githubusercontent.com/blucochin-sys/gakmaps-data/obs-data/cloud/';
-const RG=['gkwme','gkw'];
-let cmeta=null,zf=0;
-const cCol=['interpolate',['linear'],['get','lv'],12,'#eef3fa',24,'#d3e2f6',36,'#8fc0ff',43,'#7fd6ff',50,'#ffd54a',58,'#ff9a30',66,'#ff4a2e',75,'#d22bd0'];
-function zfac(){ const z=map.getZoom(); return z<3?30:z<5?18:z<7?10:6; }
-async function loadCloud(){ try{
-  const m=await (await fetch(CB+'meta.json',{cache:'no-store'})).json(); const first=!cmeta; if(!first&&cmeta.run===m.run) return; cmeta=m;
-  for(const r of RG){ const info=m.regions&&m.regions[r]; if(!info||!info.bbox_nswe) continue; const [n,s,w,e]=info.bbox_nswe; const coords=[[w,n],[e,n],[e,s],[w,s]]; const url=CB+r+'.png?r='+encodeURIComponent(m.run);
-   const src=map.getSource('cl_'+r);
-   if(src){ src.updateImage({url,coordinates:coords}); }
-   else{ map.addSource('cl_'+r,{type:'image',url,coordinates:coords}); map.addLayer({id:'cl_'+r,type:'raster',source:'cl_'+r,paint:{'raster-opacity':.88,'raster-fade-duration':0,'raster-resampling':'linear'}},'lg'); }
-   try{ const g=await (await fetch(CB+r+'_3d.json?r='+encodeURIComponent(m.run),{cache:'no-store'})).json(); const s3=map.getSource('c3_'+r);
-    if(s3) s3.setData(g); else{ map.addSource('c3_'+r,{type:'geojson',data:g}); zf=zfac();
-     map.addLayer({id:'c3_'+r,type:'fill-extrusion',source:'c3_'+r,paint:{'fill-extrusion-color':cCol,'fill-extrusion-opacity':.9,'fill-extrusion-height':['*',['get','h'],zf],'fill-extrusion-base':['*',['get','b'],zf],'fill-extrusion-vertical-gradient':true}},'lg'); }
-   }catch(e){}
-  }
-  apply(); }catch(e){} }
-map.on('zoomend',()=>{ const f=zfac(); if(f===zf) return; zf=f; for(const r of RG){ try{ map.setPaintProperty('c3_'+r,'fill-extrusion-height',['*',['get','h'],zf]); map.setPaintProperty('c3_'+r,'fill-extrusion-base',['*',['get','b'],zf]); }catch(e){} } });
-function apply(){ for(const r of RG){ try{ map.setLayoutProperty('cl_'+r,'visibility',on.rad?'visible':'none'); }catch(e){} try{ map.setLayoutProperty('c3_'+r,'visibility',on.c3?'visible':'none'); }catch(e){} } marks.forEach(m=>m.getElement().style.display=on.cyc?'':'none'); }
-await loadCloud(); setInterval(loadCloud,300000);
-apply();
+setInterval(()=>{ if(document.hidden) return; const n=Date.now(); strikes=strikes.filter(s=>n-s.t<90000).slice(-2500); const src=map.getSource('lg'); if(src) src.setData({type:'FeatureCollection',features:on.lig?strikes.map(s=>({type:'Feature',properties:{age:(n-s.t)/1000},geometry:{type:'Point',coordinates:[s.lon,s.lat]}})):[]}); },1000);
+
+/* ---- Kasırgalar ---- */
+const GIBS='https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&SRS=EPSG:4326&FORMAT=image/jpeg&STYLES=&WIDTH=640&HEIGHT=640&LAYERS=';
+let etiket=[];
+async function kasFoto(s){ const R=s.cat>=3?7.5:6.5;
+ for(let geri=0;geri<3;geri++){ const t=new Date(Date.now()-geri*864e5-6*36e5), gun=Date.UTC(t.getUTCFullYear(),t.getUTCMonth(),t.getUTCDate())+(13.5-s.lon/15)*36e5; if(gun>Date.now()-4*36e5) continue;
+  let la=s.lat,lo=s.lon,en=1e18; for(const p of (s.track||[])){ const tt=typeof p[3]==='string'?Date.parse(p[3]):typeof p[0]==='string'?Date.parse(p[0]):NaN; if(tt===tt&&Math.abs(tt-gun)<en){ en=Math.abs(tt-gun); if(typeof p[0]==='number'){ la=p[0]; lo=p[1]; } else { la=p[1]; lo=p[2]; } } }
+  if(en>30*36e5&&geri) continue;
+  for(const L of ['VIIRS_NOAA20_CorrectedReflectance_TrueColor','VIIRS_SNPP_CorrectedReflectance_TrueColor','MODIS_Aqua_CorrectedReflectance_TrueColor']){ try{
+   const im=await gorsel(GIBS+L+'&TIME='+new Date(gun).toISOString().slice(0,10)+'&BBOX='+[lo-R,la-R,lo+R,la+R].map(x=>x.toFixed(2)).join(','));
+   const c=document.createElement('canvas'); c.width=c.height=512; const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(im,0,0,512,512); const D=g.getImageData(0,0,512,512),d=D.data; let top=0,bos=0;
+   for(let i=0;i<d.length;i+=4){ const l=(d[i]*.3+d[i+1]*.59+d[i+2]*.11)/255, x=((i>>2)%512-256)/256, y=((i>>2>>9)-256)/256, r=Math.hypot(x,y); if(r<.5){ top+=l; if(l<.02) bos++; }
+    const beyaz=1-Math.min(1,(Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2]))/90); let a=Math.min(1,Math.max(0,(l-.24)/.34))*(.5+.5*beyaz); a*=1-Math.min(1,Math.max(0,(r-.62)/.36)); d[i+3]=a*255; const u=1.12; d[i]=Math.min(255,d[i]*u); d[i+1]=Math.min(255,d[i+1]*u); d[i+2]=Math.min(255,d[i+2]*u); }
+   if(bos>9000||top/50000<.12) continue;      // uydu şeridinin boş kaldığı gün
+   g.putImageData(D,0,0); s.img=c; s.R=R; return; }catch(e){} } } }
+async function kasYukle(){ try{ const j=await (await fetch('/tc/active.json',{cache:'no-cache'})).json(); etiket.forEach(m=>m.remove()); etiket=[]; const y=[];
+ for(const s of (j.storms||[])){ if(s.active===false) continue; const m=maplibregl.MercatorCoordinate.fromLngLat([s.lon,s.lat]); s.x=m.x; s.y=m.y; y.push(s);
+  const el=document.createElement('div'); el.className='cyl'; const b=document.createElement('b'); b.textContent=s.name||'Kasırga'; el.appendChild(b); if(s.kmh){ const k=document.createElement('span'); k.textContent=Math.round(s.kmh)+' km/sa'; el.appendChild(k); }
+  el.onclick=()=>{ on.spin=false; sync(); map.flyTo({center:[s.lon,s.lat],zoom:5.2,pitch:50,duration:2600}); }; etiket.push(new maplibregl.Marker({element:el,anchor:'bottom',offset:[0,-26]}).setLngLat([s.lon,s.lat]).addTo(map)); }
+ kasirga=y; apply(); for(const s of y) kasFoto(s).then(()=>{ if(!s.img) return; s.bx=s.R/360; s.by=s.bx/Math.cos(s.lat*Math.PI/180); map.triggerRepaint(); }); }catch(e){} }
+kasYukle(); setInterval(kasYukle,1800000);
+function apply(){ try{ map.setLayoutProperty('uydu','visibility',on.uyd?'visible':'none'); }catch(e){} etiket.forEach(m=>m.getElement().style.display=on.cyc?'':'none'); map.triggerRepaint(); }
+apply(); window.__d3={map,katman,on,get kasirga(){return kasirga;}};
 })();
 document.getElementById('back').addEventListener('click',e=>{ if(window.parent!==window){ e.preventDefault(); try{ window.parent.postMessage('gk-d3-close','*'); }catch(_){} } });
 </script></body></html>

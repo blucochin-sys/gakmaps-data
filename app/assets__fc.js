@@ -310,7 +310,7 @@ function sekmeAc(k) {
   th.hidden = k !== 'th'; ol.hidden = k !== 'ol'; document.body.classList.toggle('olsek', k === 'ol');
   document.querySelectorAll('.fc-skm button').forEach(b => { const o = b.dataset.s === k; b.classList.toggle('on', o); b.setAttribute('aria-selected', o); });
   try { const u = new URL(location.href); if (k === 'ol') u.searchParams.set('sekme', 'olasilik'); else u.searchParams.delete('sekme'); history.replaceState(null, '', u.pathname + u.search); } catch (_) { /* önemsiz */ }
-  if (k === 'ol' && ol._c !== cur) { ol._c = cur; import(new URL('fc-ol.js?v=3', import.meta.url).href).then(m => m.goster(ol, cur, { icon })).catch(e => { ol._c = null; console.warn(e); ol.innerHTML = '<div class="fc-err"><b>Olasılık açılamadı</b><span>Bağlantını kontrol edip yeniden dene.</span></div>'; }); }
+  if (k === 'ol' && ol._c !== cur) { ol._c = cur; import(new URL('fc-ol.js?v=4', import.meta.url).href).then(m => m.goster(ol, cur, { icon })).catch(e => { ol._c = null; console.warn(e); ol.innerHTML = '<div class="fc-err"><b>Olasılık açılamadı</b><span>Bağlantını kontrol edip yeniden dene.</span></div>'; }); }
 }
 const NIGHT_LBL = { auto: 'Otomatik', day: 'Gündüz', night: 'Gece' };
 function urlSync() { try { const u = new URL(location.href); u.searchParams.set('lat', place.lat.toFixed(3)); u.searchParams.set('lon', place.lon.toFixed(3)); u.searchParams.set('ad', place.name); history.replaceState(null, '', u.pathname + u.search); } catch (_) { /* önemsiz */ } }
@@ -371,7 +371,7 @@ function build(x, models, tz, clim) {
 const f0 = v => Number.isFinite(v) ? Math.round(v) : '–', f1 = v => Number.isFinite(v) ? (Math.round(v * 10) / 10).toLocaleString('tr-TR') : '–';
 function dayName(r, i) { return i === 0 ? 'Bugün' : i === 1 ? 'Yarın' : TR_DAY[r.dow]; }
 function render() {
-  const c = cur, root = $('#fcRes'), locked = false;
+  const c = cur, root = $('#fcRes'), locked = DAYS === 30 && !premiumOn(); if (locked && c.rows.length > 15) c.rows = c.rows.slice(0, 15);
   const mTxt = c.models.map(m => ({ ecmwf: 'ECMWF', gfs: 'GFS', icon: 'DWD ICON' }[m.set] || m.set)).join(', ');
   const list = c.rows.map((r, i) => {
     const lock = locked && i >= 15;
@@ -386,7 +386,7 @@ function render() {
   }).join('');
     const nm = bgPref.night || 'auto', nL = nm === 'auto' ? 'Gece/gündüz: otomatik' : nm === 'day' ? 'Gündüz' : 'Gece';
   const head = `<section class="fc-head"><div class="nm"><h2>${flag(c.place.cc)}${E(c.place.name)}</h2><p>${E(c.place.sub || '')}</p></div><div class="tg"><button type="button" id="fcNight" title="Gece / gündüz: otomatik, gündüz, gece">${nL}</button>${tour ? '<button type="button" id="fcGez">Şehirde Gez</button><button type="button" id="fcSen">Senaryo</button>' : ''}</div></section><div class="fc-skm" role="tablist" style="display:flex;gap:4px;margin:0 0 14px;border-bottom:1px solid rgba(255,255,255,.25)">${[['th', 'Tahmin'], ['ol', 'Olasılık']].map(z => `<button type="button" role="tab" data-s="${z[0]}">${z[1]}</button>`).join('')}</div>`;
-  const lockCard = locked ? `<div class="fc-lock"><b>16-30. günler Premium'a özel</b><span>İlk 15 gün modelden gelir ve herkese açıktır. 16-30. günler son 10 yılın aynı tarih normallerinden hesaplanır; tahmin değildir. Premium'u bu cihazda 7 gün ücretsiz deneyebilirsin (ödeme yok).</span><button type="button" id="fcTrial">7 gün ücretsiz dene</button></div>` : '';
+  const lockCard = locked ? `<div class="fc-lock"><b>16-30. günler GakMaps Pro ile açılır</b><span>İlk 15 gün model tahminidir ve herkese açıktır. 16-30. günler son 10 yılın aynı tarihlerinden hesaplanır; kesin tahmin değildir.</span><a href="/?premium=1">GakMaps Pro'yu gör</a></div>` : '';
   root.innerHTML = head + `<div id="fcTh"><div id="fcHrs"></div><ul class="fc-list" id="fcList">${list}</ul>${lockCard}
     <div id="fcDetail" class="fc-detail"></div>
     <p class="fc-note">Modeller: ${E(mTxt)}${c.run ? ' · çalıştırma ' + E(String(c.run).replace('T', ' ').slice(0, 16)) + ' UTC' : ''}. Gün sınırları yaklaşık yerel saate göredir (UTC${c.tz >= 0 ? '+' : ''}${c.tz}). %'ler <b>gerçek bir olasılık değil</b>; modeller arası uyum ve vade uzadıkça azalan güvenin birleşimidir: yakın günlerde uç değerlere (düşük/yüksek) gider, uzak günlerde iklim ortalamasına yaklaşır.${c.cloudModel ? '' : ' Bulutluluk, modelde bulut alanı olmadığından gün içi sıcaklık farkından ve yağıştan kestirilir.'}</p></div><div id="fcOl" hidden></div>`;
@@ -395,7 +395,6 @@ function render() {
   $('#fcList').addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { const li = ev.target.closest('.fc-day[data-i]'); if (li) { ev.preventDefault(); choose(+li.dataset.i); } } });
   $('#fcNight')?.addEventListener('click', () => { const o = ['auto', 'day', 'night'], i = (o.indexOf(bgPref.night || 'auto') + 1) % 3; bgPref.night = o[i]; saveBg(); toast('Gece / gündüz: ' + NIGHT_LBL[o[i]]); $('#fcNight').textContent = o[i] === 'auto' ? 'Gece/gündüz: otomatik' : NIGHT_LBL[o[i]]; applyScene(); });
   $('#fcGez')?.addEventListener('click', () => { tour?.open(false); if (tour?.on) toast(matchMedia('(pointer:coarse)').matches ? 'Çubukla yürü, ekranı sürükleyerek bak' : 'WASD ile yürü, fareyle bak, Shift ile koş, E ile arabaya bin, Esc ile çık'); }); $('#fcSen')?.addEventListener('click', () => tour?.open(true));
-  $('#fcTrial')?.addEventListener('click', () => { if (startTrial()) { toast('Deneme başladı: 7 gün.'); render(); } else toast('Deneme daha önce kullanılmış. Premium için GakMaps menüsüne bak.'); });
   detail(); applyScene();
 }
 function choose(i) { sel = i; selH = null; document.querySelectorAll('.fc-day').forEach(li => li.classList.toggle('on', +li.dataset.i === i)); detail(); applyScene(); }

@@ -1134,10 +1134,10 @@ body.sea-layer .label-tiles, body.sea-layer .leaflet-marker-pane, body.sea-layer
     <button class="mbtn on" data-model="ecmwf" data-tip="ECMWF IFS — kendi veri hattımız (GRIB2), 15 gün, kota yok" title="ECMWF IFS — kendi veri hattımız (GRIB2), 15 gün, kota yok">ECMWF <small>15 gün<span class="hm"> · kendi veri</span></small></button>
     <button class="mbtn" data-model="gfs" data-tip="NOAA GFS — kendi veri hattımız (GRIB2), 15 gün, kota yok" title="NOAA GFS — kendi veri hattımız (GRIB2), 15 gün, kota yok">GFS <small>15 gün<span class="hm"> · NOAA</span></small></button>
     <button class="mbtn" data-model="icon" data-tip="DWD ICON — kendi veri hattımız (GRIB2), 5-7 gün, kota yok" title="DWD ICON — kendi veri hattımız (GRIB2), 5-7 gün, kota yok">ICON <small>5-7 gün<span class="hm"> · DWD</span></small></button>
-    <button class="mbtn" data-model="gem" data-tip="ECCC GEM (Kanada): 10 gün, küresel" title="ECCC GEM (Kanada): 10 gün, küresel">GEM <b class="nw">YENİ</b><small>10 gün<span class="hm"> · Kanada</span></small></button>
-    <button class="mbtn" data-model="fmi" data-tip="FMI HARMONIE (Finlandiya): 2,5 gün, Kuzey Avrupa" title="FMI HARMONIE (Finlandiya): 2,5 gün, Kuzey Avrupa">FMI <b class="nw">YENİ</b><small>2,5 gün<span class="hm"> · K. Avrupa</span></small></button>
-    <button class="mbtn gkw" data-model="gkw" data-gkw="gkw" title="GKW — GakMaps yerli tahmin ürünü: Avrupa ve Avrupa kıyıları">GKW <b class="nw">YENİ</b><small><span class="hm">Avrupa</span></small></button>
-    <button class="mbtn gkw" data-model="gkwme" data-gkw="gkwme" title="GKW-ME — GakMaps yerli tahmin ürünü: Orta Doğu ve Kuzey Afrika">GKW-ME <b class="nw">YENİ</b><small><span class="hm">Orta Doğu</span></small></button>
+    <button class="mbtn" data-model="gem" data-tip="ECCC GEM (Kanada): 10 gün, küresel" title="ECCC GEM (Kanada): 10 gün, küresel">GEM <small>10 gün<span class="hm"> · Kanada</span></small></button>
+    <button class="mbtn" data-model="fmi" data-tip="FMI HARMONIE (Finlandiya): 2,5 gün, Kuzey Avrupa" title="FMI HARMONIE (Finlandiya): 2,5 gün, Kuzey Avrupa">FMI <small>2,5 gün<span class="hm"> · K. Avrupa</span></small></button>
+    <button class="mbtn gkw" data-model="gkw" data-gkw="gkw" title="GKW — GakMaps yerli tahmin ürünü: Avrupa ve Avrupa kıyıları">GKW <small><span class="hm">Avrupa</span></small></button>
+    <button class="mbtn gkw" data-model="gkwme" data-gkw="gkwme" title="GKW-ME — GakMaps yerli tahmin ürünü: Orta Doğu ve Kuzey Afrika">GKW-ME <small><span class="hm">Orta Doğu</span></small></button>
     <span id="modelHint">Tahmin modelini değiştir</span>
   </div>
   <div id="hourRow">
@@ -1479,10 +1479,11 @@ async function initGLBase() {
     map.on('resize', () => { for (const m of GLB.maps) m.resize(); sync(); });
     window.addEventListener('resize', () => { for (const m of GLB.maps) m.resize(); sync(); });
     let ready = 0;
-    const fin = () => { if (++ready < 2) return; GLB.on = true; glbApply(); try { syncRelief(); } catch (_) {} sync(); };
+    const fin = () => { if (++ready < 2) return; GLB.on = true; glbApply(); try { if (window.__baseIdx === 0 || window.__baseIdx === 4) dropOfflineBase(); } catch (_) {} try { syncRelief(); } catch (_) {} sync(); };
     gb.on('style.load', () => {
       try { gb.setPaintProperty('background', 'background-color', '#2c2f35'); } catch (_) {}
       try { gb.setPaintProperty('water', 'fill-color', '#1b2027'); gb.setPaintProperty('water', 'fill-opacity', 1); } catch (_) {}
+      try { for (const l of gb.getStyle().layers) if (l.type === 'line' && /^(highway|road|bridge|tunnel)/.test(l.id) && !/casing/.test(l.id)) gb.setPaintProperty(l.id, 'line-color', /motorway|major|trunk|primary/.test(l.id) ? '#6d7686' : '#4d5462'); } catch (_) {}
       for (const id of ['landcover_ice_shelf', 'landcover_glacier']) { try { gb.setPaintProperty(id, 'fill-color', '#3a3e46'); } catch (_) {} }
       fin();
     });
@@ -1582,7 +1583,7 @@ function initMap() {
       activeBaseLayer = null; window.__baseIdx = index;
       try { syncRelief(); } catch (_) {}
       try { glbApply(); } catch (_) {}
-      setTimeout(() => { if (!GLB.on && window.__baseIdx === index) ensureOfflineBase(); }, 12000);
+      if (GLB.on) dropOfflineBase(); else setTimeout(() => { if (!GLB.on && window.__baseIdx === index) ensureOfflineBase(); }, 12000);
       return;
     }
     const source = baseSources[index];
@@ -3153,9 +3154,11 @@ function interpolateDenseValue(lat, lon, key, grid = getCurrentDenseGrid()) {
 }
 
 /* ---------------- Katman stili: değer → renk tablosu (LUT) ---------------- */
+/* katman opaklığı: Ayarlar > Görünüm (0.4-1) */
+function layerOp() { const o = +settings.op; return o >= .4 && o < 1 ? o : 1; }
 const LAYER_STYLE = {
   temp: { min: -70, max: 50, sqrt: false }, rain: { min: 0, max: 50, sqrt: true },
-  wind: { min: 0, max: 150, sqrt: false }, gust: { min: 0, max: 150, sqrt: false },
+  wind: { min: 0, max: 280, sqrt: true }, gust: { min: 0, max: 280, sqrt: true },
   storm: { min: 0, max: 1, sqrt: false }, snow: { min: 0, max: 150, sqrt: true },
   lightning: { min: 0, max: 1, sqrt: false }, wave: { min: 0, max: 12, sqrt: true }
 };
@@ -3164,9 +3167,8 @@ function smooth01(a, b, v) { const t = clamp((v - a) / (b - a), 0, 1); return t 
 function layerAlpha(key, v) {
   const _A = AUXL[key]; if (_A) return _A.al(v);
   if (key === 'rain') return v < .04 ? 0 : smooth01(.04, .3, v) * .52 + clamp(v / 8, 0, 1) * .34;   // yumuşak kenar, keskin çekirdek
-  if (key === 'temp') return .84;
-  if (key === 'wind') return clamp(.88 + v / 100 * .06, .88, .94);   // v11v: daha dolgun renk (eskiden .70-.84 saydamdı, kara soluktu)
-  if (key === 'gust') return clamp(.88 + v / 120 * .06, .88, .94);
+  if (key === 'temp') return .95;
+  if (key === 'wind' || key === 'gust') return .97;   // koyu altlık renge karışmasın: %88 örtü + kara silmesi renkleri solduruyordu
   if (key === 'wave') return clamp(.55 + v / 8 * .35, .5, .92);   // v34b: 0 m dalga da en düşük renkle çizilir (Windy gibi), boşluk kalmaz
   if (key === 'snow') return v < .05 ? 0 : clamp(smooth01(.05, .6, v) * .6 + clamp(v / 12, 0, 1) * .3, 0, .93);   // v11m: toplam yeni kar (cm)
   return smooth01(.1, .22, v) * clamp(.4 + v * .5, .4, .9);                                          // storm / lightning
@@ -3204,13 +3206,13 @@ function getLayerLut(key, z) {
   const ck = key + '|' + zb;
   if (layerLutCache[ck]) return layerLutCache[ck];
   const st = LAYER_STYLE[key] || LAYER_STYLE.rain, ramp = RASTER_RAMPS[key] || RASTER_RAMPS.rain;
-  const bytes = new Uint8ClampedArray(LUT_N * 4);
+  const bytes = new Uint8ClampedArray(LUT_N * 4), _op = layerOp();
   for (let i = 0; i < LUT_N; i++) {
     const t = i / (LUT_N - 1);
     const v = st.min + (st.max - st.min) * (st.sqrt ? t * t : t);
     const rgb = rampColor(v, ramp);
     bytes[i * 4] = rgb[0]; bytes[i * 4 + 1] = rgb[1]; bytes[i * 4 + 2] = rgb[2];
-    bytes[i * 4 + 3] = Math.round(clamp(layerAlpha(key, v) * (zb < 0 ? 1 : fadeFactor(key, v, zb)), 0, 1) * 255);
+    bytes[i * 4 + 3] = Math.round(clamp(layerAlpha(key, v) * _op * (zb < 0 ? 1 : fadeFactor(key, v, zb)), 0, 1) * 255);
   }
   const lut = { bytes, u32: new Uint32Array(bytes.buffer), min: st.min, range: st.max - st.min, sqrt: st.sqrt };
   layerLutCache[ck] = lut;
@@ -3225,8 +3227,8 @@ function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
 const RASTER_RAMPS = {
   temp: [[-60,115,70,105],[-55,202,172,195],[-50,255,255,255],[-40,255,255,255],[-35,238,236,252],[-30,208,204,246],[-25,150,152,240],[-20,96,128,238],[-10,60,160,245],[0,80,205,235],[6,60,205,170],[12,110,205,100],[17,190,215,70],[21,245,205,50],[25,255,150,35],[29,250,105,30],[33,238,70,40],[38,210,40,55],[44,160,25,70],[50,110,20,80]],
   rain: [[.1,64,108,236],[.6,44,140,255],[1,40,165,246],[2,30,204,214],[3,66,216,216],[4.5,140,240,230],[6,90,196,150],[7.5,30,148,52],[9,130,190,52],[12,250,226,48],[15,246,150,44],[19.5,228,44,44],[24,194,46,126],[28,152,52,206],[32,214,170,238],[38,255,255,255],[45,255,255,255],[50,255,255,255]],
-  wind: [[0,34,52,96],[3,36,76,120],[8,34,106,122],[16,32,124,84],[26,58,142,62],[36,128,150,52],[46,196,150,52],[58,206,112,42],[72,176,70,54],[90,140,56,100],[115,104,72,150],[150,196,188,222]],
-  gust: [[0,34,52,96],[3,36,76,120],[8,34,106,122],[16,32,124,84],[26,58,142,62],[36,128,150,52],[46,196,150,52],[58,206,112,42],[72,176,70,54],[90,140,56,100],[115,104,72,150],[150,196,188,222]],
+  wind: [[0,84,98,182],[4,54,108,178],[11,58,150,176],[18,56,156,130],[26,70,172,80],[34,92,180,58],[42,190,178,66],[50,206,150,58],[58,206,120,76],[66,190,72,82],[74,186,70,134],[82,142,76,160],[90,108,92,180],[97,66,110,162],[104,86,156,164],[118,96,104,176],[130,132,66,176],[150,186,146,206],[166,238,220,220],[184,226,218,132],[230,212,206,116],[280,214,208,112]],
+  gust: [[0,84,98,182],[4,54,108,178],[11,58,150,176],[18,56,156,130],[26,70,172,80],[34,92,180,58],[42,190,178,66],[50,206,150,58],[58,206,120,76],[66,190,72,82],[74,186,70,134],[82,142,76,160],[90,108,92,180],[97,66,110,162],[104,86,156,164],[118,96,104,176],[130,132,66,176],[150,186,146,206],[166,238,220,220],[184,226,218,132],[230,212,206,116],[280,214,208,112]],
   storm: [[.12,48,95,190],[.28,28,175,225],[.45,35,200,130],[.62,240,224,54],[.8,255,134,35],[1,236,38,51]],
   lightning: [[.12,70,60,150],[.3,120,90,220],[.5,200,120,255],[.7,255,200,60],[1,255,255,200]],
   wave: [[0,40,70,170],[.5,38,145,255],[1,32,210,185],[2,200,228,60],[3,250,190,48],[4,255,145,28],[5.5,246,96,32],[7,238,47,38],[9,166,48,200]],
@@ -3262,7 +3264,7 @@ function cubicNaN(p0, p1, p2, p3, t) {
   if (p2 === p2) return t >= .5 ? p2 : NaN;
   return NaN;
 }
-const LAND_VEIL = { wind: .08, gust: .08 };                               // kara üstünde kaplamanın silinen oranı (yakınlaştıkça 0'a iner)
+const LAND_VEIL = {};                               // kara üstünde kaplamanın silinen oranı (yakınlaştıkça 0'a iner)
 function landVeilAlpha(key, z) {
   const a = LAND_VEIL[key];
   if (!a || !LAND || settings.relief === false) return 0;
@@ -4570,6 +4572,7 @@ function selectGkw(k, silent) {
 }
 window.GKW_LIVE = true;   // v29: GKW kendi verisi (gkw/, gkwme/) yayında
 function gkwNews(n = 0) {
+  return;   // açılışta Ext. Alpha V1 geçişi var (gk-ui.js)
   if (!window.GKW_LIVE) return;
   if (window.gkDuyuru) { if (window.__duShown) return; window.__duShown = 1; try { if (Date.now() >= Date.UTC(2026, 11, 31, 21, 0, 0)) { if (localStorage.getItem('gakmaps:du-gkw2')) return; localStorage.setItem('gakmaps:du-gkw2', '1'); } } catch (_) { } gkDuyuru(); return; }   // v35: duyuru 31 Aralık 2026 (TSİ) sonuna kadar her açılışta, sonra cihaz başına bir kez
   if (typeof gribManifests === 'undefined' || !gribManifests.gkw) { if (n < 12) setTimeout(() => gkwNews(n + 1), 15000); return; }   // GKW verisi yayında değilse duyurma
@@ -4892,7 +4895,7 @@ async function boot() {
     if (URLI.layer) state.layer = URLI.layer;
     if (URLI.day != null) { state.dayIndex = URLI.day; state.hourPref = String(URLI.hour).padStart(2, '0'); }
   }
-  try { offlineBaseLayer = new OfflineBaseLayer({ zIndex: 0, tileSize: 256, maxNativeZoom: 4, updateWhenIdle: true, keepBuffer: 1 }).addTo(map); } catch (e) { console.warn('Çevrimdışı altlık eklenemedi:', e?.message || e); }
+  try { offlineBaseLayer = new OfflineBaseLayer({ zIndex: 0, tileSize: 256, maxNativeZoom: 4, updateWhenIdle: true, keepBuffer: 1 }); if (!GLB.on) offlineBaseLayer.addTo(map); } catch (e) { console.warn('Çevrimdışı altlık eklenemedi:', e?.message || e); }
   loadLandMask();
   const firstLoad = refreshGribFromServer();           // seçili modelin manifest'ini hemen iste; paralel olarak arayüz kurulur
   loadDetailedTurkeyBoundaries().catch(error => {
@@ -5422,8 +5425,8 @@ function markActivePType() {}
 const SCALE_TICKS = {
   temp: [-30, -20, -10, 0, 10, 20, 30, 40],
   rain: [1, 3, 6, 9, 15, 24, 32, 45],
-  wind: [0, 10, 20, 35, 55, 70, 100, 130],
-  gust: [0, 10, 20, 35, 55, 70, 100, 130],
+  wind: [0, 10, 20, 35, 50, 70, 100, 130, 180],
+  gust: [0, 10, 20, 35, 50, 70, 100, 130, 180],
   wave: [0, 0.5, 1, 2, 3.5, 6, 9],
   snow: [1, 2, 5, 10, 20, 50, 100]
 };
@@ -5853,7 +5856,7 @@ function resizeWindParticleCanvas() {
   const waveMode = state.layer === 'wave', key = w + 'x' + h + (waveMode ? 'w' : '');
   if (key !== particleSizeKey || !windParticles.length) {
     particleSizeKey = key;
-    const count = waveMode ? clamp(Math.round(w * h / 190), 3200, 14000) : clamp(Math.round(w * h / 520), 1400, 8000);  // v13: solma/belirme ortalama görünürlüğü düşürdüğü için biraz daha sık
+    const count = Math.round((waveMode ? clamp(Math.round(w * h / 190), 3200, 14000) : clamp(Math.round(w * h / 520), 1400, 8000)) * (window.gkHafif ? .35 : (+settings.pyog || 1)));  // v13: solma/belirme ortalama görünürlüğü düşürdüğü için biraz daha sık
     windParticles = Array.from({ length: count }, () => { const p = {}; seedParticle(p, w, h); return p; });
   }
 }
@@ -6126,9 +6129,9 @@ function renderLangView() {
     + LANGS.map(l => `<button class="mrow" data-act="setlang" data-l="${l.k}" ${l.on ? '' : 'style="opacity:.55"'}><span><b>${esc(l.n)}</b></span><span class="sp">${settings.lang === l.k ? '✓' : (l.on ? '' : 'Yakında')}</span></button>`).join('');
 }
 const PLANS = [
-  { n: 'Gak Premium', p: '99,99₺', cls: '' },
-  { n: 'Gak Premium Plus', p: '149,99₺', cls: 'pp' },
-  { n: 'Gak Premium Extra', p: '289,99₺', cls: 'px' }
+  { n: 'GakMaps Pro', p: '99,99₺', cls: '' },
+  { n: 'GakMaps Premium', p: '149,99₺', cls: 'pp' },
+  { n: 'GakMaps Ultra', p: '289,99₺', cls: 'px' }
 ];
 function renderSubsView() {
   $('mSub').innerHTML = `<div class="msecT">Genel Fiyat</div>`
@@ -6149,7 +6152,7 @@ const POLICIES = [
   { t: 'Veri Kaynakları ve Atıf', h: `<p>Hava verisi: <b>ECMWF IFS açık verisi</b> (CC BY 4.0), <b>NOAA/NCEP GFS</b> (ABD kamu verisi) ve <b>DWD ICON</b> (Deutscher Wetterdienst, CC BY 4.0); GRIB2'den GakMaps tarafından ızgaraya dönüştürülmüş ve değiştirilmiştir.</p>
     <p>Radar: RainViewer. Harita altlığı: Esri, HERE, Garmin ve OpenStreetMap katkıcıları (ODbL). Sınırlar: Natural Earth. Yer arama: Photon (komoot) ve OpenStreetMap katkıcıları (ODbL).</p>` },
   { t: 'Abonelik ve İade', h: `<p>Abonelikler seçilen dönem sonunda yenilenir ve dönem bitmeden istediğiniz zaman iptal edilebilir; iptal sonrası dönem sonuna kadar kullanım sürer.</p>
-    <p>İade ve cayma hakları, satın alma sırasında gösterilen koşullara ve yürürlükteki tüketici mevzuatına tabidir. Fiyatlar vergiler dâhil gösterilir; tahsilat ABD doları ile yapılır. Aboneliğini GakPremium ekranından yönetip iptal edebilirsin.</p>` },
+    <p>İade ve cayma hakları, satın alma sırasında gösterilen koşullara ve yürürlükteki tüketici mevzuatına tabidir. Fiyatlar vergiler dâhil gösterilir; tahsilat ABD doları ile yapılır. Aboneliğini GakMaps planları ekranından yönetip iptal edebilirsin.</p>` },
   { t: 'KVKK Aydınlatma Metni', h: `<p>Kişisel verileriniz 6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında, hizmeti sunmak, güvenliği sağlamak ve yasal yükümlülükleri yerine getirmek amacıyla ve yalnızca gerekli ölçüde işlenir.</p>
     <p>Veri sorumlusu Ownius'tur. Erişim, düzeltme ve silme gibi haklarınız için www.ownious.com üzerinden bize ulaşabilirsiniz.</p>` }
 ];
@@ -6760,9 +6763,9 @@ const EV_OTHER_AGENCIES = [
 const API_PLANS = [
   { id: 'free', n: 'Ücretsiz', cls: '', price: '0$', alt: 'Süresiz, kredi kartı gerekmez', reg: 'Türkiye - Orta Doğu', regW: 0, cta: 'Ücretsiz Başla',
     f: [['Kapsam: yalnızca Türkiye ve Orta Doğu bölgesi (yaklaşık 10-48°K, 20-65°D)', 1], ['Katmanlar: sıcaklık, rüzgar, ani rüzgar, yağmur', 1], ['Model: ECMWF IFS, 15 gün tahmin', 1], ['Nokta tahmini: saatlik seri (JSON)', 1], ['Günlük 1.000 istek, dakikada 20 istek', 1], ['Ticari olmayan kullanım, atıf zorunlu', 1], ['Dünya geneli kapsam', 0], ['GKW ve GKW-ME yerli tahmin ürünleri', 0], ['GFS ve ICON modelleri, ham GRIB2 erişimi', 0]] },
-  { id: 'corp', n: 'Kurumsal', cls: 'hl', price: '242$', old: '299$', off: '%19', per: ' / yıl', alt: 'ya da aylık 20,24$ (24,99$ yerine)', reg: 'Dünya', regW: 1, cta: 'Kurumsal Planı İncele',
+  { id: 'corp', n: 'Kurumsal', cls: 'hl', price: '$242', old: '$299', off: '%19', per: ' / yıl', alt: 'ya da aylık $20,24 ($24,99 yerine)', reg: 'Dünya', regW: 1, cta: 'Kurumsal Planı İncele',
     f: [['Kapsam: dünyanın tamamı', 1], ['GKW ve GKW-ME yerli tahmin ürünleri (Avrupa, Orta Doğu, Kuzey Afrika)', 1], ['Tüm katmanlar: rüzgar, ani rüzgar, sıcaklık, yağmur, yeni kar, şimşek, fırtına, dalga', 1], ['Modeller: ECMWF IFS, NOAA GFS, DWD ICON', 1], ['Nokta serileri ve harita döşemeleri (PNG)', 1], ['Günlük 50.000 istek, dakikada 300 istek', 1], ['Ticari kullanım (atıfla)', 1], ['E-posta desteği (2 iş günü)', 1], ['9 km rüzgar ürünü ve ham GRIB2 erişimi', 0]] },
-  { id: 'biz', n: 'Business', cls: 'bz', price: '809$', old: '999$', off: '%19', per: ' / yıl', alt: 'ya da aylık 55,89$ (69$ yerine)', reg: 'Dünya', regW: 1, cta: 'Business Planı İncele',
+  { id: 'biz', n: 'Business', cls: 'bz', price: '$809', old: '$999', off: '%19', per: ' / yıl', alt: 'ya da aylık $55,89 ($69 yerine)', reg: 'Dünya', regW: 1, cta: 'Business Planı İncele',
     f: [['Kurumsal planın tüm özellikleri', 1], ['GKW ve GKW-ME yerli tahmin ürünleri (Avrupa, Orta Doğu, Kuzey Afrika)', 1], ['9 km yüksek çözünürlüklü rüzgar ürünü', 1], ['İşlenmiş ızgara ve ham GRIB2 dosyalarına erişim', 1], ['Günlük 500.000 istek, dakikada 3.000 istek', 1], ['Atıfsız (beyaz etiket) kullanım', 1], ['Birden fazla API anahtarı ve ekip yönetimi', 1], ['Öncelikli destek (1 iş günü), %99,5 hizmet düzeyi hedefi', 1]] }
 ];
 /* Nadir olay görselleri: Wikimedia Commons (Special:FilePath ile köprülenir). Bulunamayanlarda yer tutucu çizilir. */
@@ -7767,7 +7770,7 @@ function gkEco(v) {
   }
   if (!v) { p.classList.remove('on'); return; }
   const g = p.querySelector('.eg'); g.textContent = ''; for (const [k, n] of LIVE_MENU) { const b = document.createElement('button'); b.type = 'button'; b.className = 'eb' + (gkEcoOn(k) ? ' on' : ''); b.dataset.k = k; b.setAttribute('aria-pressed', gkEcoOn(k)); try { b.appendChild(gkLiveThumb(k)); } catch (_) {} b.appendChild(document.createTextNode(n)); g.appendChild(b); }
-  const sb = $('sidebar'); if (sb) p.style.setProperty('--ecoR', Math.round(innerWidth - sb.getBoundingClientRect().left) + 'px'); p.classList.add('on'); p.querySelector('.ex').focus({ preventScroll: true });
+  p.style.setProperty('--ecoR', innerWidth > 760 ? (parseInt(getComputedStyle(document.body).getPropertyValue('--dock')) || 0) + 'px' : '0px'); p.classList.add('on'); p.querySelector('.ex').focus({ preventScroll: true });
 }
 function gkLive(k) { if (k === 'eco') return gkEco(1); if (window.GKOPS && GKOPS.on && k !== 'op') GKOPS.toggle(); const m = k === 'op' ? window.GKOPS : k === 'quake' || k === 'virus' || k === 'jeo' ? window.GKHAZ : window.GKLIVE; if (m) m.toggle(k); else toast('Canlı harita yüklenemedi, sayfayı yenile.'); }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#sidebar [data-live]'); if (b) { e.preventDefault(); gkLive(b.dataset.live); } if (e.target.closest && e.target.closest('#ecoBtn')) { e.preventDefault(); gkEco(1); } });
@@ -7796,7 +7799,7 @@ function renderHomeV12() {
     <div class="msecT">Daha fazlası</div>
     <div class="mgrid">
     ${item('lang', 'globe', 'Dil', (LANGS.find(l => l.k === settings.lang) || LANGS[0]).n + ' · 36 dil')}
-    ${item('subs', 'crown', 'GakPremium', 'Planını yükselt')}
+    ${item('subs', 'crown', 'GakMaps planları', 'Planını seç')}
     ${item('notify', 'bell', 'Bildirim Al', 'Yağış yaklaşınca haber ver')}
     ${item('palette', 'palette', 'Renk Palet Ayarları', 'Katman renklerini düzenle')}
     ${item('help', 'help', 'Yardım ve İpuçları', 'Nasıl kullanılır')}
@@ -7819,7 +7822,7 @@ function renderHomeV12() {
 const QUICK_SHORT = { gust: 'Ani Rüzgâr', feels: 'Hissedilen', pressure: 'Basınç', t850: '850 hPa', ptype: 'Yağış Türü', pm: 'Partikül', aqi: 'Hava Kalitesi', ozone: 'Ozon', sst: 'Deniz Sıcaklığı', swell: 'Ölü Dalga', shear: 'Rüzgâr Makası' };
 /* v29: yeni ek katmanlar verisi yayınlanana kadar menüde gösterilmez (boş harita açılmasın). */
 var AUX_NEW = new Set(['dew', 'rh', 'cloud', 'cape', 'swellp', 'tprec', 'tsnow']);
-function layerReady(k) { if (!AUX_NEW.has(k)) return true; const L = AUXL[k]; return !!(L && AUX.man && AUX.man.fields && AUX.man.fields[auxLayerField(L)]); }
+function layerReady(k) { if (!AUX_NEW.has(k)) return true; if (HDV.man && HD_F[k] && HDV.man.fields[HD_F[k]]) return true; const L = AUXL[k]; return !!(L && AUX.man && AUX.man.fields && AUX.man.fields[auxLayerField(L)]); }
 function buildQuickTiles() {                                                  // v16: hızlı katmanlar gerçek önizleme resimli karolar (menüyü taşırmaz: ızgara, sığmazsa kısaltır)
   const box = document.getElementById('qlayers'); if (!box) return;
   box.textContent = '';
@@ -7962,7 +7965,7 @@ function renderWeatherHub() {
   <div class="msecT">Uzun vadeli sayfalar</div>
   <div class="mgrp">
     ${fcLink('15-gunluk-hava-durumu/', 'sun', '15 Günlük Hava Tahmini', 'Şehir, ilçe, köy seç; simgeler ve animasyonlu arka plan')}
-    ${fcLink('30-gunluk-hava-durumu/', 'crown', '30 Günlük Hava Tahmini', 'Premium: 15 gün tahmin + 15 gün iklim normali', 'pr')}
+    ${fcLink('30-gunluk-hava-durumu/', 'crown', '30 Günlük Hava Tahmini', '15 gün tahmin ve 16-30. gün görünümü', 'pr')}
     ${fcLink('gelecek-sene-ortalamalari/', 'globe', 'Gelecek Sene Ortalamaları', 'Aylık sıcaklık ve yağış projeksiyonu')}
     ${fcLink('iklim-nedir/', 'help', 'İklim Nedir?', 'İklim ile hava durumu farkı, iklim tipleri')}
   </div>`;
@@ -8108,6 +8111,7 @@ const toHex = c => '#' + c.map(v => clamp(Math.round(v), 0, 255).toString(16).pa
 const fromHex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 (function applySavedPalettes() {
   const P = settings.palettes; if (!P || typeof P !== 'object') return;
+  if (settings.palV !== 2) { settings.palV = 2; settings.paletEski = settings.paletEski || {}; for (const k of ['wind', 'gust', 'shear']) if (P[k]) { settings.paletEski[k] = P[k]; delete P[k]; } saveSettings(); }
   for (const k of Object.keys(P)) {
     const r = P[k];
     if (RASTER_RAMPS[k] && Array.isArray(r) && r.length >= 2 && r.every(s => Array.isArray(s) && s.length === 4 && s.every(Number.isFinite))) RASTER_RAMPS[k] = r.map(s => s.slice()).sort((a, b) => a[0] - b[0]);
@@ -8323,7 +8327,7 @@ const AQI_CATS = [[50, 'İyi'], [100, 'Orta'], [150, 'Hassas gruplar için sağl
 const T850_RAMP = [[-40,238,168,205],[-36,206,104,170],[-32,138,52,128],[-28,82,18,106],[-24,120,22,142],[-20,178,34,172],[-16,214,112,224],[-12,150,104,214],[-8,70,56,178],[-5,42,58,170],[-2,62,126,238],[1,110,206,246],[4,92,214,190],[7,52,188,112],[10,40,156,66],[13,112,198,50],[16,226,224,44],[19,248,178,40],[22,244,112,38],[25,232,52,42],[28,170,24,40],[31,104,18,34],[34,64,20,38],[37,62,56,66],[41,142,138,146],[48,206,206,214]];
 const AUXL = {
   /* v29: yeni katmanlar */
-  dew: { mode: 8, f: ['dew'], title: 'Çiy noktası', q: 'temp', st: { min: -40, max: 35 }, ramp: RASTER_RAMPS.temp, al: () => .84, ticks: [-30, -20, -10, 0, 10, 20, 30], fade: 'temp',
+  dew: { mode: 8, f: ['dew'], title: 'Çiy noktası', q: 'temp', st: { min: -40, max: 35 }, ramp: RASTER_RAMPS.temp, al: () => .95, ticks: [-30, -20, -10, 0, 10, 20, 30], fade: 'temp',
     note: 'Havanın doyması için inmesi gereken sıcaklık. Sıcaklığa yakınsa nem yüksek, sis ve çiy olasılığı artar.' },
   rh: { mode: 8, f: ['rh'], title: 'Bağıl nem', q: 'pct', st: { min: 0, max: 100 },
     ramp: [[0, 150, 100, 50], [30, 210, 170, 90], [50, 228, 214, 140], [65, 150, 205, 150], [80, 70, 160, 205], [92, 50, 100, 200], [100, 70, 50, 170]],
@@ -8352,18 +8356,18 @@ const AUXL = {
   z850: { mode: 8, f: ['z850'], title: '850 hPa jeopotansiyel yükseklik', q: 'dam', st: { min: 110, max: 165 },
     ramp: [[110, 90, 40, 140], [125, 60, 90, 200], [137, 70, 170, 200], [145, 170, 215, 120], [152, 245, 200, 70], [158, 235, 120, 60], [165, 200, 50, 70]],
     al: () => .8, ticks: [120, 130, 140, 150, 160], note: '850 hPa basınç yüzeyinin yüksekliği (dekametre). Düşük değerler soğuk alçak basınç, yüksek değerler sıcak yüksek basınç alanıdır.' },
-  t850: { mode: 8, f: ['t850'], isoFrom: 'msl', bg: 1, title: '850 hPa sıcaklık ve basınç', q: 'temp', st: { min: -40, max: 40 }, ramp: T850_RAMP, al: () => .84, ticks: [-30, -20, -10, 0, 10, 20, 30], fade: 'temp',
+  t850: { mode: 8, f: ['t850'], isoFrom: 'msl', bg: 1, title: '850 hPa sıcaklık ve basınç', q: 'temp', st: { min: -40, max: 40 }, ramp: T850_RAMP, al: () => .95, ticks: [-30, -20, -10, 0, 10, 20, 30], fade: 'temp',
     note: 'Renkler 850 hPa sıcaklığı; beyaz çizgiler yer seviyesi basıncı (4 hPa)' },
   pressure: { mode: 8, f: ['msl'], title: 'Deniz seviyesi basıncı', q: 'press', st: { min: 940, max: 1060 },
     ramp: [[940, 80, 20, 120], [975, 140, 60, 190], [995, 170, 150, 225], [1008, 215, 215, 235], [1013, 236, 236, 236], [1020, 200, 230, 200], [1030, 120, 200, 150], [1045, 40, 140, 110], [1060, 10, 80, 70]],
     al: () => .72, ticks: [960, 980, 1000, 1013, 1025, 1040], iso: true, bg: 1, note: 'Beyaz çizgiler 4 hPa aralıklı izobarlardır; H yüksek, L alçak basınç merkezidir.' },
-  shear: { mode: 8, f: ['shear'], title: 'Rüzgâr makası', q: 'wind', mul: 3.6, st: { min: 0, max: 150 },
-    ramp: [[0, 40, 60, 150], [15, 40, 170, 190], [30, 100, 200, 90], [50, 250, 210, 50], [75, 240, 110, 50], [100, 225, 50, 80], [140, 150, 40, 170]],
-    al: () => .8, ticks: [0, 15, 30, 50, 75, 100, 140], note: '10 m ile 500 hPa (yaklaşık 5,5 km) rüzgârı arasındaki vektörel fark. Yüksek makas, fırtına ve kasırga gelişimini bozar ya da organize eder.' },
+  shear: { mode: 8, f: ['shear'], title: 'Rüzgâr makası', q: 'wind', mul: 3.6, st: { min: 0, max: 280, sqrt: true },
+    ramp: [[0,84,98,182],[4,54,108,178],[11,58,150,176],[18,56,156,130],[26,70,172,80],[34,92,180,58],[42,190,178,66],[50,206,150,58],[58,206,120,76],[66,190,72,82],[74,186,70,134],[82,142,76,160],[90,108,92,180],[97,66,110,162],[104,86,156,164],[118,96,104,176],[130,132,66,176],[150,186,146,206],[166,238,220,220],[184,226,218,132],[230,212,206,116],[280,214,208,112]],
+    al: () => .97, ticks: [0, 15, 30, 50, 75, 100, 140, 200], note: '10 m ile 500 hPa (yaklaşık 5,5 km) rüzgârı arasındaki vektörel fark. Yüksek makas, fırtına ve kasırga gelişimini bozar ya da organize eder.' },
   sst: { mode: 8, f: ['sst'], title: 'Deniz suyu sıcaklığı', q: 'temp', st: { min: -2, max: 34 }, mask: 'sea',
     ramp: [[-2, 70, 40, 150], [0, 60, 70, 200], [6, 40, 130, 230], [12, 40, 190, 220], [17, 70, 210, 150], [20, 170, 225, 70], [23, 250, 215, 50], [25, 252, 175, 42], [27, 247, 130, 36], [29.5, 240, 85, 38], [32, 222, 50, 56], [34, 180, 30, 70]],
     al: () => .88, ticks: [0, 6, 12, 18, 24, 30], fade: 'wave', note: 'Deniz yüzey sıcaklığı (günlük). Kara üzerinde gösterilmez.' },
-  feels: { mode: 8, f: ['fdelta'], derive: 'feels', title: 'Hissedilen sıcaklık', q: 'temp', st: { min: -40, max: 50 }, ramp: RASTER_RAMPS.temp, al: () => .84, ticks: [-30, -20, -10, 0, 10, 20, 30, 40], fade: 'temp',
+  feels: { mode: 8, f: ['fdelta'], derive: 'feels', title: 'Hissedilen sıcaklık', q: 'temp', st: { min: -40, max: 50 }, ramp: RASTER_RAMPS.temp, al: () => .95, ticks: [-30, -20, -10, 0, 10, 20, 30, 40], fade: 'temp',
     note: 'Soğukta rüzgâr etkisi (rüzgâr üşütmesi), sıcakta nem etkisi (ısı indeksi) hesaba katılır.' },
   swell: { mode: 8, f: ['swth'], title: 'Ölü dalga yüksekliği', q: 'wave', st: { min: 0, max: 10, sqrt: true }, mask: 'sea', ramp: RASTER_RAMPS.wave, al: v => clamp(.55 + v / 8 * .35, .5, .92), ticks: [0, .5, 1, 2, 3.5, 6, 9], fade: 'wave',
     note: 'Uzak fırtınalardan gelen, yerel rüzgârla oluşmayan dalga (toplam ölü dalga).' },
@@ -8508,6 +8512,7 @@ async function sea2Build(layer, ms) {
 async function auxBuild(layer, ms) {
   if (AUXL[layer].load) return sea2Build(layer, ms);
   const L = AUXL[layer], man = await auxFetchManifest();
+  try { const h = await hdBuild(layer, ms); if (h) return h; } catch (e) { console.warn('9 km katman:', e && e.message || e); }
   if (!man) throw new Error('nodata');
   const keys = L.sub ? [auxLayerField(L)] : L.f;
   for (const k of keys) if (!man.fields[k]) throw new Error('nofield:' + k);
@@ -8626,6 +8631,62 @@ function auxPrepare(force) {
     auxStatus(AUX.err, m !== 'nodense');
     if (m === 'nodense') { /* ızgara gelince applyGribItem yeniden dener */ }
   }).then(() => { if (AUX.want === sig) AUX.want = ''; });
+}
+/* ================= 9 km ek katmanlar (hd-data dalı) =================
+   Adım başına ayrı dosya: yalnız ekrandaki saat iner. uint8 kod + MED kestirimi (9 km rüzgârla aynı çözücü). */
+const HDV = { url: 'https://raw.githubusercontent.com/blucochin-sys/gakmaps-data/hd-data/', man: null, mp: null, at: 0, files: new Map(), pend: new Map() };
+const HD_F = { cloud: 'tcc', dew: 'dew', rh: 'rh', cape: 'cape', ptype: 'ptype', feels: 'feels', sst: 'sst', tprec: 'tp', tsnow: 'sf', t850: 't850', shear: 'shear', fog: 'vis', ozone: 'ozone', swell: 'swth', swell1: 'sw1h', swell2: 'sw2h', swellp: 'sw1p' };
+const hdKeys = layer => layer === 'aqi' ? ['pm25', 'pm10'] : layer === 'pm' ? [settings.pmSub === 'pm10' ? 'pm10' : 'pm25'] : HD_F[layer] ? [HD_F[layer]] : null;
+function hdManifest() {
+  if (HDV.mp && Date.now() - HDV.at < (HDV.man ? 18e5 : 6e4)) return HDV.mp;
+  HDV.at = Date.now();
+  return HDV.mp = gribFetchJson(HDV.url + 'manifest.json?t=' + Math.floor(Date.now() / 6e5), { timeout: 15000 }).then(m => (HDV.man = m && m.fields ? m : null)).catch(() => HDV.man);
+}
+async function hdFile(f, step) {
+  const rel = f.steps[String(step)], ck = rel + '|' + (f.gen || f.run), hit = HDV.files.get(ck);
+  if (hit) { HDV.files.delete(ck); HDV.files.set(ck, hit); return hit; }
+  if (HDV.pend.has(ck)) return HDV.pend.get(ck);
+  const job = (async () => {
+    let u8 = new Uint8Array(await gribFetchJson(HDV.url + rel + '?r=' + encodeURIComponent(f.gen || f.run), { buf: true, timeout: 90000 }));
+    if (u8[0] === 0x1f && u8[1] === 0x8b) u8 = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    if (u8.length !== f.rows * f.cols) throw new Error('9 km boyut');
+    const d = hrUnpredict(u8, f.rows, f.cols);
+    HDV.files.set(ck, d); while (HDV.files.size > 6) HDV.files.delete(HDV.files.keys().next().value);
+    return d;
+  })();
+  HDV.pend.set(ck, job);
+  try { return await job; } finally { HDV.pend.delete(ck); }
+}
+/* Küçük bellekli cihazda 9 km ızgara 18 km'ye seyreltilir; diğerlerinde tam çözünürlük. */
+async function hdField(key, ms, near) {
+  const f = HDV.man && HDV.man.fields[key]; if (!f) throw new Error('nohd');
+  const st = Object.keys(f.steps).map(Number).sort((a, b) => a - b), b = auxBracket({ run: f.run, steps: st }, ms);
+  if (!b || b.off > 9) throw new Error('hd zaman');
+  const A = await hdFile(f, st[b.i0]), B = b.i1 !== b.i0 && b.w > .004 ? await hdFile(f, st[b.i1]) : null;
+  const val = new Float32Array(256); for (let i = 0; i < 255; i++) val[i] = f.sq ? (i * f.scale) * (i * f.scale) : f.off + i * f.scale; val[255] = NaN;
+  const d = f.cols > 3000 && ((navigator.deviceMemory && navigator.deviceMemory <= 3) || innerWidth < 760) ? 2 : 1, R = (f.rows - 1) / d + 1, C = f.cols / d, o = new Float32Array(R * (C + 1)), w = b.w, w0 = 1 - w;
+  for (let r = 0; r < R; r++) {
+    const a0 = r * d * f.cols, q = r * (C + 1);
+    if (!B) for (let c = 0; c < C; c++) o[q + c] = val[A[a0 + c * d]];
+    else if (near) { const S = w < .5 ? A : B; for (let c = 0; c < C; c++) o[q + c] = val[S[a0 + c * d]]; }
+    else for (let c = 0; c < C; c++) { const x = val[A[a0 + c * d]], y = val[B[a0 + c * d]]; o[q + c] = x === x && y === y ? x * w0 + y * w : NaN; }
+    o[q + C] = o[q];
+  }
+  try { const nx = st[b.i1 + 1]; if (nx != null && !(navigator.connection && navigator.connection.saveData)) setTimeout(() => hdFile(f, nx).catch(() => {}), 900); } catch (_) {}
+  return { arr: o, rows: R, cols: C + 1, g: f.grid * d, f, off: b.off };
+}
+async function hdBuild(layer, ms) {
+  const keys = hdKeys(layer); if (!keys || typeof DecompressionStream !== 'function') return null;
+  await hdManifest(); if (!HDV.man || !keys.every(k => HDV.man.fields[k])) return null;
+  const L = AUXL[layer], H = [];
+  for (const k of keys) H.push(await hdField(k, ms, !!L.near));
+  const h = H[0]; let v = h.arr;
+  if (layer === 'aqi') { const p = H[1].arr; for (let i = 0; i < v.length; i++) { const x = aqiOf(v[i], AQI_BP25), y = aqiOf(p[i], AQI_BP10); v[i] = x === x && y === y ? Math.max(x, y) : x === x ? x : y; } }
+  if (L.mul) for (let i = 0; i < v.length; i++) v[i] *= L.mul;
+  if (L.mask === 'sea') dilateNaN(v, h.rows, h.cols, h.g < .15 ? 10 : h.g < .3 ? 14 : 8, true);
+  const res = { grid: { key: 'hd|' + layer + '|' + Math.round(ms / 6e4) + '|' + keys.join('+'), typed: { [layer]: v }, rows: h.rows, cols: h.cols, spec: { latStep: h.g, lonStep: h.g }, minLat: -90, minLon: -180, wrapLon: true, global: true, glVer: 0 }, f: h.f, off: h.off };
+  if (L.isoFrom && AUX.man && AUX.man.fields[L.isoFrom]) { try { const im = await auxFieldAt(L.isoFrom, ms, false); res.iso = { vals: im.arr, rows: im.f.rows, cols: im.f.cols, g: im.f.grid }; } catch (_) {} }
+  return res;
 }
 function auxInfoText() {
   const L = AUXL[state.layer]; if (!L) return '';
@@ -8882,24 +8943,24 @@ function gkProfile() {
     <div id="pfC" style="display:flex;gap:8px;margin-bottom:18px">${['#2d6cdf', '#1fa97a', '#e0842c', '#c0392b', '#8e44ad', '#16a2c4'].map(c => `<button data-c="${c}" style="width:34px;height:34px;border-radius:50%;border:2px solid ${P.color === c ? '#fff' : 'transparent'};background:${c}"></button>`).join('')}</div>
     <button id="pfS" style="width:100%;padding:12px;border-radius:999px;border:0;background:#fff;color:#0e1829;font-weight:800;font-size:14px">Kaydet</button></div>`;
   document.body.appendChild(bg);
-  const need = () => { if (!prem && !window.__gkOwn) { toast('Bu özellik Premium ile açılır.', 3000); try { openGakPremium(); } catch (_) {} return true; } return false; };
+  const need = () => { if (!prem && !window.__gkOwn) { toast('Bu özellik GakMaps Pro ile açılır.', 3000); try { openGakPremium(); } catch (_) {} return true; } return false; };
   bg.querySelector('#pfX').onclick = () => bg.remove();
   bg.addEventListener('mousedown', e => { if (e.target === bg) bg.remove(); });
   bg.querySelectorAll('#pfC button').forEach(b => b.onclick = () => { if (need()) return; P.color = b.dataset.c; bg.querySelector('#pfAv').style.backgroundColor = P.color; bg.querySelectorAll('#pfC button').forEach(x => x.style.borderColor = x === b ? '#fff' : 'transparent'); });
   bg.querySelector('#pfF').onchange = e => { if (need()) { e.target.value = ''; return; } const f = e.target.files[0]; if (!f) return; const im = new Image(), u = URL.createObjectURL(f); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d'), m = Math.min(im.width, im.height); x.drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 160, 160); P.img = c.toDataURL('image/jpeg', .85); bg.querySelector('#pfAv').style.backgroundImage = 'url(' + P.img + ')'; URL.revokeObjectURL(u); }; im.src = u; };
-  bg.querySelector('#pfS').onclick = () => { P.name = bg.querySelector('#pfN').value.trim().slice(0, 24); saveSettings(); try { const b = document.getElementById('gkLogin'); if (b && P.name) b.textContent = P.name; } catch (_) {} bg.remove(); toast('Profil kaydedildi.', 2200); };
+  bg.querySelector('#pfS').onclick = () => { P.name = bg.querySelector('#pfN').value.trim().slice(0, 24); saveSettings(); try { gkHesapCiz(); } catch (_) {} bg.remove(); toast('Profil kaydedildi.', 2200); };
 }
-async function gkCapture(maxW) {
+async function gkCapture(maxW, sade) {
   const snaps = new Map();
   await Promise.all((GLB.maps || []).map(m => new Promise(res => { const to = setTimeout(res, 1500); m.once('render', () => { try { const c0 = m.getCanvas(), t = document.createElement('canvas'); t.width = c0.width; t.height = c0.height; t.getContext('2d').drawImage(c0, 0, 0); snaps.set(c0, t); } catch (_) {} clearTimeout(to); res(); }); try { m.triggerRepaint(); } catch (_) { res(); } })));
   const root = document.getElementById('map'), R = root.getBoundingClientRect(), k = maxW ? Math.min(1, maxW / R.width) : 1, dpr = Math.min(window.devicePixelRatio || 1, 2) * k;
   const cv = document.createElement('canvas'); cv.width = Math.round(R.width * dpr); cv.height = Math.round(R.height * dpr);
   const c = cv.getContext('2d'); c.fillStyle = '#1b2027'; c.fillRect(0, 0, cv.width, cv.height);
   for (const q of [...document.querySelectorAll('#glbase canvas'), ...[...document.querySelectorAll('#map canvas')].filter(x => !x.closest('#glbase, #glover')), ...document.querySelectorAll('#glover canvas')]) { try { const r = q.getBoundingClientRect(); if (r.width > 4) c.drawImage(snaps.get(q) || q, (r.left - R.left) * dpr, (r.top - R.top) * dpr, r.width * dpr, r.height * dpr); } catch (_) {} }
-  c.font = '700 ' + Math.round(16 * dpr) + 'px system-ui'; c.fillStyle = 'rgba(255,255,255,.85)'; c.fillText('GakMaps', 14 * dpr, 26 * dpr);
+  if (!sade && window.gkImza) try { gkImza(cv, dpr); } catch (_) {}
   return cv;
 }
-function gkPlusOk() { if ((settings.premiumUntil || 0) > Date.now() || window.__gkOwn) return true; toast('Bu özellik Premium ile ya da Ownius hesabıyla giriş yapınca açılır.', 3600); try { openGakPremium(); } catch (_) {} return false; }
+function gkPlusOk() { if ((settings.premiumUntil || 0) > Date.now() || window.__gkOwn) return true; toast('Bu özellik GakMaps Pro ile ya da Ownius hesabıyla giriş yapınca açılır.', 3600); try { openGakPremium(); } catch (_) {} return false; }
 async function gkShot() {
   try {
     if (!gkPlusOk()) return;
@@ -8965,7 +9026,7 @@ function gkAnimOpen() {
   q('anGo').onclick = async () => {
     if (gkAnimBusy) return;
     const sn = +q('anD').value, ger = sn > 60 ? 3 : sn >= 60 || spd === 0.3 || spd === 0.5 || spd === 128 ? 2 : 0;
-    if (premiumLevel() < ger) { const t = ger === 3 ? '60 sn üstü süre Premium Extra ile açılır.' : '0.3x, 0.5x, 128x hızı ve 60 sn süre Premium Plus ile açılır.'; msg(t); toast(t, 3600); try { openGakPremium(); } catch (_) {} return; }
+    if (premiumLevel() < ger) { const t = ger === 3 ? '60 sn üstü süre GakMaps Ultra ile açılır.' : '0.3x, 0.5x, 128x hızı ve 60 sn süre GakMaps Premium ile açılır.'; msg(t); toast(t, 3600); try { openGakPremium(); } catch (_) {} return; }
     gkAnimBusy = true; q('anGo').disabled = true;
     try { const blob = await gkAnimRun(rect, +q('anD').value, spd, msg); if (blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'gakmaps-animasyon-' + Date.now() + (blob.type.indexOf('mp4') >= 0 ? '.mp4' : '.webm'); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); msg('Video indirildi.'); } else msg('Video oluşturulamadı.'); }
     catch (e) { console.warn(e); msg('Video oluşturulamadı.'); }
@@ -9244,13 +9305,13 @@ function v14cAct(act, el) {
     case 'placegps': placeGps(); return true;
     case 'placego': { const f = getFavs()[+el.dataset.i]; if (f) { if (isMobileV()) closeMenu(); goView(f.lat, f.lon, 11, 'manual'); placeOpen(f); } return true; }
     case 'placeimg': {
-      if (!premiumActive()) { toast('Resimli işaret bir Premium özelliğidir.'); menuShow('subs'); return true; }
+      if (!premiumActive()) { toast('Resimli işaret GakMaps Pro ile açılır.'); menuShow('subs'); return true; }
       PLACE_IMG_I = +el.dataset.i; const fi = $('placeFile'); if (fi) { fi.value = ''; fi.click(); } return true;
     }
     case 'placeimgdel': placeSetImg(+el.dataset.i, null); return true;
     case 'togplace': settings.placeShow = settings.placeShow === false; saveSettings(); placesRender(); if (menuView === 'places') renderPlacesView(); else refreshSettingsView(); return true;
     case 'togplaceimg':
-      if (!premiumActive()) { toast('Resimli işaret bir Premium özelliğidir.'); menuShow('subs'); return true; }
+      if (!premiumActive()) { toast('Resimli işaret GakMaps Pro ile açılır.'); menuShow('subs'); return true; }
       settings.placeImg = settings.placeImg !== true; saveSettings(); placesRender(); if (menuView === 'places') renderPlacesView(); else refreshSettingsView(); return true;
     case 'premtrial':
       if (premiumStartTrial()) { toast(`Premium denemen başladı: ${PREM_TRIAL_DAYS} gün.`, 3600); placesRender(); } else toast('Deneme süresi daha önce kullanıldı.');
@@ -9276,13 +9337,13 @@ const QUICK_LAYERS = [['wind', 'Rüzgâr'], ['gust', 'Ani Rüzgâr'], ['rain', '
   ['ozone', 'Ozon Tabakası'], ['sst', 'Deniz Suyu Sıcaklığı'], ['swell', 'Ölü Dalga'], ['shear', 'Rüzgâr Makası'], ['radar', 'Radar'], ['rh', 'Bağıl Nem'], ['cloud', 'Bulut Örtüsü'], ['dew', 'Çiy Noktası'], ['swellp', 'Dalga Periyodu'], ['cape', 'Konvektif Enerji'], ['tprec', 'Toplam Yağış'], ['tsnow', 'Toplam Kar']];
 function notifyPlaces() { const a = getFavs(); return a.filter(f => f.kind).concat(a.filter(f => !f.kind)).slice(0, 10); }
 /* Simgeler: Lucide (ISC). Fiyatlar vergiler dahil Türk lirası; Creem ürünleri aynı tutarın dolar karşılığı ve vergi dahil tanımlanır. */
-const GP_IC = { 'image': '<rect width="18" height="18" x="3" y="3" rx="2" ry="2" /> <circle cx="9" cy="9" r="2" /> <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />', 'map-pin': '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" /> <circle cx="12" cy="10" r="3" />', 'circle-user-round': '<path d="M17.925 20.056a6 6 0 0 0-11.851.001" /> <circle cx="12" cy="11" r="4" /> <circle cx="12" cy="12" r="10" />', 'download': '<path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" />', 'monitor-smartphone': '<path d="M10 14v4" /> <path d="M18 5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h7" /> <path d="M7 18h4" /> <rect x="15" y="9" width="7" height="12" rx="2" />', 'gauge': '<path d="m12 14 4-4" /> <path d="M3.34 19a10 10 0 1 1 17.32 0" />', 'film': '<rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M7 3v18" /> <path d="M3 7.5h4" /> <path d="M3 12h18" /> <path d="M3 16.5h4" /> <path d="M17 3v18" /> <path d="M17 7.5h4" /> <path d="M17 16.5h4" />', 'headset': '<path d="M3 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm0 0a9 9 0 1 1 18 0m0 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z" /> <path d="M21 16v2a4 4 0 0 1-4 4h-5" />', 'clapperboard': '<path d="m12.296 3.464 3.02 3.956" /> <path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z" /> <path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /> <path d="m6.18 5.276 3.1 3.899" />', 'images': '<path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16" /> <path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2" /> <circle cx="13" cy="7" r="1" fill="currentColor" /> <rect x="8" y="2" width="14" height="14" rx="2" />', 'crown': '<path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" /> <path d="M5 21h14" />' };
+const GP_IC = { 'calendar-days': '<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/>', 'chart': '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/>', 'image': '<rect width="18" height="18" x="3" y="3" rx="2" ry="2" /> <circle cx="9" cy="9" r="2" /> <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />', 'map-pin': '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" /> <circle cx="12" cy="10" r="3" />', 'circle-user-round': '<path d="M17.925 20.056a6 6 0 0 0-11.851.001" /> <circle cx="12" cy="11" r="4" /> <circle cx="12" cy="12" r="10" />', 'download': '<path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" />', 'monitor-smartphone': '<path d="M10 14v4" /> <path d="M18 5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h7" /> <path d="M7 18h4" /> <rect x="15" y="9" width="7" height="12" rx="2" />', 'gauge': '<path d="m12 14 4-4" /> <path d="M3.34 19a10 10 0 1 1 17.32 0" />', 'film': '<rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M7 3v18" /> <path d="M3 7.5h4" /> <path d="M3 12h18" /> <path d="M3 16.5h4" /> <path d="M17 3v18" /> <path d="M17 7.5h4" /> <path d="M17 16.5h4" />', 'headset': '<path d="M3 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm0 0a9 9 0 1 1 18 0m0 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z" /> <path d="M21 16v2a4 4 0 0 1-4 4h-5" />', 'clapperboard': '<path d="m12.296 3.464 3.02 3.956" /> <path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z" /> <path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /> <path d="m6.18 5.276 3.1 3.899" />', 'images': '<path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16" /> <path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2" /> <circle cx="13" cy="7" r="1" fill="currentColor" /> <rect x="8" y="2" width="14" height="14" rx="2" />', 'crown': '<path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" /> <path d="M5 21h14" />' };
 const GP = [
-  { k: 'premium', n: 'Premium', b: 'Premium Al', p: { m: 59.99, y: 719.88, t: 1439.76 }, on: 'Başlangıç planı:', bg: 'Kişisel', ba: 'Haritayı kendine göre düzenle',
-    f: [['Harita', [['image', 'İkon yerine kendi resmin'], ['map-pin', 'Resimli yer işaretleri']]], ['Profil ve çıktı', [['circle-user-round', 'Profil fotoğrafı ve profil rengi'], ['download', 'PNG olarak Çıktı Al'], ['monitor-smartphone', 'Girdiğin her cihazda açık']]]] },
-  { k: 'plus', n: 'Premium Plus', b: 'Premium Plus Al', tag: 'Önerilen', p: { m: 89.99, y: 1079.88, t: 2159.76 }, on: 'Premium içindeki her şey ve:', bg: '60 sn', ba: 'Animasyon videosu süresi',
+  { k: 'premium', n: 'GakMaps Pro', b: 'Pro Al', p: { m: 59.99, y: 719.88, t: 1439.76 }, on: 'Başlangıç planı:', bg: '30 gün', ba: 'Tahmin ve olasılık süresi',
+    f: [['Tahmin', [['calendar-days', '16-30. gün hava durumu'], ['chart', '30 güne kadar olasılık analizi']]], ['Harita', [['image', 'İkon yerine kendi resmin'], ['map-pin', 'Resimli yer işaretleri']]], ['Profil ve çıktı', [['circle-user-round', 'Profil fotoğrafı ve profil rengi'], ['download', 'PNG olarak Çıktı Al'], ['monitor-smartphone', 'Girdiğin her cihazda açık']]]] },
+  { k: 'plus', n: 'GakMaps Premium', b: 'Premium Al', tag: 'Önerilen', p: { m: 89.99, y: 1079.88, t: 2159.76 }, on: 'Pro içindeki her şey ve:', bg: '60 sn', ba: 'Animasyon videosu süresi',
     f: [['Animasyon', [['gauge', '0,3x, 0,5x ve 128x hız'], ['film', '1280 piksele kadar video']]], ['Destek', [['headset', 'Öncelikli destek']]]] },
-  { k: 'extra', n: 'Premium Extra', b: 'Premium Extra Al', p: { m: 173.99, y: 2087.88, t: 4175.76 }, on: 'Premium Plus içindeki her şey ve:', bg: '120 sn', ba: 'Animasyon videosu süresi',
+  { k: 'extra', n: 'GakMaps Ultra', b: 'Ultra Al', p: { m: 173.99, y: 2087.88, t: 4175.76 }, on: 'Premium içindeki her şey ve:', bg: '120 sn', ba: 'Animasyon videosu süresi',
     f: [['Animasyon', [['clapperboard', '1920 piksele kadar video'], ['images', '24 adımlı, 1080 piksele kadar GIF']]], ['Destek', [['crown', 'En yüksek öncelikli destek']]]] }
 ];
 let gpPer = 'm';
@@ -9935,7 +9996,7 @@ function evPlanHtml() {
     return '<div class="aplan ' + p.cls + '"><span class="reg' + (p.regW ? ' w' : '') + '">' + evE(p.reg).toUpperCase() + '</span><h4>' + p.n + '</h4>' +
       (p.off ? '<span class="aoff">' + p.off + ' indirim</span>' : '') + '<div class="pp">' + (p.old ? '<s class="old">' + p.old + '</s> ' : '') + p.price + '<small>' + (p.per || '') + '</small></div><div class="alt">' + evE(p.alt) + '</div><ul>' +
       p.f.map(f => '<li' + (f[1] ? '' : ' class="no"') + '>' + evE(f[0]) + '</li>').join('') + '</ul>' +
-      '<button class="cta" data-evtoast="API erişimi yakında açılacak.">' + p.cta + '</button></div>';
+      '<a class="cta" href="mailto:iletisim@gakweather.online?subject=' + encodeURIComponent('GakMaps API ' + p.n + ' başvurusu') + '">' + (p.old ? 'Teklif iste' : 'Erişim iste') + '</a></div>';
   }).join('') + '</div><div class="apinote">Ücretsiz plan yalnızca Türkiye ve Orta Doğu bölgesini kapsar; Kurumsal ve Business planları dünyanın tamamını kapsar. API erişimi hazırlık aşamasındadır, limitler ve özellikler yayın öncesinde değişebilir.</div>';
 }
 function evTabDiger() {
@@ -10037,6 +10098,7 @@ boot();
 try { notifySchedule(); notifySync('init'); } catch (e) { console.warn(e); }
 
 </script>
+<link rel="stylesheet" href="assets/gk-ui.css?v=1"><script src="assets/gk-ikon.js?v=1" defer></script><script src="assets/gk-ui.js?v=1" defer></script><script src="assets/gk-tam.js?v=1" defer></script>
 <script src="assets/scen.js" defer></script>
 <script src="assets/gkstrat.js" defer></script><script src="assets/gklive.js" defer></script><script src="assets/gkhaz.js" defer></script><script src="assets/gkkitos.js" defer></script><script src="assets/gkops.js" defer></script><script src="assets/gkuyari.js" defer></script>
 <script>if ('serviceWorker' in navigator && /(^|\.)gakmap\.online$/.test(location.hostname)) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
@@ -10060,7 +10122,7 @@ function loadSb(w){ w=w||acct; const fin=()=>{ if(!CL[w]) CL[w]=window.supabase.
  if(window.supabase) return Promise.resolve(fin()); if(!loading) loading=new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'; s.onload=res; s.onerror=()=>rej(new Error('Bağlantı kurulamadı')); document.head.appendChild(s); }); return loading.then(fin); }
 async function findUser(){ for(const w of ['gak','own']){ try{ await loadSb(w); const r=await CL[w].auth.getSession(); if(r.data&&r.data.session){ user=r.data.session.user; acct=w; return; } }catch(e){} } }
 function logoSrc(){ const i=document.querySelector('#brand img'); return i?i.src:''; }
-function btnLabel(){ window.__gkOwn=!!(user&&acct==='own'); const b=document.getElementById('gkLogin'); if(b) b.textContent=user?(user.email||'Hesap').split('@')[0]:'Giriş Yap / Hesap Oluştur'; }
+function btnLabel(){ window.__gkOwn=!!(user&&acct==='own'); window.gkUser=user; if(window.gkHesapCiz) return gkHesapCiz(); const b=document.getElementById('gkLogin'); if(b) b.textContent=user?(user.email||'Hesap').split('@')[0]:'Giriş Yap / Hesap Oluştur'; }
 function close(){ const e=document.getElementById('glBg'); if(e) e.remove(); }
 function msg(t,ok){ const m=document.getElementById('glMsg'); if(m){ m.textContent=t||''; m.className='msg'+(ok?' ok':''); } }
 const G='<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
