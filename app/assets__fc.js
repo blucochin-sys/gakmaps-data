@@ -303,6 +303,15 @@ function toast(m) { const t = $('#fcToast'); if (!t) return; t.textContent = m; 
 
 /* ---------------- sayfa durumu ve çizim ---------------- */
 let cur = null, sel = 0, selH = null, loadSeq = 0;
+/* Tahmin | Olasılık sekmeleri (Olasılık: assets/fc-ol.js) */
+let sekme = new URLSearchParams(location.search).get('sekme') === 'olasilik' ? 'ol' : 'th';
+function sekmeAc(k) {
+  sekme = k; const th = $('#fcTh'), ol = $('#fcOl'); if (!th || !ol) return;
+  th.hidden = k !== 'th'; ol.hidden = k !== 'ol'; document.body.classList.toggle('olsek', k === 'ol');
+  document.querySelectorAll('.fc-skm button').forEach(b => { const o = b.dataset.s === k; b.classList.toggle('on', o); b.setAttribute('aria-selected', o); });
+  try { const u = new URL(location.href); if (k === 'ol') u.searchParams.set('sekme', 'olasilik'); else u.searchParams.delete('sekme'); history.replaceState(null, '', u.pathname + u.search); } catch (_) { /* önemsiz */ }
+  if (k === 'ol' && ol._c !== cur) { ol._c = cur; import(new URL('fc-ol.js?v=1', import.meta.url).href).then(m => m.goster(ol, cur, { icon })).catch(e => { ol._c = null; console.warn(e); ol.innerHTML = '<div class="fc-err"><b>Olasılık açılamadı</b><span>Bağlantını kontrol edip yeniden dene.</span></div>'; }); }
+}
 const NIGHT_LBL = { auto: 'Otomatik', day: 'Gündüz', night: 'Gece' };
 function urlSync() { try { const u = new URL(location.href); u.searchParams.set('lat', place.lat.toFixed(3)); u.searchParams.set('lon', place.lon.toFixed(3)); u.searchParams.set('ad', place.name); history.replaceState(null, '', u.pathname + u.search); } catch (_) { /* önemsiz */ } }
 function premiumOn() { try { const s = JSON.parse(localStorage.getItem('gakmaps:settings-v7') || '{}'); return (+s.premiumUntil || 0) > Date.now(); } catch (_) { return false; } }
@@ -376,11 +385,12 @@ function render() {
     </li>`;
   }).join('');
     const nm = bgPref.night || 'auto', nL = nm === 'auto' ? 'Gece/gündüz: otomatik' : nm === 'day' ? 'Gündüz' : 'Gece';
-  const head = `<section class="fc-head"><div class="nm"><h2>${flag(c.place.cc)}${E(c.place.name)}</h2><p>${E(c.place.sub || '')}</p></div><div class="tg"><button type="button" id="fcNight" title="Gece / gündüz: otomatik, gündüz, gece">${nL}</button>${tour ? '<button type="button" id="fcGez">Şehirde Gez</button><button type="button" id="fcSen">Senaryo</button>' : ''}</div></section><div id="fcHrs"></div>`;
+  const head = `<section class="fc-head"><div class="nm"><h2>${flag(c.place.cc)}${E(c.place.name)}</h2><p>${E(c.place.sub || '')}</p></div><div class="tg"><button type="button" id="fcNight" title="Gece / gündüz: otomatik, gündüz, gece">${nL}</button>${tour ? '<button type="button" id="fcGez">Şehirde Gez</button><button type="button" id="fcSen">Senaryo</button>' : ''}</div></section><div class="fc-skm" role="tablist" style="display:flex;gap:4px;margin:0 0 14px;border-bottom:1px solid rgba(255,255,255,.25)">${[['th', 'Tahmin'], ['ol', 'Olasılık']].map(z => `<button type="button" role="tab" data-s="${z[0]}">${z[1]}</button>`).join('')}</div>`;
   const lockCard = locked ? `<div class="fc-lock"><b>16-30. günler Premium'a özel</b><span>İlk 15 gün modelden gelir ve herkese açıktır. 16-30. günler son 10 yılın aynı tarih normallerinden hesaplanır; tahmin değildir. Premium'u bu cihazda 7 gün ücretsiz deneyebilirsin (ödeme yok).</span><button type="button" id="fcTrial">7 gün ücretsiz dene</button></div>` : '';
-  root.innerHTML = head + `<ul class="fc-list" id="fcList">${list}</ul>${lockCard}
+  root.innerHTML = head + `<div id="fcTh"><div id="fcHrs"></div><ul class="fc-list" id="fcList">${list}</ul>${lockCard}
     <div id="fcDetail" class="fc-detail"></div>
-    <p class="fc-note">Modeller: ${E(mTxt)}${c.run ? ' · çalıştırma ' + E(String(c.run).replace('T', ' ').slice(0, 16)) + ' UTC' : ''}. Gün sınırları yaklaşık yerel saate göredir (UTC${c.tz >= 0 ? '+' : ''}${c.tz}). %'ler <b>gerçek bir olasılık değil</b>; modeller arası uyum ve vade uzadıkça azalan güvenin birleşimidir: yakın günlerde uç değerlere (düşük/yüksek) gider, uzak günlerde iklim ortalamasına yaklaşır.${c.cloudModel ? '' : ' Bulutluluk, modelde bulut alanı olmadığından gün içi sıcaklık farkından ve yağıştan kestirilir.'}</p>`;
+    <p class="fc-note">Modeller: ${E(mTxt)}${c.run ? ' · çalıştırma ' + E(String(c.run).replace('T', ' ').slice(0, 16)) + ' UTC' : ''}. Gün sınırları yaklaşık yerel saate göredir (UTC${c.tz >= 0 ? '+' : ''}${c.tz}). %'ler <b>gerçek bir olasılık değil</b>; modeller arası uyum ve vade uzadıkça azalan güvenin birleşimidir: yakın günlerde uç değerlere (düşük/yüksek) gider, uzak günlerde iklim ortalamasına yaklaşır.${c.cloudModel ? '' : ' Bulutluluk, modelde bulut alanı olmadığından gün içi sıcaklık farkından ve yağıştan kestirilir.'}</p></div><div id="fcOl" hidden></div>`;
+  document.querySelectorAll('.fc-skm button').forEach(b => b.addEventListener('click', () => sekmeAc(b.dataset.s))); sekmeAc(sekme);
   $('#fcList').addEventListener('click', ev => { const li = ev.target.closest('.fc-day[data-i]'); if (li) choose(+li.dataset.i); });
   $('#fcList').addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { const li = ev.target.closest('.fc-day[data-i]'); if (li) { ev.preventDefault(); choose(+li.dataset.i); } } });
   $('#fcNight')?.addEventListener('click', () => { const o = ['auto', 'day', 'night'], i = (o.indexOf(bgPref.night || 'auto') + 1) % 3; bgPref.night = o[i]; saveBg(); toast('Gece / gündüz: ' + NIGHT_LBL[o[i]]); $('#fcNight').textContent = o[i] === 'auto' ? 'Gece/gündüz: otomatik' : NIGHT_LBL[o[i]]; applyScene(); });

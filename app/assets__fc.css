@@ -182,3 +182,7 @@ body.geziyor #fcCanvas{z-index:5;touch-action:none;cursor:grab}
 .gz-hat text{fill:#f2f6fc;font:700 12.5px system-ui,sans-serif;paint-order:stroke;stroke:#0c1422;stroke-width:4px;stroke-linejoin:round}.gz-hat .dr{cursor:pointer}.gz-hat .dr:hover text{fill:#2dd4ff}.gz-hat svg.uzak .dr text{display:none}
 .gz-hk{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:18px;padding:12px 14px 12px 18px;border-radius:16px;background:#13203a;border:1px solid var(--bd2);max-width:calc(100vw - 24px)}.gz-hk b{display:block;font-size:17px}.gz-hk small{color:var(--mu)}
 @media(pointer:coarse){.gz-har{left:auto;right:12px;bottom:auto;top:calc(110px + env(safe-area-inset-top));width:124px;height:124px}.gz-har.buyuk{left:12px;right:12px;width:auto;height:min(74vh,720px);height:min(74dvh,720px)}.gz-ipc{bottom:calc(186px + env(safe-area-inset-bottom))}#gez .gz-ipc kbd{display:none}.gz-para{top:calc(110px + env(safe-area-inset-top))}}
+
+/* Tahmin | Olasılık sekmeleri */
+.fc-skm button{padding:10px 16px;font-size:15px;font-weight:650;color:#c2cde0;border-bottom:3px solid transparent;margin-bottom:-1px;text-shadow:0 1px 8px rgba(0,0,0,.6)}.fc-skm button.on{color:#fff;border-color:#fff}
+body.olsek .fc-wrap{max-width:1180px}body.olsek .fc-shade{background:rgba(5,10,20,.72)}
