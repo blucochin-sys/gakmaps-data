@@ -2,7 +2,7 @@ name: Gozlem toplama
 
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '4,19,34,49 * * * *'      # GitHub zamanlanmış çalıştırmaları atlayabildiği için saatte 4 deneme; veri 50 dk'dan yeniyse iş hemen biter
   workflow_dispatch:
 
 permissions:
@@ -17,7 +17,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Veri taze mi
+        run: |
+          R=$(curl -s "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/obs-data/cloud/meta.json?t=$(date +%s)" | python3 -c "import sys,json,datetime as d; r=json.load(sys.stdin)['run']; print(int((d.datetime.now(d.timezone.utc)-d.datetime.strptime(r,'%Y-%m-%dT%H:%MZ').replace(tzinfo=d.timezone.utc)).total_seconds()/60))" 2>/dev/null || echo 999)
+          echo "veri yasi: $R dk"
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$R" -lt 50 ]; then echo "TAZE=1" >> "$GITHUB_ENV"; fi
       - uses: actions/checkout@v4
+        if: env.TAZE != '1'
         with:
           sparse-checkout: |
             scripts/obs_collect.py
@@ -29,11 +35,14 @@ jobs:
             scripts/gkw_ai.py
           sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
+        if: env.TAZE != '1'
         with:
           python-version: '3.11'
       - name: Bagimliliklar
+        if: env.TAZE != '1'
         run: pip install numpy h5py opencv-python-headless pillow
       - name: Onceki veriyi al
+        if: env.TAZE != '1'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -45,12 +54,15 @@ jobs:
             mkdir ../obsd
           fi
       - name: Topla
+        if: env.TAZE != '1'
         run: python scripts/obs_collect.py ../obsd
       - name: Model
+        if: env.TAZE != '1'
         continue-on-error: true
         run: python scripts/obs_model.py ../obsd
       # GKW / GKW-ME bagimsiz urun: yalniz obs_model ciktisindan (ECMWF/ICON/GFS kullanilmaz). Basarisizsa onceki urun kalir.
       - name: GKW bagimsiz urun
+        if: env.TAZE != '1'
         continue-on-error: true
         run: |
           rm -rf ../gkout
@@ -60,10 +72,11 @@ jobs:
           done
       # Bulut/firtina urunu (NOAA GMGSI uydu): pürüzsüz Mercator PNG + 3B kontur GeoJSON -> obs-data/cloud/
       - name: Bulut urunu
+        if: env.TAZE != '1'
         continue-on-error: true
         run: python scripts/build_cloud.py ../obsd
       - name: Veri dalina yaz
-        if: always()
+        if: always() && env.TAZE != '1'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
