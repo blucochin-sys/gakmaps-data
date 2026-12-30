@@ -1,0 +1,72 @@
+name: Yuksek cozunurluk katmanlar
+
+# Ana yayindan bagimsiz: Pages'e dokunmaz, sonuc hd-data dalina yazilir.
+on:
+  schedule:
+    - cron: '40 9,21 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hd-veri
+  cancel-in-progress: false
+
+jobs:
+  uret:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        grup: [ec1, ec2, ec3, noaa]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q numpy eccodes
+      - run: python scripts/build_hd.py --grup ${{ matrix.grup }} --out out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hd-${{ matrix.grup }}
+          path: out
+          retention-days: 1
+          compression-level: 1
+
+  yaz:
+    needs: uret
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: hd-*
+          path: yeni
+      - name: Dala yaz
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          mkdir -p dal
+          if git ls-remote --exit-code --heads "$URL" hd-data >/dev/null 2>&1; then
+            git clone -q --depth 1 --branch hd-data "$URL" dal && rm -rf dal/.git
+          fi
+          python3 - <<'PY'
+          import json, os, shutil
+          man = json.load(open('dal/manifest.json')) if os.path.exists('dal/manifest.json') else {'version': 1, 'fields': {}}
+          for g in ('ec1', 'ec2', 'ec3', 'noaa'):
+              p = f'yeni/hd-{g}'
+              if not os.path.exists(f'{p}/man-{g}.json'):
+                  print(g, 'yok: onceki veri kaliyor'); continue
+              m = json.load(open(f'{p}/man-{g}.json')); man['generated'] = m['generated']
+              for k, f in m['fields'].items():
+                  shutil.rmtree(f'dal/{k}', ignore_errors=True); shutil.copytree(f'{p}/{k}', f'dal/{k}'); f['gen'] = m['generated']; man['fields'][k] = f; print(k, len(f['steps']), 'adim')
+          json.dump(man, open('dal/manifest.json', 'w'), separators=(',', ':'))
+          PY
+          cd dal && du -sm * && git init -q -b hd-data
+          git config user.name "gakmaps-hd" && git config user.email "obs@users.noreply.github.com"
+          git add -A && git commit -q -m "hd $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q --force "$URL" hd-data
