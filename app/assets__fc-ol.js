@@ -15,16 +15,23 @@ const svg = (k, c = '') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="t
 const bellek = new Map(), ymd = t => new Date(t).toISOString().slice(0, 10).replace(/-/g, '');
 async function power(par, la, lo, a, b) {
   const ac = new AbortController(), z = setTimeout(() => ac.abort(), 25000);
-  try { const r = await fetch(`https://power.larc.nasa.gov/api/temporal/daily/point?parameters=${par}&community=RE&longitude=${lo.toFixed(3)}&latitude=${la.toFixed(3)}&start=${a}&end=${b}&format=JSON`, { signal: ac.signal }); if (!r.ok) throw new Error('İklim verisi alınamadı (' + r.status + ')'); return (await r.json()).properties.parameter; } finally { clearTimeout(z); }
+  try { const r = await fetch(`https://power.larc.nasa.gov/api/temporal/daily/point?parameters=${par}&community=RE&longitude=${lo.toFixed(3)}&latitude=${la.toFixed(3)}&start=${a}&end=${b}&format=JSON`, { signal: ac.signal }); if (!r.ok) throw new Error('İklim verisi alınamadı (' + r.status + ')'); const j = await r.json(), o = j.properties.parameter; o._z = j.geometry?.coordinates?.[2]; return o; } finally { clearTimeout(z); }
 }
+/* Seçilen noktanın yüksekliği (Terrain Tiles, z=11). İklim hücresi yaklaşık 50 km'dir; dağlı hücrede sıcaklık ve kar, hücre ile nokta arasındaki yükseklik farkına göre düzeltilir. */
+async function kot(la, lo) {
+  const n = 2048, X = (lo + 180) / 360 * n, Y = (1 - Math.asinh(Math.tan(la * Math.PI / 180)) / Math.PI) / 2 * n, x = Math.floor(X), y = Math.floor(Y), ac = new AbortController(), z = setTimeout(() => ac.abort(), 8000);
+  try { const b = await createImageBitmap(await (await fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/11/${x}/${y}.png`, { signal: ac.signal })).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.drawImage(b, -Math.floor((X - x) * 256), -Math.floor((Y - y) * 256)); const d = g.getImageData(0, 0, 1, 1).data; return Math.max(0, d[0] * 256 + d[1] + d[2] / 256 - 32768); } finally { clearTimeout(z); }
+}
+const erit = (D, kar, x, T, yag) => Math.max(0, D * .97 + kar * .85 - .7 * Math.max(0, x) - (T > 1 ? .25 * yag : 0));
 function iklim(la, lo) {
   const k = la.toFixed(2) + ',' + lo.toFixed(2); if (bellek.has(k)) return bellek.get(k);
   const y1 = new Date().getUTCFullYear() - 1, y0 = y1 - 10, P = 'T2M_MAX,T2M_MIN,PRECTOTCORR,PRECSNOLAND,SNODP,CLOUD_AMT', is = (async () => {
-    const [A, B, C, S] = await Promise.all([power(P, la, lo, y0 + '0101', (y0 + 3) + '1231'), power(P, la, lo, (y0 + 4) + '0101', (y0 + 7) + '1231'), power(P, la, lo, (y0 + 8) + '0101', y1 + '1231'), power('SNODP', la, lo, ymd(Date.now() - 12 * GUN), ymd(Date.now())).catch(() => null)]);
-    const G = new Map(), al = v => v == null || v <= -990 ? NaN : v;
-    for (const D of [A, B, C]) for (const t in D.T2M_MAX) { const g = Date.UTC(+t.slice(0, 4), +t.slice(4, 6) - 1, +t.slice(6, 8)) / GUN, x = al(D.T2M_MAX[t]), n = al(D.T2M_MIN[t]); if (Number.isFinite(x) && Number.isFinite(n)) G.set(g, { x, n, p: Math.max(0, al(D.PRECTOTCORR[t]) || 0), k: Math.max(0, al(D.PRECSNOLAND?.[t]) || 0), d: Math.max(0, al(D.SNODP?.[t]) || 0), b: al(D.CLOUD_AMT?.[t]) }); }
+    const [A, B, C, S, zp] = await Promise.all([power(P, la, lo, y0 + '0101', (y0 + 3) + '1231'), power(P, la, lo, (y0 + 4) + '0101', (y0 + 7) + '1231'), power(P, la, lo, (y0 + 8) + '0101', y1 + '1231'), power('SNODP', la, lo, ymd(Date.now() - 12 * GUN), ymd(Date.now())).catch(() => null), kot(la, lo).catch(() => NaN)]);
+    const G = new Map(), al = v => v == null || v <= -990 ? NaN : v, dT = Number.isFinite(zp) && Number.isFinite(A._z) ? kis((A._z - zp) * .0065, -15, 15) : 0; let Da = 0, Du = 0;
+    for (const D of [A, B, C]) for (const t in D.T2M_MAX) { const g = Date.UTC(+t.slice(0, 4), +t.slice(4, 6) - 1, +t.slice(6, 8)) / GUN, x = al(D.T2M_MAX[t]), n = al(D.T2M_MIN[t]); if (!Number.isFinite(x) || !Number.isFinite(n)) continue; const p = Math.max(0, al(D.PRECTOTCORR[t]) || 0), k0 = Math.min(p, Math.max(0, al(D.PRECSNOLAND?.[t]) || 0)), T = (x + n) / 2, X = x + dT, N = n + dT, k1 = Math.abs(dT) < .8 ? k0 : p * (T + dT > 3.5 ? 0 : lojik((1.1 - T - dT) / .8)), or = q => 1 + kis(-q, 0, 6) / 12;
+      Du = erit(Du, k0 * or(T), x, T, p - k0); Da = erit(Da, k1 * or(T + dT), X, T + dT, p - k1); G.set(g, { x: X, n: N, p, k: k1, d: Math.max(0, al(D.SNODP?.[t]) || 0), da: Da, du: Du, b: al(D.CLOUD_AMT?.[t]) }); }
     let d0 = NaN; if (S?.SNODP) for (const t of Object.keys(S.SNODP).sort()) { const v = al(S.SNODP[t]); if (Number.isFinite(v)) d0 = v; }
-    return { G, y0: y0 + 1, y1, d0 };
+    return { G, y0: y0 + 1, y1, d0, dT, zp, zc: A._z };
   })();
   bellek.set(k, is); is.catch(() => bellek.delete(k)); return is;
 }
@@ -41,12 +48,12 @@ export function hesapla(c, IK0, N = 30) {
   /* gün gün iklim özeti */
   const Kl = [];
   for (let i = -1; i <= N; i++) { const H = [], T3 = []; for (let q = 0; q < yr.length; q++) for (let s = -5; s <= 5; s++) { const h = gec(q, s, i); if (!h) continue; H.push(h); const a = gec(q, s, i - 1), b = gec(q, s, i + 1); if (a && b) T3.push((h.x + h.n + a.x + a.n + b.x + b.n) / 6); }
-    Kl[i + 1] = { x: ort(H.map(h => h.x)), n: ort(H.map(h => h.n)), p: ort(H.map(h => h.p)), k: ort(H.map(h => h.k)), d: ort(H.map(h => h.d)), b: ort(H.map(h => h.b)), sx: Math.sqrt(ort(H.map(h => (h.x - ort(H.map(z => z.x))) ** 2)) || 1), u: yuzde(T3, .9), a: yuzde(T3, .1) }; }
+    Kl[i + 1] = { x: ort(H.map(h => h.x)), n: ort(H.map(h => h.n)), p: ort(H.map(h => h.p)), k: ort(H.map(h => h.k)), d: ort(H.map(h => h.d)) * (o => Number.isFinite(o) ? kis(o, 0, 3) : 1)(ort(H.map(h => h.du)) > .05 ? ort(H.map(h => h.da)) / ort(H.map(h => h.du)) : 1), or: ort(H.map(h => h.du)) > .05 ? kis(ort(H.map(h => h.da)) / ort(H.map(h => h.du)), 0, 3) : 1, b: ort(H.map(h => h.b)), sx: Math.sqrt(ort(H.map(h => (h.x - ort(H.map(z => z.x))) ** 2)) || 1), u: yuzde(T3, .9), a: yuzde(T3, .1) }; }
   const kl = i => Kl[i + 1], f = [];
   for (let i = -1; i <= N; i++) { const ms = M.map(m => ({ m: m.set, d: m.days.get(bugun + i) })).filter(z => z.d && Number.isFinite(z.d.tmax)); let sw = 0, X = 0, Y = 0, P = 0, g = 0, bs = 0, bw = 0; for (const z of ms) { const w = W[z.m] || .2; sw += w; X += w * z.d.tmax; Y += w * z.d.tmin; P += w * z.d.rain; g = Math.max(g, z.d.gmax || 0); if (z.d.cloud != null) { bs += w * z.d.cloud * 100; bw += w; } } f[i + 1] = i >= 0 && i < 16 && sw ? { ms, x: X / sw, n: Y / sw, p: P / sw, g, b: bw ? bs / bw : NaN } : null; }
   const guv = i => f[i + 1] ? Math.exp(-Math.pow(Math.max(0, i) / 11, 2)) : 0, gy = i => f[i + 1] ? Math.exp(-Math.pow(Math.max(0, i) / 8, 1.6)) : 0, gb = i => f[i + 1] ? Math.exp(-Math.pow(Math.max(0, i) / 6, 1.3)) : 0;
   for (let q = 0; q < yr.length; q++) for (let s = -5; s <= 5; s++) for (let t = 0; t < 12; t++) {
-    const u = { x: [], n: [], p: [], k: [], d: [], b: [], tm: [], fr: [] }, tr = nor(), ag = rnd(); let D = Number.isFinite(IK0.d0) ? IK0.d0 : kl(0).d;
+    const u = { x: [], n: [], p: [], k: [], d: [], b: [], tm: [], fr: [] }, tr = nor(), ag = rnd(); let D = Number.isFinite(IK0.d0) ? IK0.d0 * (kl(0).or ?? 1) : kl(0).d;
     for (let i = -1; i <= N; i++) {
       const h = gec(q, s, i) || { x: kl(i).x, n: kl(i).n, p: kl(i).p, k: kl(i).k, d: kl(i).d, b: kl(i).b }, F = f[i + 1], C = kl(i), r = guv(i), o = Math.sqrt(1 - r * r); let x, n, p, kk, b;
       const mm = F ? F.ms[Math.min(F.ms.length - 1, Math.floor(ag * F.ms.length))].d : null;
@@ -56,7 +63,7 @@ export function hesapla(c, IK0, N = 30) {
       if (F && rnd() < gy(i)) { const pm = mm.rain; if (pm < .3) p = rnd() < .04 + .012 * i + pm * .25 ? -Math.log(1 - rnd() * .98) * 1.1 : 0; else p = rnd() < .55 * Math.exp(-pm / 1.6) ? 0 : pm * Math.exp(nor() * (.35 + .045 * i) - .06); const fm = pm > .3 ? kis(mm.snow / pm, 0, 1) : NaN; kk = kis(Number.isFinite(fm) ? .55 * fm + .45 * yag : yag, 0, 1); } else { p = h.p; kk = F ? yag : h.p > .1 ? kis(h.k / h.p, 0, 1) : yag; }
       if (T > 3.5) kk = 0; const kar = p * kk * (1 + kis(-T, 0, 6) / 12);      // cm (10:1, soğukta 15:1'e kadar)
       const rb = gb(i); b = F && Number.isFinite(F.b) ? C.b + rb * (F.b - C.b) + Math.sqrt(1 - rb * rb) * ((Number.isFinite(h.b) ? h.b : C.b) - C.b) + nor() * 6 : Number.isFinite(h.b) ? h.b : C.b; if (p >= 1) b = Math.max(b, 62); b = kis(b, 0, 100);
-      if (i >= 0) { D = Math.max(0, D * .97 + kar * .85 - .7 * Math.max(0, x) - (T > 1 ? .25 * p * (1 - kk) : 0)); u.x.push(x); u.n.push(n); u.p.push(p); u.k.push(kar); u.d.push(D); u.b.push(b); u.fr.push(kk); } u.tm.push(T);
+      if (i >= 0) { D = erit(D, kar, x, T, p * (1 - kk)); u.x.push(x); u.n.push(n); u.p.push(p); u.k.push(kar); u.d.push(D); u.b.push(b); u.fr.push(kk); } u.tm.push(T);
     } uye.push(u);
   }
   for (let i = 0; i < N; i++) {
@@ -65,12 +72,12 @@ export function hesapla(c, IK0, N = 30) {
     const q3 = a => [yuzde(a, .1), yuzde(a, .5), yuzde(a, .9)], dt = new Date((bugun + i) * GUN), F = f[i + 1];
     R.push({ i, gun: dt.getUTCDate(), ay: dt.getUTCMonth(), hf: dt.getUTCDay(), model: !!F, o, top: Object.entries(o).sort((a, b) => b[1] - a[1])[0], x: q3(X), n: q3(Y), p: [yuzde(P, .1), ort(P), yuzde(P, .9)], k: [yuzde(K, .1), ort(K), yuzde(K, .9)], d: [yuzde(D, .1), ort(D), yuzde(D, .9)], b: [yuzde(B, .1), ort(B), yuzde(B, .9)], sicak: say(z => t3(z) >= C.u), soguk: say(z => t3(z) <= C.a), y1: say(z => z.p[i] >= 1), y10: say(z => z.p[i] >= 10), k1: say(z => z.k[i] >= 1), k5: say(z => z.k[i] >= 5), don: say(z => z.n[i] < 0), C, g: F ? F.g : NaN, guven: guv(i), uyum: F ? F.ms.map(z => [z.m, z.d.tmax, z.d.rain]) : [] });
   }
-  return { R, uye: uye.length, d0: IK0.d0, yil: [IK0.y0, IK0.y1] };
+  return { R, uye: uye.length, d0: IK0.d0, dT: IK0.dT, zp: IK0.zp, zc: IK0.zc, yil: [IK0.y0, IK0.y1] };
 }
 
 /* ---------------- çizim ---------------- */
 const CSS = `.ol{--sf:#0e1523;--ln:rgba(255,255,255,.09);--ik:#f3f6fb;--ik2:#aeb9cb;--ik3:#7f8ca2;font-variant-numeric:tabular-nums;color:var(--ik)}
-.ol *{box-sizing:border-box}.ol h3{margin:0;font-size:15px;font-weight:650}
+.ol *{box-sizing:border-box;scrollbar-color:#3a4a68 transparent}.ol h3{margin:0;font-size:15px;font-weight:650}
 .ol .kt{background:var(--sf);border:1px solid var(--ln);border-radius:18px;padding:16px 18px}
 .ol-ust{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:2px 0 12px}.ol-ar{display:flex;background:var(--sf);border:1px solid var(--ln);border-radius:999px;padding:3px}.ol-ar button{padding:7px 16px;border-radius:999px;font-size:13px;font-weight:650;color:var(--ik2)}.ol-ar button.on{background:#f3f6fb;color:#0e1523}
 .ol-gn{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:2px 2px 10px;margin-bottom:6px}.ol-gn button{flex:1 0 62px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 4px 8px;border-radius:14px;background:var(--sf);border:1px solid var(--ln);font-size:12px;color:var(--ik2)}.ol-gn b{font-size:14px;color:var(--ik)}.ol-gn button.on{border-color:#f3f6fb;background:#1a2438}
@@ -115,7 +122,7 @@ function ciz(el, g, R) {
   for (const q of g.s) { const v = R.map(r => q.q(r));
     if (g.cubuk) v.forEach((z, i) => { const w = Math.min(24, Math.max(3, bw - 2)), y = Y(z[1]), h = Y(0) - y; if (h > .4) s += `<path class="cbk" style="animation-delay:${i * 18}ms" fill="${q.r}" d="M${(X(i) - w / 2).toFixed(1)},${Y(0).toFixed(1)}v${(-Math.max(0, h - Math.min(4, h, w / 2))).toFixed(1)}q0,${-Math.min(4, h, w / 2)} ${Math.min(4, h, w / 2)},${-Math.min(4, h, w / 2)}h${(w - 2 * Math.min(4, h, w / 2)).toFixed(1)}q${Math.min(4, h, w / 2)},0 ${Math.min(4, h, w / 2)},${Math.min(4, h, w / 2)}v${Math.max(0, h - Math.min(4, h, w / 2)).toFixed(1)}z"/>`; });
     else { if (Number.isFinite(v[0][0])) s += `<path class="bnt" fill="${q.r}" fill-opacity=".16" d="${duz(v.map((z, i) => [X(i), Y(z[2])]))}L${duz(v.map((z, i) => [X(i), Y(z[0])]).reverse().map(p => p)).slice(1)}Z"/>`; s += `<path class="ciz" pathLength="1" fill="none" stroke="${q.r}" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" d="${duz(v.map((z, i) => [X(i), Y(z[1])]))}"/>`; }
-    let u = 0; v.forEach((z, i) => { if (z[1] > v[u][1]) u = i; }); if (v[u][1] > (g.sifir ? st * .15 : -1e9) && q === g.s[0]) { const t = n1(v[u][1]) + (g.b === '°C' ? '°' : g.b === '%' ? '%' : ''), tt = g.b === '%' ? '%' + n1(v[u][1]) : t, xx = kis(X(u), L + 18, W - Rr - 18); s += `<text class="et bnt" x="${xx.toFixed(1)}" y="${Math.max(12, Y(v[u][1]) - 9).toFixed(1)}" text-anchor="middle">${tt}</text>`; }
+    let u = 0; v.forEach((z, i) => { if (z[1] > v[u][1]) u = i; }); if (v[u][1] > (g.sifir ? st * .15 : -1e9) && (q === g.s[0] || g.k === 'dalga')) { const t = n1(v[u][1]) + (g.b === '°C' ? '°' : g.b === '%' ? '%' : ''), tt = g.b === '%' ? '%' + n1(v[u][1]) : t, xx = kis(X(u), L + 18, W - Rr - 18); s += `<text class="et bnt" x="${xx.toFixed(1)}" y="${Math.max(12, Y(v[u][1]) - 9).toFixed(1)}" text-anchor="middle">${tt}</text>`; }
   }
   if (g.nr) s += `<path class="bnt" fill="none" stroke="${NORM}" stroke-width="1.75" stroke-dasharray="5 5" d="${duz(R.map((r, i) => [X(i), Y(g.nr(r))]))}"/>`;
   s += `<g class="im"></g>`; el.setAttribute('viewBox', `0 0 ${W} ${H}`); el.innerHTML = s;
@@ -140,7 +147,7 @@ export async function goster(kok, c, y) {
       <section class="kt"><h3>Simge grafiği</h3><div class="ol-sg"><table>${GR.map(g => `<tr><th scope="row">${g.ad.replace(' İhtimali', '').replace(' Oranı', '')}</th>${R.map((r, i) => { const o = boy(g, r, R), z = Math.round(9 + (mt - 9) * o), v = g.k === 'dalga' ? Math.max(r.sicak, r.soguk) * 100 : g.s[0].q(r)[1]; return `<td data-g="${i}" title="${g.ad}, ${gs(r)}: ${g.b === '%' ? '%' + n1(v) : n1(v) + ' ' + g.b}"><svg class="ln" viewBox="0 0 24 24" width="${z}" height="${z}" style="color:${renk(g, r)};opacity:${(.3 + .7 * Math.min(1, o * 1.6)).toFixed(2)}">${IK[simge(g, r)]}</svg>${ara <= 15 ? `<em>${g.b === '%' || g.k === 'sic' ? n0(v) : n1(v)}</em>` : ''}</td>`; }).join('')}</tr>`).join('')}<tr><th></th>${R.map((r, i) => `<td data-g="${i}"><b>${r.gun}</b><br>${D1[r.hf]}</td>`).join('')}</tr></table></div></section>
       <div class="ol-gr">${GR.map((g, j) => `<section class="kt"><div class="ol-gb"><div><h3>${g.ad}</h3><p id="olv${j}"></p></div><div class="bi" id="oli${j}"></div></div><div class="ol-lj">${g.s.length > 1 || g.cubuk ? g.s.map(q => `<span><i style="border-color:${q.r}"></i>${q.ad}</span>`).join('') : ''}${g.nr ? `<span><i class="nk" style="border-color:${NORM}"></i>10 yıl ortalaması</span>` : ''}</div><svg class="ol-cz" data-c="${j}" role="img" aria-label="${g.ad} grafiği"></svg></section>`).join('')}</div>
       <details class="kt"><summary>Tablo</summary><div class="tb"><table><tr><th>Gün</th><th>Beklenen hava</th><th>İhtimal</th><th>En yüksek</th><th>En düşük</th><th>Yağış mm</th><th>Yeni kar cm</th><th>Kar derinliği cm</th><th>Bulut</th><th>Sıcak dalga</th><th>Soğuk dalga</th></tr>${R.map(r => `<tr><td>${gs(r)} ${D1[r.hf]}</td><td>${TR[r.top[0]]}</td><td>${yz(r.top[1])}</td><td>${n1(r.x[1])}°</td><td>${n1(r.n[1])}°</td><td>${n1(r.p[1])}</td><td>${n1(r.k[1])}</td><td>${n1(r.d[1])}</td><td>%${n0(r.b[1])}</td><td>${yz(r.sicak)}</td><td>${yz(r.soguk)}</td></tr>`).join('')}</table></div></details>
-      <details class="kt" style="margin-top:12px"><summary>Nasıl hesaplanıyor?</summary><p>Her gün için ${S.uye.toLocaleString('tr-TR')} senaryo hesaplanır. Senaryolar ECMWF, GFS ve ICON tahminleriyle ${S.yil[0]}-${S.yil[1]} arasında aynı tarihlerde ölçülen havayı (NASA POWER) birleştirir. Yüzde, o havanın çıktığı senaryoların payıdır. Modelin ağırlığı gün ilerledikçe azalır; 15. günden sonrası model tahmini değil, geçmiş yılların istatistiğidir. Renkli bant senaryoların yüzde 80'ini kapsar. Sıcak ve soğuk dalga, üç günlük ortalamanın o tarihin en sıcak ya da en soğuk yüzde 10'una girmesidir.</p></details></div>`;
+      <details class="kt" style="margin-top:12px"><summary>Nasıl hesaplanıyor?</summary><p>Her gün için ${S.uye.toLocaleString('tr-TR')} senaryo hesaplanır. Senaryolar ECMWF, GFS ve ICON tahminleriyle ${S.yil[0]}-${S.yil[1]} arasında aynı tarihlerde ölçülen havayı (NASA POWER) birleştirir. Yüzde, o havanın çıktığı senaryoların payıdır. Modelin ağırlığı gün ilerledikçe azalır; 15. günden sonrası model tahmini değil, geçmiş yılların istatistiğidir. Dağlık yerlerde sıcaklık ve kar, seçilen noktanın yüksekliğine göre düzeltilir. Renkli bant senaryoların yüzde 80'ini kapsar. Sıcak ve soğuk dalga, üç günlük ortalamanın o tarihin en sıcak ya da en soğuk yüzde 10'una girmesidir.</p></details></div>`;
     kok.querySelectorAll('[data-ar]').forEach(b => b.onclick = () => { ara = +b.dataset.ar; yaz(); });
     kok.querySelectorAll('.ol-gn [data-g],.ol-sg [data-g]').forEach(b => b.onclick = () => gun(+b.dataset.g, 1));
     const cz = () => { kok.querySelectorAll('.ol-cz').forEach(e => ciz(e, GR[+e.dataset.c], R)); gun(sec); };

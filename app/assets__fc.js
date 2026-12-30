@@ -310,7 +310,7 @@ function sekmeAc(k) {
   th.hidden = k !== 'th'; ol.hidden = k !== 'ol'; document.body.classList.toggle('olsek', k === 'ol');
   document.querySelectorAll('.fc-skm button').forEach(b => { const o = b.dataset.s === k; b.classList.toggle('on', o); b.setAttribute('aria-selected', o); });
   try { const u = new URL(location.href); if (k === 'ol') u.searchParams.set('sekme', 'olasilik'); else u.searchParams.delete('sekme'); history.replaceState(null, '', u.pathname + u.search); } catch (_) { /* önemsiz */ }
-  if (k === 'ol' && ol._c !== cur) { ol._c = cur; import(new URL('fc-ol.js?v=1', import.meta.url).href).then(m => m.goster(ol, cur, { icon })).catch(e => { ol._c = null; console.warn(e); ol.innerHTML = '<div class="fc-err"><b>Olasılık açılamadı</b><span>Bağlantını kontrol edip yeniden dene.</span></div>'; }); }
+  if (k === 'ol' && ol._c !== cur) { ol._c = cur; import(new URL('fc-ol.js?v=2', import.meta.url).href).then(m => m.goster(ol, cur, { icon })).catch(e => { ol._c = null; console.warn(e); ol.innerHTML = '<div class="fc-err"><b>Olasılık açılamadı</b><span>Bağlantını kontrol edip yeniden dene.</span></div>'; }); }
 }
 const NIGHT_LBL = { auto: 'Otomatik', day: 'Gündüz', night: 'Gece' };
 function urlSync() { try { const u = new URL(location.href); u.searchParams.set('lat', place.lat.toFixed(3)); u.searchParams.set('lon', place.lon.toFixed(3)); u.searchParams.set('ad', place.name); history.replaceState(null, '', u.pathname + u.search); } catch (_) { /* önemsiz */ } }
