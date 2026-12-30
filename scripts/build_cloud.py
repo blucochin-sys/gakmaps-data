@@ -239,6 +239,10 @@ def dunya(out):
                   + sb(la2, -32, -29, -20, -17) * sb(lo2, 114, 118, 140, 145) + sb(la2, -30, -27, -18, -15) * sb(lo2, 13, 16, 24, 28)
                   + sb(la2, 23, 27, 36, 40) * sb(lo2, -118, -115, -104, -101) + sb(la2, 36, 39, 46, 50) * sb(lo2, 75, 80, 108, 113), 0, 1)
     dk = np.maximum(dk - DESERT_K * des.astype(np.float32), 0)
+    # uydunun görmediği alanın kenarı parlak bir şerit bırakır; kenardan içeri ve kutba doğru yumuşakça söner
+    dist = cv2.distanceTransform(ok.astype(np.uint8), cv2.DIST_L2, 5)
+    dk *= np.clip((dist - 4) / 70, 0, 1) if (~ok).sum() > 5000 else 1
+    dk *= np.clip((72.0 - np.abs(lat[:, None])) / 9, 0, 1).astype(np.float32)
     dk = cv2.GaussianBlur(dk, (0, 0), .8)
     H0 = np.radians(72.0)
     W = 4096
