@@ -261,7 +261,7 @@
     for (const c of tcAll()) { if (o.length > 110) break;
       for (const f of [0, -360, 360]) { const ll = L.latLng(c[1], c[2] + f); if (!b.contains(ll)) continue; const p = map.latLngToContainerPoint(ll); if (p.x < 24 || p.y < 78 || p.x > sz.x - 20 - sag || p.y > sz.y - 130) continue;
         const key = Math.floor(p.x / 66) + ',' + Math.floor(p.y / 40); if (dolu.has(key)) continue; let v = null; try { v = ax ? auxValueAt(c[1], c[2], k) : localLayerValue(c[1], c[2], k); } catch (_) {} if (v == null || !Number.isFinite(v)) continue;
-        if ((qn === 'rain' || qn === 'snow') && v < .1) continue; dolu.add(key); const t = formatUnitValue(qn, v, u, false); o.push(`<div style="left:${p.x.toFixed(0)}px;top:${(p.y + (map.getZoom() >= 5 ? 15 : 0)).toFixed(0)}px">${esc(t)}${qn === 'temp' ? '°' : ''}</div>`); break; } }
+        if ((qn === 'rain' || qn === 'snow') && v < .1) continue; dolu.add(key); const t = formatUnitValue(qn, v, u, false); o.push(`<div style="left:${p.x.toFixed(0)}px;top:${(p.y + (map.getZoom() >= 4 ? 15 : 0)).toFixed(0)}px">${esc(t)}${qn === 'temp' ? '°' : ''}</div>`); break; } }
     dE.innerHTML = o.join('');
   }
 
@@ -275,7 +275,7 @@
   const zaman = () => { try { const t = targetForecastHour(state.dayIndex), d = new Date(t.slice(0, 10) + 'T12:00:00'); return d.getDate() + ' ' + ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'][d.getMonth()] + ' ' + d.getFullYear() + ', ' + (t.slice(11, 16).length === 2 ? t.slice(11, 13) + ':00' : t.slice(11, 16) || ''); } catch (_) { return ''; } };
   let C = null, ck = { or: 'ekran', bil: true, olc: true, ham: null, cv: null };
   function kompoz(ham, en) {
-    const O = { ekran: ham.width / ham.height, kare: 1, dikey: 9 / 16, genis: 16 / 9 }[ck.or], W = en, H = Math.round(W / O), c = el('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), b = Math.round(Math.max(W, H) * .012 + W * .012), ust = Math.round(b * 4), alt = ck.olc && window.scaleLayerKey && scaleLayerKey() ? Math.round(b * 3.1) : 0;
+    const O = { ekran: ham.width / ham.height, kare: 1, dikey: 9 / 16, genis: 16 / 9 }[ck.or], W = en, H0 = Math.round(W / O), c = el('canvas'), b = Math.round(Math.max(W, H0) * .012 + W * .012), ust = Math.round(b * 4), alt = ck.olc && window.scaleLayerKey && scaleLayerKey() ? Math.round(b * 3.1) : 0, H = ck.or === 'ekran' ? H0 + ust + alt : H0; c.width = W; c.height = H; const g = c.getContext('2d');
     g.fillStyle = '#0a0f18'; g.fillRect(0, 0, W, H); const mh = H - ust - alt, o = W / mh, r = ham.width / ham.height; let sw = ham.width, sh = ham.height; if (r > o) sw = sh * o; else sh = sw / o; g.imageSmoothingQuality = 'high'; g.drawImage(ham, (ham.width - sw) / 2, (ham.height - sh) / 2, sw, sh, 0, ust, W, mh);
     const lh = ust * .62; if (lgIm) g.drawImage(lgIm, b * 1.1, (ust - lh) / 2, lh, lh); g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = `750 ${Math.round(ust * .42)}px Onest,system-ui`; g.fillText('GakMaps', b * 1.1 + lh * 1.16, ust * .52);
     if (ck.bil) { g.textAlign = 'right'; g.font = `650 ${Math.round(ust * .27)}px Onest,system-ui`; g.fillText(baslik(), W - b * 1.3, ust * .35); g.fillStyle = '#a9b6ca'; g.font = `500 ${Math.round(ust * .225)}px Onest,system-ui`; g.fillText(zaman(), W - b * 1.3, ust * .68); g.textAlign = 'left'; }

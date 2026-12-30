@@ -31,11 +31,12 @@ const BT=[['rad','cloud','Bulut'],['lig','lightning','Şimşek'],['cyc','hurrica
 const bar=document.getElementById('bar');
 bar.innerHTML=BT.map(b=>'<button type="button" data-k="'+b[0]+'">'+(window.gkIkon?gkIkon(b[1]):'')+b[2]+'</button>').join('');
 const st=await (await fetch('https://tiles.openfreemap.org/styles/dark')).json();
+st.layers=st.layers.filter(l=>!/oneway/.test(l.id));
 for(const l of st.layers){ if(l.type==='symbol'&&l.layout&&l.layout['text-field']){ l.layout['text-field']=['coalesce',['get','name:tr'],['get','name:latin'],['get','name']]; l.paint=Object.assign({},l.paint,{'text-color':'#f1f5fb','text-halo-color':'rgba(4,8,16,.9)','text-halo-width':1.4}); } }
 const ilkYazi=st.layers.findIndex(l=>l.type==='symbol'), ilkCizgi=st.layers.findIndex(l=>/^boundary/.test(l.id));
 st.sources.uydu={type:'raster',tiles:['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/g/{z}/{y}/{x}.jpg'],tileSize:256,maxzoom:13,attribution:'Sentinel-2 cloudless © EOX'};
 st.layers.splice(ilkCizgi>0?ilkCizgi:ilkYazi,0,{id:'uydu',type:'raster',source:'uydu',paint:{'raster-fade-duration':150,'raster-brightness-max':.86,'raster-saturation':-.08}});
-const map=new maplibregl.Map({container:'m',style:st,center:[35,34],zoom:tel?1.1:1.9,attributionControl:{compact:true},maxPitch:75,pixelRatio:Math.min(window.devicePixelRatio||1,1.6),fadeDuration:0,canvasContextAttributes:{antialias:!tel}});
+const map=new maplibregl.Map({container:'m',style:st,center:[35,34],zoom:tel?1.25:2.35,attributionControl:{compact:true},maxPitch:75,pixelRatio:Math.min(window.devicePixelRatio||1,1.6),fadeDuration:0,canvasContextAttributes:{antialias:!tel}});
 let last=0;
 const tick=t=>{ if(on.spin&&map.getZoom()<4.2&&!document.hidden){ const c=map.getCenter(); c.lng+=Math.min(60,t-last)*0.003; map.setCenter(c);} last=t; requestAnimationFrame(tick); };
 requestAnimationFrame(tick);
@@ -106,7 +107,7 @@ const katman={ id:'bulut3', type:'custom', renderingMode:'3d', P:{},
     gl.uniform3f(p.u('uC'),s.x,s.y,0); gl.uniform2f(p.u('uBoy'),s.bx,s.by); gl.uniform1f(p.u('uEx'),ex*.8); gl.uniform1i(p.u('uT'),0); gl.uniform1f(p.u('uAci'),(s.lat<0?-1:1)*performance.now()/1000*.16); gl.drawElements(gl.TRIANGLES,this.B.n,gl.UNSIGNED_INT,0); }
    map.triggerRepaint(); }
   gl.bindBuffer(gl.ARRAY_BUFFER,null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,null); } };
-const yazi1=map.getStyle().layers.find(l=>l.type==='symbol');
+const yazi1=map.getStyle().layers.find((l,i,d)=>l.type==='symbol'&&i>d.findIndex(x=>x.id==='uydu'));
 map.addLayer(katman,yazi1&&yazi1.id);
 async function bulutYukle(){ try{ const m=await (await fetch(CB+'meta.json?t='+Math.floor(Date.now()/3e5),{cache:'no-store'})).json(); if(!m.dunya||(meta&&meta.run===m.run)) return; const g=await gorsel(CB+(tel?'dunya-k.jpg':'dunya.jpg')+'?r='+encodeURIComponent(m.run)); meta=Object.assign({run:m.run},m.dunya); bulutG=g; bulutYeni=true; map.triggerRepaint(); }catch(e){ console.warn('bulut',e); } }
 bulutYukle(); setInterval(bulutYukle,300000);
@@ -144,7 +145,7 @@ async function kasYukle(){ try{ const j=await (await fetch('/tc/active.json',{ca
  kasirga=y; apply(); for(const s of y) kasFoto(s).then(()=>{ if(!s.img) return; s.bx=s.R/360; s.by=s.bx/Math.cos(s.lat*Math.PI/180); map.triggerRepaint(); }); }catch(e){} }
 kasYukle(); setInterval(kasYukle,1800000);
 function apply(){ try{ map.setLayoutProperty('uydu','visibility',on.uyd?'visible':'none'); }catch(e){} etiket.forEach(m=>m.getElement().style.display=on.cyc?'':'none'); map.triggerRepaint(); }
-apply(); window.__d3={map,katman,on,get kasirga(){return kasirga;}};
+apply(); window.__d3={map,katman,on,yenile:kasYukle,get kasirga(){return kasirga;}};
 })();
 document.getElementById('back').addEventListener('click',e=>{ if(window.parent!==window){ e.preventDefault(); try{ window.parent.postMessage('gk-d3-close','*'); }catch(_){} } });
 </script></body></html>

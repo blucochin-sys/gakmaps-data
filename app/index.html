@@ -506,7 +506,7 @@ html,body,.leaflet-container{background:#0a1220}
 .geo-lbl{pointer-events:none}.geo-lbl span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-weight:700;text-transform:uppercase;color:#fff;letter-spacing:.34em;
   text-shadow:0 0 2px #000,0 0 4px #000,0 0 8px rgba(0,0,0,.95),0 1px 12px rgba(0,0,0,.9);font-size:calc(7px + var(--gz,3) * 3.4px)}
 .geo-lbl.geo-o span{color:#cfe6ff;font-weight:600;letter-spacing:.28em;font-size:calc(6px + var(--gz,3) * 2.6px)}
-.geo-lbl.geo-c span{opacity:.96}
+.geo-lbl.geo-c span{opacity:.96}.geo-yakin .geo-lbl.geo-c{display:none}
 
 #sidebar{gap:8px;padding:10px 8px}
 .lbtn{gap:2px;padding:3px 0 0}
@@ -7532,7 +7532,7 @@ function initGeoLabels() {
     geoLblLayer.addLayer(L.marker([la, lo + off], { pane: 'labelsPane', interactive: false, keyboard: false,
       icon: L.divIcon({ className: 'geo-lbl geo-' + k, html: '<span>' + (en ? enn : tr) + '</span>', iconSize: [0, 0] }) }));
   }
-  const upd = () => { const z = map.getZoom(), on = z >= 2 && z <= 5.5; if (on && !map.hasLayer(geoLblLayer)) geoLblLayer.addTo(map); else if (!on && map.hasLayer(geoLblLayer)) map.removeLayer(geoLblLayer); map.getContainer().style.setProperty('--gz', String(Math.max(2, Math.min(5.5, z)))); };
+  const upd = () => { const z = map.getZoom(), on = z >= 2 && z <= 5.5; if (on && !map.hasLayer(geoLblLayer)) geoLblLayer.addTo(map); else if (!on && map.hasLayer(geoLblLayer)) map.removeLayer(geoLblLayer); map.getContainer().classList.toggle('geo-yakin', z > 4.1); map.getContainer().style.setProperty('--gz', String(Math.max(2, Math.min(5.5, z)))); };
   map.on('zoomend', upd); upd();
 }
 const GEO_CACHE = new Map();
@@ -10098,7 +10098,7 @@ boot();
 try { notifySchedule(); notifySync('init'); } catch (e) { console.warn(e); }
 
 </script>
-<link rel="stylesheet" href="assets/gk-ui.css?v=1"><script src="assets/gk-ikon.js?v=1" defer></script><script src="assets/gk-ui.js?v=1" defer></script><script src="assets/gk-tam.js?v=1" defer></script>
+<link rel="stylesheet" href="assets/gk-ui.css?v=2"><script src="assets/gk-ikon.js?v=1" defer></script><script src="assets/gk-ui.js?v=2" defer></script><script src="assets/gk-tam.js?v=1" defer></script>
 <script src="assets/scen.js" defer></script>
 <script src="assets/gkstrat.js" defer></script><script src="assets/gklive.js" defer></script><script src="assets/gkhaz.js" defer></script><script src="assets/gkkitos.js" defer></script><script src="assets/gkops.js" defer></script><script src="assets/gkuyari.js" defer></script>
 <script>if ('serviceWorker' in navigator && /(^|\.)gakmap\.online$/.test(location.hostname)) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
