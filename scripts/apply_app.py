@@ -24,7 +24,7 @@ def apply(site: Path, app: Path) -> int:
         p = site / name
         if not p.is_file():
             continue
-        dest = site.joinpath(*name.split("__"))
+        dest = site.joinpath(*[".well-known" if x == "well-known" else x for x in name.split("__")])   # nokta ile başlayan klasör
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(p), str(dest))
         n += 1
