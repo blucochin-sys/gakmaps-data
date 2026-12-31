@@ -1,0 +1,1 @@
+[{"relation":["delegate_permission/common.handle_all_urls","delegate_permission/common.use_as_origin"],"target":{"namespace":"android_app","package_name":"online.gakmap.app","sha256_cert_fingerprints":["98:46:B1:85:9D:B3:2C:C4:12:38:20:AA:D4:04:AA:96:58:28:E7:41:AF:03:68:00:D2:A5:BE:28:EA:13:52:6C"]}}]

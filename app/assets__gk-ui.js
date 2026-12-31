@@ -6,7 +6,7 @@
   const ik = n => `<span class="gki">${window.gkIkon ? gkIkon(n) : ''}</span>`;
   const q = (s, k) => (k || document).querySelector(s);
   const logo = () => { const i = q('#brand img'); return i ? i.getAttribute('src') : '/apple-touch-icon.png'; };
-  const tel = () => innerWidth <= 760;
+  const tel = () => innerWidth <= 760 || innerHeight <= 480, cekmece = () => tel() || innerWidth < 1000;
   const kaydet = () => { try { saveSettings(); } catch (_) {} };
 
   /* ================= katman grupları ================= */
@@ -52,14 +52,14 @@
     const alt = el('div', 'dk-alt', [['share-fat', 'Paylaş', () => gkCikti('paylas')], ['camera', 'Çıktı al', () => gkCikti()], ['sliders-horizontal', 'Ayarlar', () => menuShow('settings')], ['list', 'Menü', () => openMenu()]].map((x, i) => `<button type="button" data-i="${i}">${ik(x[0] === 'camera' ? 'image' : x[0])}${x[1]}</button>`).join(''));
     alt.onclick = e => { const b = e.target.closest('button'); if (!b) return; document.body.classList.remove('dk-ac'); [() => gkCikti('paylas'), () => gkCikti(), () => menuShow('settings'), () => openMenu()][+b.dataset.i](); };
     sb.appendChild(alt);
-    q('#dkDar', sb).onclick = () => { if (tel()) document.body.classList.remove('dk-ac'); else dar(true); };
+    q('#dkDar', sb).onclick = () => { if (cekmece()) document.body.classList.remove('dk-ac'); else dar(true); };
     sb.scrollTop = eski; isaretle(true); sayac();
   }
   function seritCiz() {
     let s = q('#dkSerit'); if (!s) { s = el('nav'); s.id = 'dkSerit'; s.setAttribute('aria-label', 'Hızlı katmanlar'); document.body.appendChild(s); const p = el('div'); p.id = 'dkPerde'; p.onclick = () => document.body.classList.remove('dk-ac'); document.body.appendChild(p); }
     s.innerHTML = `<button type="button" id="menuBtn" aria-label="Katmanlar">${ik('stack')}<span class="y">Katman</span></button>` + SERIT.map(x => `<button type="button" data-layer="${x[0]}" style="--c:${x[3]}"><i class="kg" style="${kg(x[0])}"></i><span class="y">${x[1]}</span></button>`).join('')
       + `<button type="button" id="ecoBtn" ><i class="kg" style="${kg('!quake')}"></i><span class="y">GakEco</span></button><button type="button" class="tam" aria-label="GakMaps Tam Sürüm"><i class="kg" style="${kg('*d3')}"></i><span class="y">Yeni</span></button>`;
-    q('#menuBtn', s).onclick = () => { if (tel()) document.body.classList.toggle('dk-ac'); else dar(false); };
+    q('#menuBtn', s).onclick = () => { if (cekmece()) document.body.classList.toggle('dk-ac'); else dar(false); };
     q('.tam', s).onclick = () => window.gkTam && gkTam();
     s.querySelectorAll('[data-layer]').forEach(b => { b.onclick = () => setLayer(b.dataset.layer); });
   }
@@ -260,7 +260,7 @@
     if (!settings.deger) { dE.innerHTML = ''; return; }
     const k = state.layer, sz = map.getSize(), b = map.getBounds(), dolu = new Set(), o = [], qn = quantityOf(k), u = settings[qn], ax = typeof AUXL !== 'undefined' && AUXL[k];
     if (k === 'ptype' || k === 'storm' || k === 'lightning' || k === 'radar') { dE.innerHTML = ''; return; }
-    const sag = tel() ? 10 : parseInt(getComputedStyle(document.body).getPropertyValue('--dock')) || 0;
+    const sag = parseInt(getComputedStyle(document.body).getPropertyValue('--dock')) || 10;
     for (const c of tcAll()) { if (o.length > 110) break;
       for (const f of [0, -360, 360]) { const ll = L.latLng(c[1], c[2] + f); if (!b.contains(ll)) continue; const p = map.latLngToContainerPoint(ll); if (p.x < 24 || p.y < 78 || p.x > sz.x - 20 - sag || p.y > sz.y - 130) continue;
         const key = Math.floor(p.x / 66) + ',' + Math.floor(p.y / 40); if (dolu.has(key)) continue; let v = null; try { v = ax ? auxValueAt(c[1], c[2], k) : localLayerValue(c[1], c[2], k); } catch (_) {} if (v == null || !Number.isFinite(v)) continue;
@@ -286,7 +286,7 @@
     return c;
   }
   async function hamAl() { const g = q('#gkGec'); if (g) g.style.display = 'none'; const c = await gkCapture(0, true); if (cz && sekil.length) { const x = c.getContext('2d'); x.drawImage(cz, 0, 0, c.width, c.height); } if (settings.deger && dE) { const x = c.getContext('2d'), k = c.width / map.getSize().x; x.font = `700 ${12.5 * k}px Onest,system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 3 * k; x.strokeStyle = 'rgba(0,0,0,.7)'; x.fillStyle = '#fff'; dE.querySelectorAll('div').forEach(d => { const a = parseFloat(d.style.left) * k, b = parseFloat(d.style.top) * k; x.strokeText(d.textContent, a, b); x.fillText(d.textContent, a, b); }); }
-    const R = map.getSize(), s = tel() ? 0 : parseInt(getComputedStyle(document.body).getPropertyValue('--dock')) || 0, alt = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--bottombar-h')) || 104, k = c.width / R.x, o = el('canvas'); o.width = Math.round((R.x - s) * k); o.height = Math.round((R.y - alt) * k); o.getContext('2d').drawImage(c, 0, 0); return o; }
+    const R = map.getSize(), s = parseInt(getComputedStyle(document.body).getPropertyValue('--dock')) || 0, alt = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--bottombar-h')) || 104, k = c.width / R.x, o = el('canvas'); o.width = Math.round((R.x - s) * k); o.height = Math.round((R.y - alt) * k); o.getContext('2d').drawImage(c, 0, 0); return o; }
   function onizle() { if (!ck.ham) return; ck.cv = kompoz(ck.ham, 1080); const y = q('.on-iz', C); y.innerHTML = ''; y.appendChild(ck.cv); }
   const blob = (t, en, ka) => new Promise(r => kompoz(ck.ham, en).toBlob(r, t, ka));
   const metin = () => `${baslik()}, ${zaman()} | GakMaps`;
@@ -311,7 +311,7 @@
         else { const f = new File([await blob('image/jpeg', 1080, .92)], 'gakmaps.jpg', { type: 'image/jpeg' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], text: metin() + ' ' + U() }); } catch (_) {} } else { try { const p = await blob('image/png', 1080); await navigator.clipboard.write([new ClipboardItem({ 'image/png': p })]); toast('Görsel panoya kopyalandı. İstediğin yere yapıştırabilirsin.', 3600); } catch (_) { indir(f, 'gakmaps.jpg'); } } } });
     }
     const isr = () => { C.querySelectorAll('[data-or] button').forEach(b => b.classList.toggle('on', b.dataset.v === ck.or)); C.querySelectorAll('.sat').forEach(b => q('.an', b).classList.toggle('on', ck[b.dataset.t])); }; window.__ckIsr = isr;
-    try { closeMenu(); } catch (_) {} kipSec2(); ck.or = tel() ? 'dikey' : 'ekran'; isr(); q('.on-iz', C).innerHTML = ''; C.classList.add('on');
+    try { closeMenu(); } catch (_) {} kipSec2(); ck.or = tel() && innerHeight > innerWidth ? 'dikey' : 'ekran'; isr(); q('.on-iz', C).innerHTML = ''; C.classList.add('on');
     try { ck.ham = await hamAl(); onizle(); } catch (e) { console.warn(e); toast('Görüntü alınamadı.', 3000); }
   };
   const isr = () => window.__ckIsr && window.__ckIsr(); const kipSec2 = () => { if (kip) { kip = ''; cz.classList.remove('ac'); A.classList.remove('ciz'); aracGuncelle(); } };
