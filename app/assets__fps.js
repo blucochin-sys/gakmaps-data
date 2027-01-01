@@ -1,13 +1,13 @@
 /* GakMaps kare hızı yönetimi (v32)
-   Hedef her cihazda ekranın kendi yenileme hızıdır (en çok 120). Ekran hızı sürekli izlenir: telefon açılışta 60'ta olup sonra 90/120'ye çıkarsa hedef de çıkar.
+   Hedef her cihazda ekranın kendi yenileme hızıdır (en çok 165). Ekran hızı sürekli izlenir: telefon açılışta 60'ta olup sonra 90/120'ye çıkarsa hedef de çıkar.
    Cihaz yetişemezse önce akan çizgilerin çözünürlüğü iner (S.kal), ancak ondan sonra kare hızı ekranın tam bölenlerine düşer (120, 60, 40, 30). Rahatlayınca geri çıkar.
    ?fps=60 gibi bir parametre hedefi elle sabitler (deneme için). */
 (function () {
   'use strict';
   const S = { target: 60, ceiling: 60, hz: 60, kal: 1, gpu: '', why: '', forced: 0, gate: null };
   function snapHz(v) { const c = [30, 48, 60, 75, 90, 120, 144, 165, 240]; let b = 60, d = 1e9; for (const x of c) { const k = Math.abs(x - v); if (k < d) { d = k; b = x; } } return b; }
-  /* 144/165/240 Hz ekranda ekranın 120'yi aşmayan böleni */
-  function tavan(hz) { let n = 1; while (hz / n > 121) n++; return hz / n; }
+  /* 240 Hz ve üstünde ekranın tam böleni */
+  function tavan(hz) { let n = 1; while (hz / n > 166) n++; return hz / n; }
   const bolen = () => Math.max(1, Math.round(S.hz / S.target));
   const m = /[?&]fps=(\d+)/.exec(location.search);
   if (m) { S.forced = Math.max(15, Math.min(240, +m[1])); S.target = S.ceiling = S.forced; }
@@ -35,7 +35,7 @@
     cnt++;
     const el = now - wStart;
     if (el >= 1500) {
-      const fps = cnt * 1000 / el; cnt = 0; wStart = now; S.fps = Math.round(fps);
+      const fps = cnt * 1000 / el; cnt = 0; wStart = now; S.fps = Math.round(fps); if (fps < 12) { low = 0; return true; }   /* pencere örtülü: tarayıcı kareyi kısmış */
       if (!S.forced && el < 3000 && now - bas > 5000) {
         if (fps < S.target * .84) {
           high = 0; if (++low < 2) return true; low = 0;

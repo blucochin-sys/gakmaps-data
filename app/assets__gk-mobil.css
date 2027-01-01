@@ -94,7 +94,7 @@ html body.gk-temiz #scale{left:max(12px,env(safe-area-inset-left))!important;rig
  #mapType,#dkSerit,#gkZoom,body #dkPerde{display:none!important}#gkArac{left:max(8px,env(safe-area-inset-left));top:calc(var(--topbar-h) + 8px)}body.gk-kip #gkArac{display:flex!important}
  #bottombar{backdrop-filter:none!important;background:#0a0f18!important}#bottombar,#track{scrollbar-width:none}#bottombar::-webkit-scrollbar{display:none}
  #gkWm{left:max(10px,env(safe-area-inset-left))!important;right:auto!important;top:auto!important;bottom:calc(var(--bottombar-h) + 46px)!important;transform:none!important;opacity:.95}#gkWm img{width:22px;height:22px}#gkWm b{font-size:16px}
- #lvBar{right:8px!important;top:calc(var(--topbar-h) + 8px)!important}
+ body:not(.strat) #lvBar{right:8px!important;top:calc(var(--topbar-h) + 8px)!important}
 }
 @media(max-width:760px) and (orientation:portrait){#topbar{gap:7px}#searchBox{padding-left:10px!important;padding-right:8px!important}#gkLogin.yok{padding:0 11px!important}#gkLogin{margin-left:0!important}}
 @media(max-width:760px) and (min-height:481px){
