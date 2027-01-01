@@ -1,6 +1,7 @@
 /* GakMaps gerçek konum dünyası: seçilen koordinatın çevresi açık veriden kurulur, gezdikçe yeni karolar akar.
    Yükseklik: Terrain Tiles (AWS Open Data). Bina, yol, su, orman: OpenStreetMap / OpenFreeMap (OpenMapTiles şeması). Arazi rengi: Sentinel-2 cloudless 2016 (EOX, CC BY 4.0).
    Eksen: x doğu, z güney, y yukarı; birim metre; başlangıç noktası (0,0). */
+import { karoAl, sbOmt, gecik, sonuc } from './s3-karo.js';
 import * as THREE from './s3-three.js';
 import { kitap, palmMat, palmiye, geo, Cati, L as BL } from './s3-bl.js';
 import { Uzak } from './s3-uzak.js';
@@ -58,16 +59,14 @@ export function* mvtG(ab, tek) {
 function parca(G, x0 = 0, y0 = 0, x1 = 1, y1 = 1) { const O = []; for (const ln of G) { let c = null; for (let i = 1; i < ln.length; i++) { const a = ln[i - 1], b = ln[i], dx = b[0] - a[0], dy = b[1] - a[1]; let t0 = 0, t1 = 1, ok = true; for (const [p, q] of [[-dx, a[0] - x0], [dx, x1 - a[0]], [-dy, a[1] - y0], [dy, y1 - a[1]]]) { if (p === 0) { if (q < 0) { ok = false; break; } } else { const r = q / p; if (p < 0) { if (r > t1) { ok = false; break; } if (r > t0) t0 = r; } else { if (r < t0) { ok = false; break; } if (r < t1) t1 = r; } } } if (!ok || t1 - t0 < 1e-9) { c = null; continue; } if (!c || t0 > 0) { c = [[a[0] + dx * t0, a[1] + dy * t0]]; c.k0 = t0 > 0; O.push(c); } c.push([a[0] + dx * t1, a[1] + dy * t1]); if (t1 < 1) { c.k1 = true; c = null; } } } return O; }
 
 /* ---------------- karo kaynakları ---------------- */
-let _url = null; const OFM = 'gakmaps:ofm';
+const SONU = 'https://tiles.openfreemap.org/planet/20261227_080001_pt/{z}/{x}/{y}.pbf'; let _url = null; const OFM = 'gakmaps:ofm';
 const ofmTaze = () => fetch('https://tiles.openfreemap.org/planet').then(r => { if (!r.ok) throw new Error('openfreemap ' + r.status); return r.json(); }).then(j => { try { localStorage.setItem(OFM, JSON.stringify({ u: j.tiles[0], t: Date.now() })); } catch (_) { /* önemsiz */ } return j.tiles[0]; });
 /* karo adresi üç gün saklanır: sonraki açılışta ayrıca sorulup beklenmez */
-export const vecUrl = () => { if (_url) return _url; try { const s = JSON.parse(localStorage.getItem(OFM) || 'null'); if (s?.u && Date.now() - s.t < 2592e5) { ofmTaze().catch(() => {}); return (_url = Promise.resolve(s.u)); } } catch (_) { /* yok */ } return (_url = ofmTaze().catch(e => { _url = null; throw e; })); };
-/* takılan istek beklenmez: yanıt gecikirse aynı karo yeniden istenir, hangisi önce gelirse o kullanılır */
-const ilkGelen = u => new Promise((ok, no) => { let k = 0, bit = 0, kal = 3; const at = o => { k++; kal--; fetch(u, o).then(async r => { if (r.status === 404 || r.status === 204) return null; if (!r.ok) throw new Error('vektör ' + r.status); return r.arrayBuffer(); }).then(b => { if (!bit) { bit = 1; ok(b); } }, e => { if (!--k && !bit && kal < 1) { bit = 1; no(e); } }); }; at(); for (const t of [1500, 4500]) setTimeout(() => { if (!bit) at({ cache: 'reload' }); else kal--; }, t); });
+export const vecUrl = () => { if (_url) return _url; try { const s = JSON.parse(localStorage.getItem(OFM) || 'null'); if (s?.u && Date.now() - s.t < 2592e5) { ofmTaze().catch(() => {}); return (_url = Promise.resolve(s.u)); } } catch (_) { /* yok */ } return (_url = Promise.race([ofmTaze(), new Promise(f => setTimeout(() => f(SONU), 1200))]).catch(() => SONU)); };
 /* en çok ms kadar bekler; yetişmeyen karo arkada iner */
 const enCok = (p, ms, f) => new Promise((ok, no) => { let b = 0; const z = setTimeout(() => { if (!b) { b = 1; f?.(); ok(false); } }, ms); p.then(() => { clearTimeout(z); if (!b) { b = 1; ok(true); } }, e => { clearTimeout(z); if (!b) { b = 1; no(e); } }); });
 export const net = {
-  async vec(z, x, y) { const u = await vecUrl(), b = await ilkGelen(u.replace('{z}', z).replace('{x}', x).replace('{y}', y)); return b?.byteLength ? dilimle(mvtG(b)) : {}; },
+  async vec(z, x, y) { const u = await vecUrl(), r = await karoAl(u.replace('{z}', z).replace('{x}', x).replace('{y}', y), gecik()); sonuc(r); if (!r.b?.byteLength) return {}; const d = await dilimle(mvtG(r.b)); return r.vt ? sbOmt(d) : d; },
   img(u) { return new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => no(new Error('görüntü ' + u)); i.src = u; }); },
   async dem(z, x, y) { const i = await this.img(DEM + z + '/' + x + '/' + y + '.png'), c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' }); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, 256, 256).data, o = new Float32Array(65536); for (let k = 0; k < 65536; k++) o[k] = d[k * 4] * 256 + d[k * 4 + 1] + d[k * 4 + 2] / 256 - 32768; return o; },
   sat(z, x, y) { return this.img(SAT + z + '/' + y + '/' + x + '.jpg'); }
