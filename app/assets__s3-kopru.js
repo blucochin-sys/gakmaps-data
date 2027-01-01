@@ -11,7 +11,7 @@ function topla(w, T, oz, parca) {
 }
 const aile = e => e.rail ? 1 : e.tr > 3 ? 2 : 0;
 export async function kopruler(w, T, oz, parca, bek) {
-  const o = T.o, KR = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { let q = w.vec.get('14/' + (T.x + a) + '/' + (T.y + b)); if (!q?.ok) q = await w.needVec(14, T.x + a, T.y + b).catch(() => null); if (q?.ok) KR.push(q); } if (w.dead) return null;
+  const o = T.o, KR = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { let q = w.vec.get('14/' + (T.x + a) + '/' + (T.y + b)); if (!q?.ok) q = await Promise.race([w.needVec(14, T.x + a, T.y + b).catch(() => null), new Promise(f => setTimeout(f, 2500))]); if (q?.ok) KR.push(q); } if (w.dead) return null;
   const X0 = o.x - PAY, X1 = o.x + o.s + PAY, Z0 = o.z - PAY, Z1 = o.z + o.s + PAY, BR = [], YK = []; for (const q of KR) { const k = topla(w, q, oz, parca); YK.push(k); for (const e of k.B) if (e.P.some(p => p[0] > X0 && p[0] < X1 && p[1] > Z0 && p[1] < Z1) && !(e.tr > 3 && w.iz?.hava?.saha(e.P[0][0], e.P[0][1]))) BR.push(e); if (await bek()) return null; }
   if (!BR.length) return { D: [], S: [] };
   const S0 = w.sea, gy = (x, z) => { const h = w.yol.h(x, z) ?? w.fix(x, z, 12); return h < S0 + 1 ? S0 + 2 : h; };
