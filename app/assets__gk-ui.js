@@ -32,7 +32,7 @@
     else if (k === '*d3') gkOpenD3('/dunya3d/');
     else if (k[0] === '*') { try { buildLayersPanel(); lpPick({ k: k.slice(1), live: k === '*stations' }, null); } catch (e) { console.warn(e); } }
     else setLayer(k);
-    document.body.classList.remove('dk-ac');
+    document.body.classList.remove('dk-ac', 'gk-cek');
   }
   function tcOpenGuvenli() { try { tcOpen(); } catch (_) { menuShow('tc'); } }
   function dockCiz() {
@@ -63,13 +63,14 @@
     q('.tam', s).onclick = () => window.gkTam && gkTam();
     s.querySelectorAll('[data-layer]').forEach(b => { b.onclick = () => setLayer(b.dataset.layer); });
   }
+  window.gkUI = { G, kg, sec, hazir, satir: d => satir(d), ayar: n => S.find(d => d[2] === n), arac: a => { const b = A && q(`[data-a=${a}]`, A); if (b) b.click(); }, gorunum: () => degerBekle() };
   function dar(v) { settings.dockDar = !!v; kaydet(); yerles(); }
   function yerles() { document.body.classList.toggle('dk-dar', !!settings.dockDar || innerWidth < 1000); try { map.invalidateSize({ pan: false }); } catch (_) {} try { renderScale(); } catch (_) {} }
   function grupla() { document.querySelectorAll('.dk-g').forEach(d => d.classList.toggle('ac', d.dataset.g === acik)); }
   function isaretle(ac) {
     let k = 'wind'; try { k = state.layer; } catch (_) {}
-    document.querySelectorAll('#sidebar [data-layer],#dkSerit [data-layer]').forEach(b => { const o = b.dataset.layer === k; b.classList.toggle('on', o); if (o && b.classList.contains('dk-k')) try { b.style.setProperty('--rampa', rampGradientCss(k === 'swell' ? 'swell' : k)); } catch (_) {} });
-    document.querySelectorAll('#sidebar [data-canli]').forEach(b => { try { b.classList.toggle('on', gkEcoOn(b.dataset.canli)); } catch (_) {} });
+    document.querySelectorAll('#sidebar [data-layer],#dkSerit [data-layer],#gkCek [data-layer]').forEach(b => { const o = b.dataset.layer === k; b.classList.toggle('on', o); if (o && b.classList.contains('dk-k')) try { b.style.setProperty('--rampa', rampGradientCss(k === 'swell' ? 'swell' : k)); } catch (_) {} });
+    document.querySelectorAll('#sidebar [data-canli],#gkCek [data-canli]').forEach(b => { try { b.classList.toggle('on', gkEcoOn(b.dataset.canli)); } catch (_) {} });
     if (ac) { const g = G.find(x => x.l.some(y => y[0] === k)); acik = g ? g.k : 'ruzgar'; grupla(); }
   }
   const _setLayer = window.setLayer; window.setLayer = function (k) { const r = _setLayer.apply(this, arguments); isaretle(true); try { aracGuncelle(); } catch (_) {} return r; };
@@ -234,7 +235,7 @@
       if (o.t === 'olc') { let top = 0; const L0 = o.p.concat(o.u ? [o.u] : []); p.forEach((x, i) => { g.fillStyle = '#ea3b32'; g.beginPath(); g.arc(x.x, x.y, 5, 0, 7); g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); if (!i) return; top += km(L0[i - 1], L0[i]); if (i !== p.length - 1) return; const y = kmY(top); g.font = '650 14px Onest,system-ui'; const w = g.measureText(y).width + 18; g.fillStyle = '#0d131f'; g.beginPath(); g.roundRect(x.x + 12, x.y - 34, w, 27, 8); g.fill(); g.fillStyle = '#fff'; g.fillText(y, x.x + 21, x.y - 15.5); }); }
     }
   }
-  function aracGuncelle() { if (!A) return; A.style.display = (settings.arac == null ? !tel() : settings.arac) ? '' : 'none'; const s = (a, v) => { const b = q(`[data-a=${a}]`, A); if (b) b.classList.toggle('on', !!v); }; s('iz', settings.izobar); s('de', settings.deger); s('ol', kip === 'olc'); s('ci', kip && kip !== 'olc'); s('ok', kip === 'ok'); s('ya', kip === 'yazi'); izobar(); degerBekle(); }
+  function aracGuncelle() { if (!A) return; document.body.classList.toggle('gk-kip', !!kip); A.style.display = (settings.arac == null ? !tel() : settings.arac) ? '' : 'none'; const s = (a, v) => { const b = q(`[data-a=${a}]`, A); if (b) b.classList.toggle('on', !!v); }; s('iz', settings.izobar); s('de', settings.deger); s('ol', kip === 'olc'); s('ci', kip && kip !== 'olc'); s('ok', kip === 'ok'); s('ya', kip === 'yazi'); izobar(); degerBekle(); }
 
   /* izobarlar her katmanda */
   const _iso = window.auxIsoUpdate; let isoB = '';
@@ -253,20 +254,34 @@
       const v = isoBlur(im.arr, im.f.rows, im.f.cols, 2); isoLayer.setData({ lines: isoContours(v, im.f.rows, im.f.cols, im.f.grid, 900, 1090, 4), centers: isoCenters(v, im.f.rows, im.f.cols, im.f.grid), major: 20 }); isoKey = '';
     } catch (e) { isoB = ''; console.warn('izobar', e && e.message); }
   }
-  /* şehirlerde seçili katmanın değeri */
-  let dT = 0, dE = null; function degerBekle() { clearTimeout(dT); dT = setTimeout(degerCiz, 160); }
-  function degerCiz() {
-    if (!dE) { dE = el('div'); dE.id = 'gkDeg'; map.getContainer().appendChild(dE); }
-    if (!settings.deger) { dE.innerHTML = ''; return; }
-    const k = state.layer, sz = map.getSize(), b = map.getBounds(), dolu = new Set(), o = [], qn = quantityOf(k), u = settings[qn], ax = typeof AUXL !== 'undefined' && AUXL[k];
-    if (k === 'ptype' || k === 'storm' || k === 'lightning' || k === 'radar') { dE.innerHTML = ''; return; }
-    const sag = parseInt(getComputedStyle(document.body).getPropertyValue('--dock')) || 10;
-    for (const c of tcAll()) { if (o.length > 110) break;
-      for (const f of [0, -360, 360]) { const ll = L.latLng(c[1], c[2] + f); if (!b.contains(ll)) continue; const p = map.latLngToContainerPoint(ll); if (p.x < 24 || p.y < 78 || p.x > sz.x - 20 - sag || p.y > sz.y - 130) continue;
-        const key = Math.floor(p.x / 66) + ',' + Math.floor(p.y / 40); if (dolu.has(key)) continue; let v = null; try { v = ax ? auxValueAt(c[1], c[2], k) : localLayerValue(c[1], c[2], k); } catch (_) {} if (v == null || !Number.isFinite(v)) continue;
-        if ((qn === 'rain' || qn === 'snow') && v < .1) continue; if ((k === 'cape' && v < 50) || (k === 'fog' && v > 15) || (k === 'cloud' && v < 1)) continue; dolu.add(key); const t = formatUnitValue(qn, v, u, false); o.push(`<div style="left:${p.x.toFixed(0)}px;top:${(p.y + (map.getZoom() >= 4 ? 15 : 0)).toFixed(0)}px">${esc(t)}${qn === 'temp' ? '°' : ''}</div>`); break; } }
-    dE.innerHTML = o.join('');
+  /* şehir adları ve altında seçili katmanın o saatteki değeri. Ad ve değer aynı etikettir: haritayla birlikte kayar, birbirine ve düğmelere binmez */
+  let dT = 0, dE = null, dY = [], dP = null, dS = null, dH = ''; function degerBekle() { clearTimeout(dT); dT = setTimeout(degerCiz, 120); }
+  const dO = el('canvas').getContext('2d'), dG = new Map(), dEn = t => { let w = dG.get(t); if (w == null) { dO.font = '650 13px Onest,system-ui'; w = dO.measureText(t).width; dG.set(t, w); } return w; };
+  const SINIF = { city: 0, town: 1, village: 2 }, YER_K = /^place_(city|town|village)/;
+  const kutu = e => { const r = e.getBoundingClientRect(); return r.width && r.height ? [r.left - 4, r.top - 4, r.right + 4, r.bottom + 4] : null; };
+  const dolu = L => [...document.querySelectorAll(L)].map(kutu).filter(Boolean), binis = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+  /* altlık haritanın kendi şehir adları, değer açıkken gizlenir: aynı ad iki kez yazılmaz */
+  function altAd(v) { try { const m = GLB.on && GLB.maps[1]; if (!m || m.__ad === v || !m.isStyleLoaded()) return; for (const l of m.getStyle().layers) if (YER_K.test(l.id)) m.setLayoutProperty(l.id, 'visibility', v ? 'visible' : 'none'); m.__ad = v; if (!m.__adD) { m.__adD = 1; m.on('idle', () => { if (settings.deger) degerBekle(); }); } } catch (_) {} }
+  function yerler(z) {
+    const L = []; if (z >= 5) try { const m = GLB.on && GLB.maps[1], st = m && m.getStyle(), k = st && Object.keys(st.sources).find(x => st.sources[x].type === 'vector'); if (k) for (const f of m.querySourceFeatures(k, { sourceLayer: 'place' })) { const p = f.properties, c = SINIF[p.class]; if (c == null || (c === 1 && z < 7.5) || (c === 2 && z < 10) || f.geometry.type !== 'Point') continue; L.push([p['name:tr'] || p.name, f.geometry.coordinates[1], f.geometry.coordinates[0], c * 100 + (p.rank || 50) - (p.capital ? 20 : 0)]); } } catch (_) {}
+    if (L.length > 3) return L.sort((a, b) => a[3] - b[3]); try { return CITIES.slice(0, 3).map(c => [c.n, c.lat, c.lon]).concat(TC_WORLD.filter(c => c[0] !== 'Kuzey Kutbu'), CITIES.slice(3).map(c => [c.n, c.lat, c.lon])); } catch (_) { return tcAll(); }
   }
+  function degerYer() { if (!dE || !dY.length) return; if (dS != null && Math.abs(map.getZoom() - dS) < 1e-6) { const p = L.DomUtil.getPosition(map.getPane('mapPane')) || dP; dE.style.transform = `translate3d(${p.x - dP.x}px,${p.y - dP.y}px,0)`; return; }
+    dE.style.transform = ''; const c = dE.children; for (let i = 0; i < dY.length; i++) { const p = map.latLngToContainerPoint(dY[i]); c[i].style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; } }
+  function degerCiz() {
+    if (!dE) { dE = el('div'); dE.id = 'gkDeg'; map.getContainer().appendChild(dE); map.on('move zoom', degerYer); }
+    const ac = !!settings.deger; altAd(!ac); if (!ac) { if (dY.length) { dE.innerHTML = ''; dY = []; dH = ''; } return; } if (map.__mv) return degerBekle();
+    const k = state.layer, sz = map.getSize(), z = map.getZoom(), qn = quantityOf(k), u = settings[qn], ax = typeof AUXL !== 'undefined' && AUXL[k], yok = k === 'ptype' || k === 'storm' || k === 'lightning' || k === 'radar';
+    const o = [], yer = [], ad = new Set(), top = tel() ? 24 : 70, bo = tel() ? 8 : 12, R = dolu('#gkWm,#scale,#topbar,#bottombar,#sidebar,#dkSerit,#gkAlt button,#gkArac,#gkZoom,#mapType,.gm-pin .pn-box,.gm-pin .pn-line,.gm-pin .pn-dot,.leaflet-popup,.geo-lbl span,#lvBar,#lvCard,#hzP,#kkP');
+    for (const c of yerler(z)) { if (o.length >= top) break; if (!c[0]) continue; const lo = map.getCenter().lng, ll = L.latLng(c[1], c[2] + 360 * Math.round((lo - c[2]) / 360)), p = map.latLngToContainerPoint(ll); if (p.x < 10 || p.y < 20 || p.x > sz.x - 10 || p.y > sz.y - 20) continue; const an = c[0] + '|' + Math.round(c[1]); if (ad.has(an)) continue;
+      const w = dEn(c[0]) / 2, kk = [p.x - w, p.y - 18, p.x + w, p.y + 18]; if (kk[0] < 4 || kk[2] > sz.x - 4 || R.some(r => binis(kk, r))) continue; let v = null; if (!yok) try { v = ax ? auxValueAt(c[1], c[2], k) : localLayerValue(c[1], c[2], k); } catch (_) {}
+      if (!Number.isFinite(v) || ((qn === 'rain' || qn === 'snow') && v < .1) || (k === 'cape' && v < 50) || (k === 'fog' && v > 15) || (k === 'cloud' && v < 1)) v = null; ad.add(an); R.push([kk[0] - bo, kk[1] - bo, kk[2] + bo, kk[3] + bo]); yer.push(ll);
+      o.push(`<div style="transform:translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)"><p><b>${esc(c[0])}</b>${v == null ? '' : `<i>${esc(formatUnitValue(qn, v, u, false))}${qn === 'temp' ? '°' : ''}</i>`}</p></div>`); }
+    const h = o.join(''); dP = L.DomUtil.getPosition(map.getPane('mapPane')) || L.point(0, 0); dP = L.point(dP.x, dP.y); dS = z; dY = yer; dE.style.transform = ''; if (h !== dH) { dH = h; dE.innerHTML = h; }
+  }
+  /* kıta ve okyanus adları logonun ve düğmelerin altına girmez */
+  let fT = 0; function adAyikla() { fT = 0; const L9 = document.querySelectorAll('.geo-lbl span'); if (!L9.length) return; const R = dolu('#gkWm,#gkAlt button,#gkArac,#gkZoom,#mapTypeBtn,#d3Btn,#scale,#topbar,#sidebar,#dkSerit'), K = [...L9].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }); L9.forEach((e, i) => { const g = R.some(r => binis(K[i], r)) ? 'hidden' : ''; if (e.style.visibility !== g) e.style.visibility = g; }); }
+  const adBekle = () => { if (!fT) fT = setTimeout(adAyikla, 90); };
 
   /* ================= çıktı ve paylaşım ================= */
   function indir(b, ad) { const a = el('a'); a.href = URL.createObjectURL(b); a.download = ad; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
@@ -285,7 +300,7 @@
     if (alt) { const k = scaleLayerKey(), rp = RASTER_RAMPS[k], x0 = b * 1.3, w = W - 2 * x0, y = H - alt + alt * .2, hh = alt * .26, gr = g.createLinearGradient(x0, 0, x0 + w, 0); for (const s of rp) gr.addColorStop(Math.min(1, Math.max(0, layerNorm(k, s[0]))), `rgb(${s[1]},${s[2]},${s[3]})`); g.fillStyle = gr; g.beginPath(); g.roundRect(x0, y, w, hh, hh / 2); g.fill(); g.fillStyle = '#d6deeb'; g.font = `600 ${Math.round(alt * .24)}px Onest,system-ui`; const qn = quantityOf(k), u = settings[qn]; let sn = -1e9; for (const t of SCALE_TICKS[k]) { const m = formatUnitValue(qn, t, u, false), x = x0 + layerNorm(k, t) * w, tw = g.measureText(m).width, xx = Math.min(x0 + w - tw, Math.max(x0, x - tw / 2)); if (xx < sn + 8) continue; g.fillText(m, xx, y + hh + alt * .25); sn = xx + tw; } g.textAlign = 'right'; g.fillStyle = '#8b99b1'; g.textAlign = 'left'; }
     return c;
   }
-  async function hamAl() { const g = q('#gkGec'); if (g) g.style.display = 'none'; const c = await gkCapture(0, true); if (cz && sekil.length) { const x = c.getContext('2d'); x.drawImage(cz, 0, 0, c.width, c.height); } if (settings.deger && dE) { const x = c.getContext('2d'), k = c.width / map.getSize().x; x.font = `700 ${12.5 * k}px Onest,system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 3 * k; x.strokeStyle = 'rgba(0,0,0,.7)'; x.fillStyle = '#fff'; dE.querySelectorAll('div').forEach(d => { const a = parseFloat(d.style.left) * k, b = parseFloat(d.style.top) * k; x.strokeText(d.textContent, a, b); x.fillText(d.textContent, a, b); }); }
+  async function hamAl() { const g = q('#gkGec'); if (g) g.style.display = 'none'; const c = await gkCapture(0, true); if (cz && sekil.length) { const x = c.getContext('2d'); x.drawImage(cz, 0, 0, c.width, c.height); } if (settings.deger && dE) { const x = c.getContext('2d'), k = c.width / map.getSize().x; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 3 * k; x.strokeStyle = 'rgba(0,0,0,.7)'; x.fillStyle = '#fff'; dY.forEach((l, i) => { const p = map.latLngToContainerPoint(l), d = dE.children[i], t = d ? [...d.querySelectorAll('b,i')] : []; t.forEach((e, n) => { x.font = `${n ? 750 : 650} ${13 * k}px Onest,system-ui`; const y = (p.y + (t.length < 2 ? 0 : n ? 8 : -8)) * k; x.strokeText(e.textContent, p.x * k, y); x.fillText(e.textContent, p.x * k, y); }); }); }
     const R = map.getSize(), s = parseInt(getComputedStyle(document.body).getPropertyValue('--dock')) || 0, alt = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--bottombar-h')) || 104, k = c.width / R.x, o = el('canvas'); o.width = Math.round((R.x - s) * k); o.height = Math.round((R.y - alt) * k); o.getContext('2d').drawImage(c, 0, 0); return o; }
   function onizle() { if (!ck.ham) return; ck.cv = kompoz(ck.ham, 1080); const y = q('.on-iz', C); y.innerHTML = ''; y.appendChild(ck.cv); }
   const blob = (t, en, ka) => new Promise(r => kompoz(ck.ham, en).toBlob(r, t, ka));
@@ -319,19 +334,21 @@
 
   /* ================= geçiş: izobarlar merkezden kapanır, GakMaps logosu, harita gibi açılır ================= */
   let gecT = null;
+  const perdeKalk = () => { const p = q('#gkOn'); if (p) p.remove(); };
   window.gkGecis = function (ortada, yazi) {
+    if (!yazi) perdeKalk();
     if (settings.gecis === false && !yazi) { ortada && ortada(); return; }
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { ortada && ortada(); return; }
-    if (gecT) { ortada && ortada(); return; }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { perdeKalk(); ortada && ortada(); return; }
+    if (gecT) { ortada && ortada(); return; } const bekledi = yazi ? performance.now() : 0;
     const o = el('div'); o.id = 'gkGec'; o.innerHTML = `<canvas></canvas><div class="lg"><div><img src="${logo()}" alt=""><b>GakMaps</b></div>${yazi ? `<small>${yazi}</small>` : ''}</div>`; document.body.appendChild(o);
     const c = q('canvas', o), g = c.getContext('2d'), W = c.width = Math.min(1600, innerWidth), H = c.height = Math.round(W * innerHeight / innerWidth), lg = q('.lg', o), N = 120, R = Math.hypot(W, H) * .58, ilk = !!yazi;
     const kenar = (t, f, k) => { const p = []; for (let i = 0; i <= N; i++) { const a = i / N * 6.2832, d = 1 + .13 * Math.sin(a * 3 + f) + .08 * Math.sin(a * 5 - f * 1.7) + .05 * Math.sin(a * 2 + f * .6); const r = Math.max(0, t) * R * 1.32 * d * k; p.push([W * .5 + Math.cos(a) * r * 1.12, H * .5 + Math.sin(a) * r * .94]); } return p; };
     const yol = p => { g.beginPath(); p.forEach((x, i) => i ? g.lineTo(x[0], x[1]) : g.moveTo(x[0], x[1])); g.closePath(); };
-    const e1 = x => 1 - Math.pow(1 - x, 3), e2 = x => x * x * (3 - 2 * x), T1 = ilk ? 0 : 380, T2 = ilk ? 1150 : 330, T3 = 560; let t0 = 0, yapildi = 0;
+    const e1 = x => 1 - Math.pow(1 - x, 3), e2 = x => x * x * (3 - 2 * x), T1 = ilk ? 0 : 380, T2 = ilk ? Math.max(420, 1150 - bekledi) : 330, T3 = 560; let t0 = 0, yapildi = 0;
     gecT = 1; const kare = t => { if (!t0) t0 = t; const s = t - t0; g.clearRect(0, 0, W, H);
       const f = s / 900;
       if (s < T1) { const k = e1(s / T1); yol(kenar(k * 1.05, f, 1)); g.fillStyle = '#0a0f18'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#ea3b32'; g.stroke(); for (let i = 1; i < 5; i++) { yol(kenar(k - i * .13, f, 1)); g.lineWidth = 1.4; g.strokeStyle = `rgba(150,176,214,${.34 - i * .05})`; g.stroke(); } lg.style.opacity = Math.max(0, (s - T1 * .55) / (T1 * .45)); }
-      else if (s < T1 + T2) { g.fillStyle = '#0a0f18'; g.fillRect(0, 0, W, H); const h = (s - T1) / T2; for (let i = 0; i < 9; i++) { const k = ((i / 9 + h * .16 + .05) % 1); yol(kenar(k, f, 1)); g.lineWidth = i === 4 ? 2 : 1.3; g.strokeStyle = `rgba(150,176,214,${.26 * Math.sin(k * 3.14)})`; g.stroke(); } lg.style.opacity = ilk ? Math.min(1, s / 260) : 1; if (!yapildi) { yapildi = 1; try { ortada && ortada(); } catch (e) { console.warn(e); } } }
+      else if (s < T1 + T2) { g.fillStyle = '#0a0f18'; g.fillRect(0, 0, W, H); const h = (s - T1) / T2; for (let i = 0; i < 9; i++) { const k = ((i / 9 + h * .16 + .05) % 1); yol(kenar(k, f, 1)); g.lineWidth = i === 4 ? 2 : 1.3; g.strokeStyle = `rgba(150,176,214,${.26 * Math.sin(k * 3.14)})`; g.stroke(); } lg.style.opacity = 1; if (ilk) perdeKalk(); if (!yapildi) { yapildi = 1; try { ortada && ortada(); } catch (e) { console.warn(e); } } }
       else { if (!yapildi) { yapildi = 1; ortada && ortada(); } const h = Math.min(1, (s - T1 - T2) / T3), k = e2(h); g.fillStyle = '#0a0f18'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'destination-out'; yol(kenar(k * 1.15, f, 1)); g.fillStyle = '#000'; g.fill(); g.globalCompositeOperation = 'source-over'; for (let i = 0; i < 4; i++) { yol(kenar(k * 1.15 + i * .1 * k, f, 1)); g.lineWidth = i ? 1.4 : 3.2; g.strokeStyle = i ? `rgba(150,176,214,${.34 - i * .07})` : '#ea3b32'; g.stroke(); } lg.style.opacity = Math.max(0, 1 - h * 3.2); if (h >= 1) { o.remove(); gecT = null; return; } }
       requestAnimationFrame(kare); }; requestAnimationFrame(kare);
     setTimeout(() => { if (gecT) { if (!yapildi) { yapildi = 1; ortada && ortada(); } o.remove(); gecT = null; } }, 5200);
@@ -343,7 +360,7 @@
   function basla() {
     dockCiz(); seritCiz(); yerles(); gkHesapCiz(); addEventListener('resize', () => { clearTimeout(basla.t); basla.t = setTimeout(yerles, 160); });
     const bek = setInterval(() => { try { if (!map || !map.getSize) return; } catch (_) { return; } clearInterval(bek);
-      seritCiz(); isaretle(); gkHesapCiz(); aracKur(); map.on('moveend zoomend resize', degerBekle); map.on('moveend', yerKaydet); yaziBoyu(); hafif(); yerles();
+      seritCiz(); isaretle(); gkHesapCiz(); aracKur(); map.on('moveend zoomend resize', degerBekle); map.on('move zoom moveend resize', adBekle); setTimeout(adBekle, 1500); setInterval(adBekle, 4000); map.on('moveend', yerKaydet); yaziBoyu(); hafif(); yerles();
       hdManifest().then(() => { const o = acik; dockCiz(); if (o !== null) { acik = o; grupla(); } });
       if (!/^\?(?!odeme|premium|d3|nokta)[a-z0-9]+,/.test(location.search)) { if (settings.ilkYer === 's' && Array.isArray(settings.sonYer)) map.setView([settings.sonYer[0], settings.sonYer[1]], settings.sonYer[2], { animate: false }); else if (settings.ilkYer === 't') map.setView([39, 35.2], tel() ? 5 : 6, { animate: false }); if (settings.ilkKatman) setTimeout(() => { try { setLayer(settings.ilkKatman); } catch (_) {} }, 600); }
       for (const n of ['buildTimeline', 'updateLegend']) { const f = window[n]; if (typeof f === 'function') window[n] = function () { const r = f.apply(this, arguments); degerBekle(); if (settings.izobar) izobar(); return r; }; }
@@ -351,7 +368,7 @@
       if (/[?&]premium=1\b/.test(location.search)) setTimeout(() => openGakPremium(), 900);
       if (/[?&]tam=1\b/.test(location.search)) setTimeout(() => window.gkTam && gkTam(true), 300);
     }, 120);
-    if (!/[?&](d3|premium|tam|odeme|code|access_token)=/.test(location.href)) gkGecis(null, 'Ext. Alpha V1');
+    if (!/[?&](d3|premium|tam|odeme|code|access_token)=/.test(location.href)) gkGecis(null, 'Ext. Alpha V1'); else perdeKalk();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', basla); else basla();
 })();

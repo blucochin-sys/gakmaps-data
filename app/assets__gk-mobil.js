@@ -69,7 +69,7 @@
   const say = (m, ms) => { try { toast(m, ms); } catch (_) {} };
   function konum(cb) {
     if (!navigator.geolocation) { say('Bu tarayıcı konum vermiyor.'); return; }
-    const b = q('#gkMob [data-m=ko]'); b && b.classList.add('bk');
+    const b = q('#gkAlt [data-m=ko]'); b && b.classList.add('bk');
     navigator.geolocation.getCurrentPosition(p => { b && b.classList.remove('bk'); ben = { lat: p.coords.latitude, lng: p.coords.longitude, t: Date.now() };
       try { if (benIm) map.removeLayer(benIm); benIm = L.marker([ben.lat, ben.lng], { icon: L.divIcon({ className: 'gk-ben', iconSize: [18, 18] }), interactive: false, keyboard: false }).addTo(map); } catch (_) {} cb && cb(ben);
     }, () => { b && b.classList.remove('bk'); say('Konum alınamadı. Konum iznini kontrol et.', 4200); }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 });
@@ -97,12 +97,12 @@
   async function pusula() {
     if (ps && ps.classList.contains('on')) return pusKapa();
     if (!ps) { ps = el('div', 'gkPus', `<button type="button" class="x" aria-label="Kapat">${ik('x')}</button><div class="gl"><div class="dn">${ik('compass-rose')}<i class="k">K</i><i class="d">D</i><i class="g">G</i><i class="b">B</i></div><div class="ok">${ik('navigation-arrow')}</div></div><div class="hz"></div><div class="yn"></div><span class="hm"></span>`); ps.setAttribute('role', 'dialog'); ps.setAttribute('aria-label', 'Rüzgâr pusulası'); document.body.appendChild(ps); q('.x', ps).onclick = pusKapa; q('.ok .gki', ps).style.transform = 'rotate(45deg)'; }
-    ps.classList.add('on'); q('#gkMob [data-m=pu]').classList.add('on'); bas = null; pusCiz();
+    ps.classList.add('on'); bas = null; pusCiz();
     try { if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission(); } catch (_) {}
     addEventListener('deviceorientationabsolute', yonOku); addEventListener('deviceorientation', yonOku);
     if (!ben || Date.now() - ben.t > 6e5) konum(pusCiz); clearInterval(pusSay); pusSay = setInterval(pusCiz, 1000);
   }
-  function pusKapa() { ps && ps.classList.remove('on'); q('#gkMob [data-m=pu]').classList.remove('on'); removeEventListener('deviceorientationabsolute', yonOku); removeEventListener('deviceorientation', yonOku); clearInterval(pusSay); }
+  function pusKapa() { ps && ps.classList.remove('on'); removeEventListener('deviceorientationabsolute', yonOku); removeEventListener('deviceorientation', yonOku); clearInterval(pusSay); }
 
   /* ================= temiz görünüm ================= */
   let tzTam = false, tzSay = 0, tzBas = null;
@@ -129,10 +129,49 @@
     new MutationObserver(esle).observe(pb, { attributes: true, attributeFilter: ['class'] }); document.addEventListener('visibilitychange', esle);
   }
 
-  function mobKur() {
-    const m = el('div', 'gkMob', [['ko', 'crosshair', 'Konumum'], ['pu', 'compass', 'Rüzgâr pusulası'], ['te', 'corners-out', 'Temiz görünüm']].map(x => `<button type="button" data-m="${x[0]}" aria-label="${x[2]}">${ik(x[1])}</button>`).join('')); document.body.appendChild(m);
-    m.onclick = e => { const b = e.target.closest('button'); if (!b) return; ({ ko: konumaGit, pu: pusula, te: () => temiz(true) })[b.dataset.m](); };
+  /* ================= telefon: haritanın üstünde yalnız iki düğme (konumum, menü); katman, model, görünüm ve araçlar sağdan açılan tek menüdedir ================= */
+  const MQ = matchMedia('(max-width:760px),(max-height:480px) and (orientation:landscape)');
+  const ILK = ['wind', 'rain', 'temp', 'radar', 'cloud', 'wave', 'storm', 'snow', 'gust'];
+  let ck = null, grup = '', hepsi = false;
+  function cekKapa() { document.body.classList.remove('gk-cek'); }
+  function izgara() {
+    const U = window.gkUI, g = q('.iz', ck), D = U.G.filter(x => !grup || x.k === grup).flatMap(x => x.l).filter(x => U.hazir(x[0])), L = grup || hepsi ? D : ILK.map(k => D.find(x => x[0] === k)).filter(Boolean);
+    if (!grup && !hepsi) for (const x of D) { if (L.length >= 9) break; if (!L.includes(x)) L.push(x); }
+    g.innerHTML = ''; g.classList.toggle('ilk', !grup && !hepsi); for (const [k, n] of L) { const b = el('button', null, `<i class="kg" style="${U.kg(k)}"></i><span>${n}</span>`); b.type = 'button'; b.dataset[k[0] === '!' ? 'canli' : k[0] === '*' ? 'ozel' : 'layer'] = k.replace(/^[*!]/, ''); b.onclick = () => { U.sec(k); cekKapa(); }; g.appendChild(b); }
+    const d = q('.dh', ck), kal = D.length - L.length; d.hidden = !!grup || (!hepsi && kal < 1); d.innerHTML = hepsi ? `Daha az göster${ik('caret-down')}` : `Tüm katmanlar (${D.length})${ik('caret-down')}`; d.classList.toggle('ac', hepsi);
+    ck.querySelectorAll('.cp button').forEach(b => b.classList.toggle('on', b.dataset.g === grup)); cekIsaret();
   }
+  function cekIsaret() { let k = ''; try { k = state.layer; } catch (_) {} ck.querySelectorAll('.iz [data-layer]').forEach(b => b.classList.toggle('on', b.dataset.layer === k)); ck.querySelectorAll('.iz [data-canli]').forEach(b => { try { b.classList.toggle('on', gkEcoOn(b.dataset.canli)); } catch (_) {} }); }
+  function ayarlar() { const a = q('.ay', ck); a.innerHTML = ''; for (const n of ['Harita türü', 'Şehirlerde değer göster', 'Rüzgâr akışı', 'Basınç çizgileri', 'Ülke ve il sınırları']) { const d = gkUI.ayar(n); if (d) { const x = d.slice(); x[3] = ''; a.appendChild(gkUI.satir(x)); } } }
+  const ARAC = [['planet', '3D Dünya', () => gkOpenD3('/dunya3d/')], ['compass', 'Rüzgâr pusulası', () => pusula()], ['corners-out', 'Temiz görünüm', () => temiz(true)], ['ruler', 'Mesafe ölç', () => gkUI.arac('ol')], ['pencil-line', 'Haritaya çiz', () => gkUI.arac('ci')], ['image', 'Çıktı al', () => gkCikti()], ['sparkle', 'Kitos', () => openKitos()], ['list', 'Tüm menü', () => openMenu()]];
+  const UST = [['star', 'Favoriler', () => menuShow('favs')], ['bell', 'Bildirimler', () => menuShow('notify')], ['share-fat', 'Paylaş', () => gkCikti('paylas')], ['gear-six', 'Ayarlar', () => menuShow('settings')]];
+  function cekKur() {
+    ck = el('aside', 'gkCek', `<div class="us">${UST.map((x, i) => `<button type="button" data-u="${i}">${ik(x[0])}<span>${x[1]}</span></button>`).join('')}<button type="button" class="x" aria-label="Kapat">${ik('x')}</button></div><div class="ka">
+      <div class="cp"><button type="button" data-g="">Tümü</button>${gkUI.G.map(g => `<button type="button" data-g="${g.k}">${g.n}</button>`).join('')}</div><div class="iz"></div><button type="button" class="dh"></button>
+      <h3>Tahmin modeli</h3><div class="mo"></div><h3>Haritada göster</h3><div class="ay"></div><h3>Zaman</h3><div class="za"><label>Dakika</label><label>Oynatma hızı</label></div>
+      <h3>Araçlar</h3><div class="ar">${ARAC.map((x, i) => `<button type="button" data-a="${i}">${ik(x[0])}<span>${x[1]}</span></button>`).join('')}</div>
+      <button type="button" class="ta"><b>GakMaps Tam Sürüm</b><small data-say></small></button></div>`);
+    ck.setAttribute('role', 'dialog'); ck.setAttribute('aria-label', 'Katmanlar ve harita menüsü'); document.body.appendChild(ck); const p = el('div', 'gkCekP'); p.onclick = cekKapa; document.body.appendChild(p);
+    q('.x', ck).onclick = cekKapa; q('.dh', ck).onclick = () => { hepsi = !hepsi; izgara(); }; q('.cp', ck).onclick = e => { const b = e.target.closest('button'); if (b) { grup = b.dataset.g; izgara(); } };
+    ck.addEventListener('click', e => { const b = e.target.closest('[data-u],.ar [data-a]'); if (!b) return; cekKapa(); (b.dataset.u != null ? UST[+b.dataset.u] : ARAC[+b.dataset.a])[2](); });
+    q('.ta', ck).onclick = () => { cekKapa(); window.gkTam && gkTam(); }; q('.mo', ck).addEventListener('click', e => { if (e.target.closest('button')) setTimeout(cekKapa, 60); });
+    /* sağa kaydırınca kapanır */ let t0 = null; ck.addEventListener('touchstart', e => { t0 = e.target.closest('input') ? null : [e.touches[0].clientX, e.touches[0].clientY]; }, { passive: true }); ck.addEventListener('touchend', e => { if (!t0) return; const a = e.changedTouches[0], dx = a.clientX - t0[0], dy = Math.abs(a.clientY - t0[1]); t0 = null; if (dx > 70 && dy < 60) cekKapa(); }, { passive: true });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') cekKapa(); });
+  }
+  function cekAc() { if (!window.gkUI) return; if (!ck) { cekKur(); yerDegis(); } izgara(); ayarlar(); const k = window.gkKalan && gkKalan(), s = q('.ta small', ck); if (k) s.textContent = k.bitti ? 'Yayında' : `${k.h ? k.h + ' hafta ' : ''}${k.sa} saat ${k.dk} dk`; void ck.offsetWidth; document.body.classList.add('gk-cek'); }
+  /* model düğmeleri, dakika ve hız telefonda menüde, geniş ekranda alt çubukta durur; düğmelerin kendisi taşınır, hiçbiri kaybolmaz */
+  function yerDegis() {
+    const m = q('#modelRow'), d = q('#minRange'), h = q('#playSpd'); if (!m || !d || !h) return; const tl = MQ.matches;
+    if (tl && !ck) { if (!window.gkUI) return; cekKur(); } if (!ck) return;
+    if (tl) { if (m.parentNode !== q('.mo', ck)) { q('.mo', ck).appendChild(m); const L = ck.querySelectorAll('.za label'); L[0].appendChild(d); L[1].appendChild(h); } }
+    else if (m.parentNode.id !== 'bottombar') { q('#bottombar').prepend(m); q('#hourNow').before(d); q('#playBtn').after(h); cekKapa(); }
+  }
+  function mobKur() {
+    const m = el('div', 'gkAlt', `<button type="button" data-m="ko" aria-label="Konumum">${ik('crosshair')}</button><button type="button" data-m="me" aria-label="Katmanlar ve menü">${ik('stack')}</button>`); document.body.appendChild(m);
+    m.onclick = e => { const b = e.target.closest('button'); if (b) b.dataset.m === 'ko' ? konumaGit() : cekAc(); };
+    const bek = () => { if (window.gkUI) { yerDegis(); return; } setTimeout(bek, 60); }; bek(); MQ.addEventListener ? MQ.addEventListener('change', yerDegis) : addEventListener('resize', yerDegis);
+  }
+  window.gkCekAc = cekAc;
   function basla() { indirKur(); mobKur(); dokunus(); const b = setInterval(() => { if (!q('.leaflet-control-zoom')) return; clearInterval(b); zoomKur(); }, 120); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', basla); else basla();
 })();

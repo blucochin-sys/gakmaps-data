@@ -90,7 +90,7 @@ const HAL = [[190, 1], [430, 2], [950, 4], [1e9, 8]];
 
 export class Zemin {
   constructor(w) {
-    this.w = w; const lw = w.low; this.N = lw ? 384 : 768; this.M = lw ? 1024 : 1536; this.C = 64; this.K = new Map(); this.son = null; this.sk = -1; this.g = new THREE.Group(); w.group.add(this.g); this.bek = new Map(); this.no = 0; this.vx = 1e9; this.vz = 0;
+    this.w = w; const lw = w.low && !w.dok; this.N = lw ? 384 : 768; this.M = lw ? 1024 : 1536; this.C = 64; this.K = new Map(); this.son = null; this.sk = -1; this.g = new THREE.Group(); w.group.add(this.g); this.bek = new Map(); this.no = 0; this.vx = 1e9; this.vz = 0;
     const d = this.mk = new THREE.DataTexture(new Uint8Array(1024), 32, 32, THREE.RedFormat); d.magFilter = d.minFilter = THREE.NearestFilter; d.needsUpdate = true; this.uK = { tKm: { value: d }, uKm: { value: new THREE.Vector4(0, 0, 1, 0) } }; const o = w.org(14, 0, 0); this.s = o.s; this.X0 = o.x; this.Z0 = o.z;
     try { const u = URL.createObjectURL(new Blob([hesap.toString() + ';onmessage=e=>{const m=e.data;try{const r=hesap(m);r.no=m.no;postMessage(r,[r.H.buffer,r.TX.buffer,r.kb.buffer,r.kO.buffer,r.cz.buffer,r.park.buffer,...r.W.map(w=>w.p.buffer)])}catch(x){postMessage({no:m.no,hata:String(x&&x.stack||x)})}}'], { type: 'text/javascript' })); this.isc = new Worker(u); URL.revokeObjectURL(u); this.isc.onmessage = e => { const f = this.bek.get(e.data.no); this.bek.delete(e.data.no); f?.(e.data); }; this.isc.onerror = e => { console.warn('yol işçisi', e.message); this.isc = null; for (const f of this.bek.values()) f({ hata: 1 }); this.bek.clear(); }; } catch (_) { this.isc = null; }
     this.kcap = lw ? 1600 : 9000; this.kx = 1e9; this.kz = 0;

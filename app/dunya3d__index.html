@@ -25,7 +25,7 @@ html,body,#m{margin:0;height:100%;background:#03060b;overflow:hidden;font-family
 <script src="/assets/gk-ikon.js?v=1"></script>
 <script>
 (async()=>{
-const tel=innerWidth<760||matchMedia('(pointer:coarse)').matches;
+const tel=innerWidth<760||matchMedia('(pointer:coarse)').matches, zayif=tel&&((navigator.deviceMemory||8)<=3||(navigator.hardwareConcurrency||8)<=4); /* zayıf telefon dışında görüntü bilgisayardakiyle aynı */
 const on={rad:true,lig:true,cyc:true,uyd:true,spin:true};
 const BT=[['rad','cloud','Bulut'],['lig','lightning','Şimşek'],['cyc','hurricane','Kasırga'],['uyd','globe-hemisphere-west','Uydu'],['spin','arrows-clockwise','Dönüş']];
 const bar=document.getElementById('bar');
@@ -36,7 +36,7 @@ for(const l of st.layers){ if(l.type==='symbol'&&l.layout&&l.layout['text-field'
 const ilkYazi=st.layers.findIndex(l=>l.type==='symbol'), ilkCizgi=st.layers.findIndex(l=>/^boundary/.test(l.id));
 st.sources.uydu={type:'raster',tiles:['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/g/{z}/{y}/{x}.jpg'],tileSize:256,maxzoom:13,attribution:'Sentinel-2 cloudless © EOX'};
 st.layers.splice(ilkCizgi>0?ilkCizgi:ilkYazi,0,{id:'uydu',type:'raster',source:'uydu',paint:{'raster-fade-duration':150,'raster-brightness-max':.86,'raster-saturation':-.08}});
-const map=new maplibregl.Map({container:'m',style:st,center:[35,34],zoom:tel?1.25:2.35,attributionControl:{compact:true},maxPitch:75,pixelRatio:Math.min(window.devicePixelRatio||1,1.6),fadeDuration:0,canvasContextAttributes:{antialias:!tel}});
+const map=new maplibregl.Map({container:'m',style:st,center:[35,34],zoom:tel?1.25:2.35,attributionControl:{compact:true},maxPitch:75,pixelRatio:Math.min(window.devicePixelRatio||1,tel?zayif?1.5:2.2:1.6),fadeDuration:0,canvasContextAttributes:{antialias:!zayif}});
 let last=0;
 const tick=t=>{ if(on.spin&&map.getZoom()<4.2&&!document.hidden){ const c=map.getCenter(); c.lng+=Math.min(60,t-last)*0.003; map.setCenter(c);} last=t; requestAnimationFrame(tick); };
 requestAnimationFrame(tick);
@@ -51,7 +51,7 @@ try{ map.setSky({'sky-color':'#04070d','horizon-color':'#0b1a2e','fog-color':'#0
 
 /* ---- Bulutlar: tüm dünya, NOAA uydu görüntüsü. Görünen alana göre sıklaşan ağ, yükseklik görüntünün kendisinden gelir. ---- */
 const CB='https://raw.githubusercontent.com/blucochin-sys/gakmaps-data/obs-data/cloud/';
-const NX=tel?420:900, NY=tel?250:530;
+const NX=zayif?420:tel?720:900, NY=zayif?250:tel?424:530;
 const gorsel=url=>new Promise((a,b)=>{ const i=new Image(); i.crossOrigin='anonymous'; i.onload=()=>a(i); i.onerror=b; i.src=url; });
 const V_BULUT=`in vec2 a; uniform vec4 uWin; uniform float uYn,uEx,uGol; uniform sampler2D uT; out vec2 vU; out float vK;
 void main(){ vec2 p=uWin.xy+a*uWin.zw; vU=vec2(p.x,(p.y-(.5-uYn))/(2.*uYn)); float k=textureLod(uT,vU,2.2).r*255./3.; k=max(0.,k-9.);
@@ -109,7 +109,7 @@ const katman={ id:'bulut3', type:'custom', renderingMode:'3d', P:{},
   gl.bindBuffer(gl.ARRAY_BUFFER,null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,null); } };
 const yazi1=map.getStyle().layers.find((l,i,d)=>l.type==='symbol'&&i>d.findIndex(x=>x.id==='uydu'));
 map.addLayer(katman,yazi1&&yazi1.id);
-async function bulutYukle(){ try{ const m=await (await fetch(CB+'meta.json?t='+Math.floor(Date.now()/3e5),{cache:'no-store'})).json(); if(!m.dunya||(meta&&meta.run===m.run)) return; const g=await gorsel(CB+(tel?'dunya-k.jpg':'dunya.jpg')+'?r='+encodeURIComponent(m.run)); meta=Object.assign({run:m.run},m.dunya); bulutG=g; bulutYeni=true; map.triggerRepaint(); }catch(e){ console.warn('bulut',e); } }
+async function bulutYukle(){ try{ const m=await (await fetch(CB+'meta.json?t='+Math.floor(Date.now()/3e5),{cache:'no-store'})).json(); if(!m.dunya||(meta&&meta.run===m.run)) return; const g=await gorsel(CB+(zayif?'dunya-k.jpg':'dunya.jpg')+'?r='+encodeURIComponent(m.run)); meta=Object.assign({run:m.run},m.dunya); bulutG=g; bulutYeni=true; map.triggerRepaint(); }catch(e){ console.warn('bulut',e); } }
 bulutYukle(); setInterval(bulutYukle,300000);
 
 /* ---- Şimşek (Blitzortung canlı) ---- */
