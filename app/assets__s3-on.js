@@ -2,7 +2,7 @@
 (function () {
   var k = document.currentScript && document.currentScript.src || location.origin + '/assets/s3-on.js', K = k.replace(/[^/]*$/, ''), h = document.head, ek = function (rel, href, o) { var l = document.createElement('link'); l.rel = rel; l.href = href; for (var a in o || {}) l.setAttribute(a, o[a]); h.appendChild(l); };
   try { var c = document.createElement('canvas'); if (!window.WebGL2RenderingContext) return; void c; } catch (e) { return; }
-  "fc-bg fc-bg-lib fc-bg-places s3 s3-anit s3-avm s3-bl s3-draco s3-geo s3-gltf s3-gpu s3-harita s3-hava s3-izmir s3-konak s3-kopru s3-kule s3-lm s3-mat s3-model s3-ozel s3-parts s3-pier s3-sky s3-sokak s3-tepe s3-three s3-tunel s3-ui s3-ulasim s3-ulke s3-uzak s3-world s3-yemek s3-yol s3-zerre".split(' ').forEach(function (f) { ek('modulepreload', K + f + '.js'); });
+  "fc-bg fc-bg-lib fc-bg-places s3 s3-anit s3-avm s3-bl s3-deniz s3-draco s3-geo s3-gltf s3-gpu s3-harita s3-hava s3-izmir s3-konak s3-kopru s3-kule s3-lm s3-mat s3-model s3-ozel s3-parts s3-pier s3-sky s3-sokak s3-tepe s3-three s3-tunel s3-ui s3-ulasim s3-ulke s3-uzak s3-world s3-yemek s3-yol s3-zerre".split(' ').forEach(function (f) { ek('modulepreload', K + f + '.js'); });
   ek('modulepreload', 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js', { crossorigin: 'anonymous' });
   ['s3-trees.bin', 'model/liste.json', 'model/sokak-lambasi.glb'].forEach(function (f) { ek('preload', K + f, { as: 'fetch', crossorigin: 'anonymous' }); });
   ['grass', 'dirt', 'leaf-oak', 'leaf-ash', 'leaf-pine', 'bark1', 'bark2'].forEach(function (f) { ek('preload', K + 's3-' + f + '.webp', { as: 'image' }); });
