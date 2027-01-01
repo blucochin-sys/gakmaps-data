@@ -22,7 +22,7 @@ const srBas = () => { if (!srB && SR.length) { srB = 1; SK.port2.postMessage(0);
 SK.port1.onmessage = () => { srB = 0; if (srA) { srT += performance.now() - srA; srA = 0; } if (!SR.length) return; srKare(); if (srT >= DLM.b) return; srA = performance.now(); SR.shift()(); srB = 1; SK.port2.postMessage(0); };
 export const tick = () => new Promise(f => { SR.push(f); srBas(); });
 export const U = {
-  uAl: { value: new THREE.Vector4(0, 0, 0, 0) }, uTn: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(() => new THREE.Vector4(1e8, 0, 1, 0)) }, uTy: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(() => new THREE.Vector3(0, 0, 0)) }, uTm: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(() => new THREE.Vector4(0, 0, 0, 0)) }, uWv: { value: 0 }, uWl: { value: 60 }, tGl: { value: (() => { const t = new THREE.DataTexture(new Uint16Array([0, 15360, 0, 15360]), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType); t.needsUpdate = true; return t; })() }, uGl: { value: new THREE.Vector4(0, 0, 1, 0) }, uBul: { value: new THREE.Vector4(0, .5, 0, 0) }, uIc: { value: new THREE.Vector2(0, 0) }, uIk: { value: new THREE.Vector4(0, 0, 1, 0) }, uIs: { value: new THREE.Vector2(1, 1) }, uDel: { value: new THREE.Vector4(1e8, 0, 1, 0) }, uDs: { value: new THREE.Vector2(0, 0) },
+  uAl: { value: new THREE.Vector4(0, 0, 0, 0) }, uTn: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(() => new THREE.Vector4(1e8, 0, 1, 0)) }, uTy: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(() => new THREE.Vector3(0, 0, 0)) }, uTm: { value: [0, 1, 2, 3, 4, 5, 6, 7].map(() => new THREE.Vector4(0, 0, 0, 0)) }, uWv: { value: 0 }, uWl: { value: 60 }, tGl: { value: (() => { const t = new THREE.DataTexture(new Uint16Array([0, 15360, 0, 15360]), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType); t.needsUpdate = true; return t; })() }, uFr: { value: new THREE.Vector4() }, uFk: { value: new THREE.Vector2() }, uGl: { value: new THREE.Vector4(0, 0, 1, 0) }, uBul: { value: new THREE.Vector4(0, .5, 0, 0) }, uIc: { value: new THREE.Vector2(0, 0) }, uIk: { value: new THREE.Vector4(0, 0, 1, 0) }, uIs: { value: new THREE.Vector2(1, 1) }, uDel: { value: new THREE.Vector4(1e8, 0, 1, 0) }, uDs: { value: new THREE.Vector2(0, 0) },
   uKal: { value: 1 }, uSd: { value: new THREE.Vector3(0, 1, 0) }, uApC: { value: new THREE.Vector3(.4, .55, .8) }, uApS: { value: new THREE.Vector3(0, 0, 0) }, uAp: { value: new THREE.Vector2(0, 0) }, uYg: { value: 0 },
   uT: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uWind: { value: .2 }, uNight: { value: 0 }, uLit: { value: .1 }, uRip: { value: 0 },
   uLamp: { value: 0 }, uLampP: { value: new THREE.Vector4(90, 30, 7.4, 0) }, uFlash: { value: 0 }, uFlood: { value: new THREE.Vector4(0, 0, 0, 0) }, uNoise: { value: null }, uCam: { value: new THREE.Vector3() }
@@ -231,7 +231,7 @@ export function patch(mt, o = {}) {
     let f = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vWP;varying vec3 vWN;uniform float uT,uWet,uSnow,uNight,uLit,uLamp,uFlash,uRip;uniform vec4 uLampP,uFlood;uniform sampler2D uNoise;uniform vec3 uCam;${o.leaf || o.sway ? 'varying float vAO;' : ''}${o.terr ? 'varying vec4 vW;uniform sampler2D tG,tD,tR,tS,nR,nS;' : ''}
       ${HASH}
-      uniform float uKal,uYg;uniform vec3 uSd,uApC,uApS;uniform vec2 uAp;uniform sampler2D tGl;uniform vec4 uGl,uBul;uniform vec2 uIc,uIs;uniform vec4 uIk;float gIc=0.;${o.road || o.geo ? 'uniform vec4 uDel;uniform vec2 uDs;uniform vec4 uTn[8],uTm[8];uniform vec3 uTy[8];' : ''}float gSun=1.,gAO=1.;float gWet,gSn;vec3 lampL(vec3 p,vec3 n){float P=uLampP.x,D=uLampP.y,off=uLampP.z;vec2 q=p.xz;float a=1e3;vec2 c;
+      uniform float uKal,uYg;uniform vec3 uSd,uApC,uApS;uniform vec2 uAp;uniform sampler2D tGl;uniform vec4 uGl,uBul,uFr;uniform vec2 uFk;uniform vec2 uIc,uIs;uniform vec4 uIk;float gIc=0.;${o.road || o.geo ? 'uniform vec4 uDel;uniform vec2 uDs;uniform vec4 uTn[8],uTm[8];uniform vec3 uTy[8];' : ''}float gSun=1.,gAO=1.;float gWet,gSn;vec3 lampL(vec3 p,vec3 n){float P=uLampP.x,D=uLampP.y,off=uLampP.z;vec2 q=p.xz;float a=1e3;vec2 c;
         float kx=floor(q.x/P+.5)*P;float sx=q.x>kx?1.:-1.;c=vec2(kx+sx*off,(floor(q.y/D)+.5)*D);vec3 l1=vec3(c.x,6.2,c.y)-p;
         float kz=floor(q.y/P+.5)*P;float sz=q.y>kz?1.:-1.;c=vec2((floor(q.x/D)+.5)*D,kz+sz*off);vec3 l2=vec3(c.x,6.2,c.y)-p;
         float d1=dot(l1,l1),d2=dot(l2,l2);float i1=(q.y>9.&&q.y<uLampP.w-9.)?0.:max(0.,dot(normalize(l1),n)*.8+.2)*30./(d1+14.)*exp(-d1*.0022);float i2=max(0.,dot(normalize(l2),n)*.8+.2)*30./(d2+14.)*exp(-d2*.0022);vec3 fl=vec3(1.,.72,.42)*uFlood.w*smoothstep(uFlood.z,uFlood.z*.75,length(q-uFlood.xy))*(.12+.88*exp(-p.y*.012))*clamp(1.-n.y*.9,0.,1.)*step(.3,p.y);return vec3(1.,.74,.44)*(i1+i2)*smoothstep(26.,8.,p.y)+fl;}`)
@@ -252,9 +252,10 @@ export function patch(mt, o = {}) {
       metalnessFactor*=1.-gSn;${o.win ? '{vec2 fq=fwidth(vEmissiveMapUv*4.);float uf=smoothstep(.2,.9,max(fq.x,fq.y));roughnessFactor=mix(roughnessFactor,max(roughnessFactor,.62),uf);metalnessFactor*=1.-.7*uf;}' : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       ${o.win ? `{vec2 cell=floor(vEmissiveMapUv*4.);vec2 fq=fwidth(vEmissiveMapUv*4.);float uf=smoothstep(.28,1.05,max(fq.x,fq.y));float k=h21(cell+.5);float on=step(k,uLit*${o.win === 2 ? '6.' : '1.'});float k2=h21(cell+7.3);vec3 w=mix(vec3(1.,.66,.34),vec3(1.,.9,.74),k2);w=mix(w,vec3(.72,.86,1.),step(.9,k2));totalEmissiveRadiance*=mix(w*on*(.16+.62*h21(cell+3.1)),vec3(1.,.72,.42)*min(1.,uLit*${o.win === 2 ? '6.' : '1.'})*(.05+.34*pow(h21(floor(vEmissiveMapUv*.9)+2.7),2.)),uf*.8);diffuseColor.rgb*=mix(.86+.28*k2,1.,uf);}` : ''}
+      /* araba farı: dar iki huzme, önündeki yüzeye düşer */if(uFk.x>0.&&gIc<.5){vec2 fq=vWP.xz-uFr.xy;float fa=dot(fq,uFr.zw),fb=fq.x*uFr.w-fq.y*uFr.z;if(fa>.1&&fa<34.){float fw=.55+fa*.085,fs=exp(-pow((fb-.55)/fw,2.))+exp(-pow((fb+.55)/fw,2.));totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.95,.86)*uFk.x*fs*smoothstep(.1,3.,fa)*exp(-fa*.095)*smoothstep(1.5,.2,vWP.y-uFk.y-fa*.02);}}
       if(gIc>.5)totalEmissiveRadiance+=diffuseColor.rgb*uIc.y*(.66+.24*vWN.y+.10*abs(vWN.x));
       ${o.uzak ? 'if(uLamp>0.){float ly=fract(vMapUv.x/3.4)-.5;totalEmissiveRadiance+=vec3(1.,.66,.33)*uLamp*(.035+.42*exp(-ly*ly*26.));}' : ''}
-      ${o.geo && !o.yl ? 'if(uLamp>0.)totalEmissiveRadiance+=vec3(1.,.64,.31)*uLamp*gYu*(.05+.34*smoothstep(.52,.80,texture2D(uNoise,vWP.xz*.019).b));' : ''}
+      ${o.geo && !o.yl ? 'if(uLamp>0.)totalEmissiveRadiance+=vec3(1.,.64,.31)*uLamp*gYu*(.04+.24*smoothstep(.52,.80,texture2D(uNoise,vWP.xz*.019).b));' : ''}
       ${o.yl ? 'if(uLamp>0.)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.70,.40)*uLamp*2.6*texture2D(tIs,(vWP.xz-uTl.xy)*uTl.z).r;' : ''}
       ${o.noLamp ? '' : 'if(uLamp>0.&&gIc<.5)totalEmissiveRadiance+=diffuseColor.rgb*lampL(vWP,normalize(vWN))*uLamp' + (o.leaf ? '*.42' : '') + ';'}
       ${o.leaf ? 'totalEmissiveRadiance+=diffuseColor.rgb*uFlash*.25;' : ''}`);
@@ -333,6 +334,21 @@ export class Mats {
       case 'terrain': { const r = this.plain('rock'), s = this.plain('sand'); m = patch(new S({ roughness: .95, vertexColors: true }), { pud: 0, terr: { tG: { value: this.img('grass') }, tD: { value: this.img('dirt') }, tR: { value: r.map }, tS: { value: s.map }, nR: { value: r.nrm }, nS: { value: s.nrm } } }); break; }
     }
     m.name = k; return (this.m[k] = m);
+  }
+  /* uzaklığa göre yumuşak geçiş: ayrıntı basamakları arasında örnekler tek karede değil, nokta eleğiyle birbirine karışarak değişir.
+     g.ac/g.kap [başlangıç, bitiş] metre: belirme ve kaybolma; g.boy: örneğin kendi görünürlük uzaklığı (aD), sonuna doğru küçülerek biter */
+  lod(k, g, m0) {
+    const key = k + '@l' + JSON.stringify(g); if (this.m[key]) return this.m[key]; const b = m0 || this.get(k), m = b.clone(), ob = b.onBeforeCompile, ck = b.customProgramCacheKey.bind(b), F = v => v.toFixed(1), ac = g.ac, kp = g.kap; m.shadowSide = b.shadowSide;
+    m.onBeforeCompile = (s, r) => {
+      ob(s, r); s.uniforms.uCam = U.uCam;
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform vec3 uCam;varying vec2 vLd;${g.boy ? 'attribute float aD;' : ''}`).replace('#include <project_vertex>', `vLd=vec2(1.,0.);
+        #ifdef USE_INSTANCING
+        {float ld=distance(instanceMatrix[3].xz,uCam.xz);${ac ? `vLd.x=smoothstep(${F(ac[0])},${F(ac[1])},ld);` : ''}${kp ? `vLd.y=smoothstep(${F(kp[0])},${F(kp[1])},ld);` : ''}${g.boy ? `transformed*=(1.-smoothstep(.78,1.,ld/aD))*(1.+${F(g.boy)}*smoothstep(380.,1900.,ld));` : ''}${g.kuc ? `transformed*=1.-smoothstep(${F(g.kuc[0])},${F(g.kuc[1])},ld);` : ''}}
+        #endif
+        #include <project_vertex>`);
+      if (ac || kp) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vLd;').replace('void main() {', 'void main() {\n{float bn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));if(bn<1.-vLd.x||bn>=1.-vLd.y)discard;}');
+    };
+    m.customProgramCacheKey = () => ck() + key.slice(k.length); m.name = key; return (this.m[key] = m);
   }
 }
 

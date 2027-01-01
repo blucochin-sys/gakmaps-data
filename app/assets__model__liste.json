@@ -9,11 +9,11 @@
     {"dosya": "taksi.glb", "renk": "#f2b705", "yakin": "taksi-yakin.glb"}
   ],
   "oyuncu": {
-    "sehir": {"dosya": "sedan-ince.glb"},
+    "sehir": {"dosya": "araba-konsept.glb"},
     "suv": {"dosya": "suv-ince.glb"},
-    "elek": {"dosya": "elektrikli-ince.glb"},
-    "spor": {"dosya": "spor-ince.glb"},
-    "hiper": {"dosya": "spor-ince.glb"}
+    "elek": {"dosya": "araba-konsept.glb"},
+    "spor": {"dosya": "araba-konsept.glb"},
+    "hiper": {"dosya": "araba-konsept.glb"}
   },
   "marti": {"dosya": "kuzgun.glb", "ucus": "fly", "boy": 0.62},
   "guvercin": {"dosya": "kuzgun.glb", "duran": "stand", "ucus": "fly", "boy": 0.34},

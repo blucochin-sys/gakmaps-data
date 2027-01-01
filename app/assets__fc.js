@@ -53,15 +53,17 @@ const KIND_TR = { gunesli: 'Gün boyu açık', parcali: 'Parçalı bulutlu', cok
 let scene = null, sceneMod = null, tour = null;
 async function loadScene() {
   try {
-    sceneMod = await import(new URL('fc-bg.js', import.meta.url).href);
-    await sceneMod.loadPop().catch(e => console.warn('Nüfus tablosu yüklenemedi', e));
+    const im = f => import(new URL(f, import.meta.url).href), s3 = im('s3.js'), sui = im('s3-ui.js'); s3.catch(() => {}); sui.catch(() => {}); /* dosyalar sırayla değil birlikte iner */
+    sceneMod = await im('fc-bg.js');
+    const nuf = sceneMod.loadPop().catch(e => console.warn('Nüfus tablosu yüklenemedi', e));
     const flat = () => { scene?.destroy(); const old = $('#fcCanvas'), cv = old.cloneNode(false); cv.style.opacity = ''; old.replaceWith(cv); scene = new sceneMod.FcBg(cv); tour = null; document.body.classList.remove('geziyor', 'sahne3b'); $('#fcGez')?.remove(); $('#fcSen')?.remove(); applyScene(); };
     try {
-      const m3 = await import(new URL('s3.js', import.meta.url).href), ui = await import(new URL('s3-ui.js', import.meta.url).href);
+      const m3 = await s3, ui = await sui;
       scene = new m3.Scene3D($('#fcCanvas')); scene.onFail = w => { console.warn('3B sahne kapatıldı:', w); tour?.exit(); flat(); };
       tour = new ui.Tour(scene, { toast, restore: applyScene, night: h => { const p = cur?.place, r = cur?.rows[sel]; return p && r ? isNightAt(p.lat, p.lon, r.key, cur.tz, h) : h < 6 || h > 19; } });
       document.body.classList.add('sahne3b');
     } catch (e) { console.warn('3B sahne açılamadı, çizim arka plana geçildi', e); scene = null; flat(); }
+    nuf.then(() => { if (cur) applyScene(); });
     document.body.classList.add('scene-ok');
     return true;
   } catch (e) {
@@ -331,10 +333,10 @@ async function pick(x) {
     if (my !== loadSeq) return;
     const models = res.filter(Boolean);
     if (!models.length) throw new Error('Tahmin serisi bulunamadı. Veri hattı henüz yayımlamamış olabilir; birkaç dakika sonra yeniden dene.');
-    let clim = null;
-    if (MODE === '30') { try { clim = await climatology(x.lat, x.lon); } catch (_) { clim = null; } if (my !== loadSeq) return; }
-    cur = build(x, models, tz, clim);
+    /* ilk 15 gün ve sahne hemen açılır; 16-30. günlerin iklim verisi gelince listeye eklenir */
+    cur = build(x, models, tz, null); cur.rows = cur.rows.filter(r => !r.none);
     sel = 0; selH = null; render();
+    if (MODE === '30' && premiumOn()) climatology(x.lat, x.lon).catch(() => null).then(clim => { if (my !== loadSeq) return; const y = build(x, models, tz, clim); y.tz = cur.tz; cur = y; render(); });
   } catch (e) {
     if (my !== loadSeq) return;
     $('#fcRes').innerHTML = `<div class="fc-err"><b>Tahmin yüklenemedi</b><span>${E(e.message || e)}</span></div>`;
@@ -551,7 +553,7 @@ async function init() {
   let start = null;
   if (Number.isFinite(la) && Number.isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180) start = { name: (q.get('ad') || 'Seçili konum').slice(0, 60), sub: '', lat: la, lon: lo };
   else { try { const s = JSON.parse(localStorage.getItem('gakmaps:fc-last') || 'null'); if (s && Number.isFinite(s.lat) && Number.isFinite(s.lon)) start = s; } catch (_) { /* yok */ } }
-  if (MODE !== 'sene') { await loadScene(); setupRobot(); }
+  if (MODE !== 'sene') loadScene().then(ok => { setupRobot(); if (!ok) return; if (cur) render(); else if (start && place === start) scene?.erken?.(start); });
   if (start) { $('#fcQ').value = start.name; pick(start); }
 }
 init();
