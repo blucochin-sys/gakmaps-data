@@ -52,7 +52,15 @@ export class Sky {
     this.rt = null; const t = this.at = new THREE.DataTexture(new Uint16Array(64 * 32 * 4), 64, 32, THREE.RGBAFormat, THREE.HalfFloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; this.u.uAtL.value = t; this.se = 9;
   }
   /* güneş yüksekliği değişince göğün saçılma tablosu yeniden hesaplanır: yatayda güneşe açı, düşeyde bakış yüksekliği */
-  atmosfer(se, K) { if (Math.abs(se - this.se) < .006 && Math.abs(K - this.sK) < .02) return; this.se = se; this.sK = K; const A = this.at.image.data, F = THREE.DataUtils.toHalfFloat; for (let j = 0; j < 32; j++) for (let i = 0; i < 64; i++) { const e = (j / 31) ** 2 * 1.5708, c = sacilma(Math.max(.004, e), i / 63 * Math.PI, se, 10), k = (j * 64 + i) * 4; for (let q = 0; q < 3; q++) { const v = c[q] * K; A[k + q] = F(v / (1 + .24 * v)); } A[k + 3] = 15360; } this.at.needsUpdate = true; }
+  /* hava saçılması tablosu: ayar değişirken kareyi durdurmadan parça parça hesaplanır, bitince görünür */
+  atmosfer(se, K, hemen) {
+    this.is9 = [se, K]; if (!this.ham || hemen) { if (this.ham && Math.abs(se - this.se) < .006 && Math.abs(K - this.sK) < .02) return; this.ham ??= new Float32Array(6144); const g = this.tablo(se, this.ham); while (!g.next().done); this.tb9 = null; this.se = se; this.yazAt(K); return; }
+    if (!this.tb9 && Math.abs(se - this.se) < .006 && Math.abs(K - this.sK) >= .02) this.yazAt(K);
+  }
+  *tablo(se, H) { for (let j = 0, k = 0; j < 32; j++) { const e = Math.max(.004, (j / 31) ** 2 * 1.5708); for (let i = 0; i < 64; i++, k += 3) { const c = sacilma(e, i / 63 * Math.PI, se, 10); H[k] = c[0]; H[k + 1] = c[1]; H[k + 2] = c[2]; if (i % 16 === 15) yield; } } }
+  yazAt(K) { this.sK = K; const A = this.at.image.data, F = THREE.DataUtils.toHalfFloat, H = this.ham; for (let p = 0, k = 0; p < 6144; p += 3, k += 4) { for (let q = 0; q < 3; q++) { const v = H[p + q] * K; A[k + q] = F(v / (1 + .24 * v)); } A[k + 3] = 15360; } this.at.needsUpdate = true; }
+  /* her karede en çok 1,2 ms */
+  atmosferAdim() { const w = this.is9; if (!w || !this.ham) return false; if (!this.tb9) { if (Math.abs(w[0] - this.se) < .006) return false; this.hm2 ??= new Float32Array(6144); this.tb9 = { se: w[0], g: this.tablo(w[0], this.hm2) }; } const t = performance.now(); while (performance.now() - t < 1.2) if (this.tb9.g.next().done) { [this.ham, this.hm2] = [this.hm2, this.ham]; this.se = this.tb9.se; this.tb9 = null; this.yazAt(w[1]); return true; } return false; }
   render(r, cam, w, h) {
     if (!this.rt) this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false }); if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
     /* yalnız yön gerekir: kamera konumu katılırsa başlangıçtan uzaklaştıkça sayı hassasiyeti düşer, gökyüzü titrer ve parçalanır */ this.u.uInv.value.copy(cam.matrixWorld).setPosition(0, 0, 0).multiply(cam.projectionMatrixInverse); this.u.uEye.value.set(0, 0, 0);
