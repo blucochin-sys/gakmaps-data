@@ -10,6 +10,8 @@ function topla(w, T, oz, parca) {
   return (T.kpr = { B, Y, H });
 }
 const aile = e => e.rail ? 1 : e.tr > 3 ? 2 : 0;
+/* köprünün yere indiği kot: yalnız ölçülmüş araziden ve köprünün kendi yönünden bulunur. Köprü de ona bağlanan yol da aynı değeri kullanır; ikisi ayrı karolarda ayrı zamanda kurulsa bile uç uca gelir */
+export function inisKot(w, x, z, bx, bz) { const l = Math.hypot(x - bx, z - bz) || 1, ux = (x - bx) / l, uz = (z - bz) / l, h = d => w.fix(x + ux * d, z + uz * d, 12), a = h(0), b = (h(10) + h(20) + h(30)) / 3; return Math.max(a, b, w.sea + 2); }
 export async function kopruler(w, T, oz, parca, bek) {
   const o = T.o, KR = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { let q = w.vec.get('14/' + (T.x + a) + '/' + (T.y + b)); if (!q?.ok) q = await Promise.race([w.needVec(14, T.x + a, T.y + b).catch(() => null), new Promise(f => setTimeout(f, 2500))]); if (q?.ok) KR.push(q); } if (w.dead) return null;
   const X0 = o.x - PAY, X1 = o.x + o.s + PAY, Z0 = o.z - PAY, Z1 = o.z + o.s + PAY, BR = [], YK = []; for (const q of KR) { const k = topla(w, q, oz, parca); YK.push(k); for (const e of k.B) if (e.P.some(p => p[0] > X0 && p[0] < X1 && p[1] > Z0 && p[1] < Z1) && !(e.tr > 3 && w.iz?.hava?.saha(e.P[0][0], e.P[0][1]))) BR.push(e); if (await bek()) return null; }
@@ -25,7 +27,7 @@ export async function kopruler(w, T, oz, parca, bek) {
   /* yan yoldan katılan uç, gövdenin en yakın düğümüne bağlanır */
   const HD = new Map(), hk = (x, z) => Math.floor(x / 8) + ',' + Math.floor(z / 8); for (let i = 0; i < NX.length; i++) { const k = hk(NX[i], NZ[i]), q = HD.get(k); q ? q.push(i) : HD.set(k, [i]); }
   for (const p of PR) for (const n of [p.N[0], p.N[p.N.length - 1]]) if (AD[n].length === 1) { let bd = 3.4, bn = -1; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const m of HD.get(hk(NX[n] + i * 8, NZ[n] + j * 8)) || []) { if (m === n || FM[m] !== p.f || p.N.includes(m)) continue; const d = Math.hypot(NX[m] - NX[n], NZ[m] - NZ[n]); if (d < bd) { bd = d; bn = m; } } if (bn >= 0) bag(n, bn, Math.max(.2, bd)); }
-  const n0 = NX.length, uca = []; for (const p of PR) for (const [i, ii] of [[0, 1], [p.N.length - 1, p.N.length - 2]]) { const n = p.N[i]; if (AD[n].length === 1) uca.push({ n, m: p.N[ii], f: p.f, p }); }
+  const n0 = NX.length, uca = []; for (const p of PR) for (const [i, ii] of [[0, 1], [p.N.length - 1, p.N.length - 2]]) { const n = p.N[i]; if (AD[n].length === 1) { uca.push({ n, m: p.N[ii], f: p.f, p }); if (p.f === 0) { const P = p.e.P, a = i ? P.length - 1 : 0, b = i ? a - 1 : 1; if (Math.hypot(P[a][0] - NX[n], P[a][1] - NZ[n]) < 1.6) G[n] = inisKot(w, P[a][0], P[a][1], P[b][0], P[b][1]); } } }
   const yay2 = (D0, sinir) => { const Q = D0.slice(); for (let t = 0; t < 90; t++) { let d = 0; for (let k = 0; k < n0; k++) { const i = t & 1 ? n0 - 1 - k : k; for (const [j, l] of AD[i]) if (Q[j] + l < Q[i] - 1e-3) { Q[i] = Q[j] + l; d = 1; } } if (!d) break; } void sinir; return Q; };
   const dL = yay2(Array.from({ length: n0 }, () => 1e9).map((v, i) => uca.some(u => u.n === i) ? 0 : v)); if (await bek()) return null;
   /* iki uç arasında gergin taban */
