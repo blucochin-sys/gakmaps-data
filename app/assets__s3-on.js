@@ -10,8 +10,8 @@
   var q = new URLSearchParams(location.search), la = parseFloat(q.get('lat')), lo = parseFloat(q.get('lon')); if (!isFinite(la) || !isFinite(lo)) { try { var s = JSON.parse(localStorage.getItem('gakmaps:fc-last') || 'null'); la = s && s.lat; lo = s && s.lon; } catch (e) { /* yok */ } }
   if (!isFinite(la) || !isFinite(lo) || la == null || lo == null) return; var m = Math.PI / 180, sn = Math.sin(la * m), X = (lo + 180) / 360, Y = .5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI), EQ = 40075016.686 * Math.cos(la * m);
   var al = function (z, r, f) { var n = Math.pow(2, z), d = r / EQ * n, x = X * n, y = Y * n; for (var a = Math.floor(x - d); a <= Math.floor(x + d); a++) for (var b = Math.floor(y - d); b <= Math.floor(y + d); b++) f(z, a, b); }, al2 = function (u) { fetch(u).then(function (r) { return r.arrayBuffer(); }).catch(function () {}); }, res = function (u) { var i = new Image(); i.crossOrigin = 'anonymous'; i.src = u; };
-  var D = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/', S = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/', dem = function (z, a, b) { res(D + z + '/' + a + '/' + b + '.png'); }, sat = function (z, a, b) { res(S + z + '/' + b + '/' + a + '.jpg'); };
-  al(13, 3100, dem); al(14, 2900, sat); var tel = matchMedia('(pointer:coarse)').matches;
+  var D = ['https://s3.amazonaws.com/elevation-tiles-prod', 'https://elevation-tiles-prod.s3.amazonaws.com', 'https://s3.us-east-1.amazonaws.com/elevation-tiles-prod'], S = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/', dem = function (z, a, b) { res(D[(a + b) % 3] + '/terrarium/' + z + '/' + a + '/' + b + '.png'); }, sat = function (z, a, b) { res(S + z + '/' + b + '/' + a + '.jpg'); };
+  al(13, 3100 + EQ / 8192, dem); al(14, 2900, sat); var tel = matchMedia('(pointer:coarse)').matches;
   var ag = 0; try { ag = +localStorage.getItem('gakmaps:karo') > Date.now() - 1728e5; } catch (e) { /* yok */ }
   /* sokak verisi: yalnız hızlı sunucu önden istenir; OpenFreeMap'e önden yük bindirilmez */
   if (ag) al(14, 1900, function (z, a, b) { al2('https://tiles.versatiles.org/tiles/osm/' + z + '/' + a + '/' + b); });
