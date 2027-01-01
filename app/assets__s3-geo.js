@@ -347,6 +347,12 @@ export class GeoWorld {
   /* yol noktaları: 32 m'lik hücreler */
   hcr(G, k) { const q = k === 'foot' ? 'fg' : 'wg'; return G.userData[q] || (G.userData[q] = (() => { const M = new Map(); for (const w of G.userData[k]) w.L.forEach((p, i) => { const e = Math.floor(p.x / 32) * 65536 + Math.floor(p.z / 32), L = M.get(e); L ? L.push(w, i) : M.set(e, [w, i]); }); return M; })()); }
   /* en yakın yol: noktaya değil doğru parçasına uzaklık; w yolun o noktadaki yarı genişliği */
+  /* gezmeye başlanan yer: park etmiş arabanın ya da yolun içi değil, en yakın boş kaldırım */
+  bosYer(p, dolu) {
+    const P = []; for (const G of this.b14.values()) if (G) for (const a of G.userData.park || []) if (Math.abs(a[0] - p.x) < 60 && Math.abs(a[2] - p.z) < 60) P.push(a);
+    const ok = (x, z) => { if (!this.find(14, x, z) || this.ocean(x, z) > .05) return false; const d = this.yol.d(x, z); return d >= .5 && d < 8 && !P.some(a => Math.hypot(a[0] - x, a[2] - z) < 3.4) && !dolu(x, z); };
+    for (let r = 0; r < 50; r += .8) for (let i = 0, n = r ? 20 : 1; i < n; i++) { const x = p.x + Math.cos(i / n * 6.2832) * r, z = p.z + Math.sin(i / n * 6.2832) * r; if (ok(x, z)) { p.x = x; p.z = z; return true; } } return false;
+  }
   near(x, z, main) {
     let bd = 1e9, bw = null, bi = 0, bt = 0; const I = Math.floor(x / 32), J = Math.floor(z / 32), T = []; for (const G of this.b14.values()) if (G) T.push(this.hcr(G, 'ways')); const bak = (i, j) => { const k = i * 65536 + j; for (const M of T) { const L = M.get(k); if (L) for (let q = 0; q < L.length; q += 2) { const w = L[q]; if (main && !w.main && w.w < 2.5) continue; for (let e = Math.max(0, L[q + 1] - 1); e <= Math.min(w.L.length - 2, L[q + 1]); e++) { const a = w.L[e], b = w.L[e + 1], dx = b.x - a.x, dz = b.z - a.z, t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = Math.hypot(a.x + dx * t - x, a.z + dz * t - z); if (d < bd - 1e-6) { bd = d; bw = w; bi = e; bt = t; } } } } };
     for (let r = 0; r < 14 && !(bw && bd < (r - 1) * 32); r++) { if (!r) bak(I, J); else for (let q = -r; q <= r; q++) { bak(I + q, J - r); bak(I + q, J + r); if (Math.abs(q) < r) { bak(I - r, J + q); bak(I + r, J + q); } } }
