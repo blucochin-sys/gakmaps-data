@@ -13,6 +13,7 @@
   var D = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/', S = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/', dem = function (z, a, b) { res(D + z + '/' + a + '/' + b + '.png'); }, sat = function (z, a, b) { res(S + z + '/' + b + '/' + a + '.jpg'); };
   al(13, 3100, dem); al(14, 2900, sat); var tel = matchMedia('(pointer:coarse)').matches;
   var ag = 0; try { ag = +localStorage.getItem('gakmaps:karo') > Date.now() - 1728e5; } catch (e) { /* yok */ }
-  var say = null; try { say = JSON.parse(localStorage.getItem('gakmaps:ofm') || 'null'); } catch (e) { /* yok */ } (say && say.u && Date.now() - say.t < 2592e5 ? Promise.resolve({ tiles: [say.u] }) : fetch('https://tiles.openfreemap.org/planet').then(function (r) { return r.json(); })).then(function (j) { var u = j.tiles[0], v = function (z, a, b) { if (ag) { if (z > 13) al2('https://tiles.versatiles.org/tiles/osm/' + z + '/' + a + '/' + b); } else al2(u.replace('{z}', z).replace('{x}', a).replace('{y}', b)); }; al(14, 1900, v); al(13, 3000, v); setTimeout(function () { al(11, 11000, v); al(9, 64000, v); }, 60); }).catch(function () {});
+  /* sokak verisi: yalnız hızlı sunucu önden istenir; OpenFreeMap'e önden yük bindirilmez */
+  if (ag) al(14, 1900, function (z, a, b) { al2('https://tiles.versatiles.org/tiles/osm/' + z + '/' + a + '/' + b); });
   setTimeout(function () { al(11, 11000, dem); al(9, 64000, dem); al(tel ? 12 : 13, 11000, sat); al(10, 64000, sat); }, 120);
 })();
