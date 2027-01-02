@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>GakMedia Yönetim</title>
+<title>Sayfa bulunamadı</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#060b16;color:#e8eef7;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .wrap{max-width:860px;margin:0 auto;padding:18px 14px 80px}h1{font-size:22px;margin:6px 0 14px;display:flex;align-items:center;gap:10px}h1 img{width:36px;height:36px;border-radius:9px}
@@ -15,9 +15,20 @@ button{background:#2563eb;color:#fff;border:0;border-radius:10px;padding:10px 16
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.st{font-size:13.5px;margin-top:10px;white-space:pre-wrap}.ok{color:#5be08a}.er{color:#ff7b7b}.mu{color:#8da0b8;font-size:12.5px}
 .it{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.08)}.it:first-child{border-top:0}.it span{flex:1;min-width:0}.it b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.it small{color:#8da0b8}
 .thumb{width:120px;height:68px;object-fit:cover;border-radius:8px;background:#0b1424;margin-top:6px;display:none}.ims{font-size:13px;color:#9db0c7}
+#yk{display:none;padding:22vh 20px;text-align:center;font-size:19px}#yk a{color:#7db4ff}body:not(.ac)>:not(#yk):not(script){display:none!important}body.yok #yk{display:block}
 </style>
 </head>
 <body>
+<div id="yk"><p>Sayfa bulunamadı.</p><p><a href="/">GakMaps haritası</a></p></div>
+<script>
+/* yalnız site sahibinin doğrulanmış oturumunda açılır */
+(async () => { let v = false; try {
+  if (localStorage.getItem('gk-auth-gak')) {
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'), c = createClient('https://fooomakmkcyunxhhrdus.supabase.co', 'sb_publishable_NEdom2JneMddDeDJcerOpA_GQUeGkwd', { auth: { storageKey: 'gk-auth-gak', autoRefreshToken: true, detectSessionInUrl: false } });
+    await c.auth.getSession(); const { data } = await c.auth.getUser(), m = String(data && data.user && data.user.email || '').trim().toLowerCase();
+    if (m) v = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m)))].map(x => x.toString(16).padStart(2, '0')).join('') === '1e40acafe68c4f3fdfe6cbe19692f77578cb249ba19a02e74de8586f208ad8e4';
+  } } catch (e) {} if (v) { document.title = 'GakMedia Yönetim'; document.body.classList.add('ac'); } else document.body.classList.add('yok'); })();
+</script>
 <div class="wrap">
 <h1><img src="/haberler/gakmedia-logo.png" alt="">GakMedia Yönetim</h1>
 
