@@ -11,7 +11,7 @@ import { Buf, K, U, rng, clamp, lerp, smooth, patch } from './s3-mat.js';
 import { Ulasim } from './s3-ulasim.js';
 import { Yemek } from './s3-yemek.js';
 import { Ozel } from './s3-ozel.js';
-import { kitap, ornek as blOrnek, geo as blGeo, L as BL } from './s3-bl.js';
+import { kitap, ornek as blOrnek, geo as blGeo, L as BL, Cati } from './s3-bl.js';
 import { Sokak } from './s3-sokak.js';
 import { adim } from './s3-geo.js';
 import { liste, kus, insanGlb } from './s3-model.js';
@@ -210,3 +210,18 @@ export class Izmir {
   birak() { const y = this.yem, u = this.ula; if (y?.icD) { const d = y.icD; y.tepsiSil(); y.icD = null; if (d.icR) d.icR.visible = true; if (d.G2) { d.G2.visible = false; d.don = null; } } if (u) { u.S.ic = null; u.S.binek = null; u.salonAt(null); } }
   dispose() { this.ula?.dispose(); this.yem?.dispose(); for (const [m, a, b, r] of this.old) { m.map = a; m.normalMap = b; m.roughness = r; } this.old = []; }
 }
+/* ---------------- bütün kentler: gerçek fotoğraf dokuları, Blender cepheleri, balkon, çatı ve sokaktaki insanlar ---------------- */
+export class Kent {
+  constructor(w) { this.w = w; this.x = 1e9; this.z = 0; this.tr = w.fam === 'tr' || w.fam === 'med' || w.fam === 'me'; const m = w.mats, D = (k, r) => [k, m.hemenDoku('gk-' + k + '_d', true, r), m.hemenDoku('gk-' + k + '_n', false, r)];
+    m.cepheAnlik(w.fam === 'tr' || w.fam === 'med' ? ['iz1', 'iz2', 'iz3', 'iz4', 'iz5', 'zemin', 'office', 'glass', 'rural', 'haus'] : ['zemin', 'office', 'glass', 'stone', 'haus', 'rural', 'iz1', 'iz2']); const T = this.T = m.kentT ||= Object.fromEntries(['asfalt:4.4', 'siva:1.6', 'beton:1.4'].map(a => { const [k, r] = a.split(':'); return [k, D(k, +r)]; }));
+    if (!m.kentS) { m.kentS = 1; for (const [k, t] of [['g_yol1', 'asfalt'], ['g_yol2', 'asfalt'], ['gravel', 'beton'], ['plaster', 'siva']]) { const a = m.get(k); a.map = T[t][1]; a.normalMap = T[t][2]; } m.get('paint').roughness = .2; const z = m.cepheAnlik(['z-kaldirim'])['z-kaldirim'], g = m.get('g_kal'); g.map = z.r; g.normalMap = z.n; }
+    /* kaldırım, parke ve asfalt dizisi yalnız güçlü aygıtta; en çok iki saniye beklenir */
+    this.zd = null; this.hazir = w.low && w.dok < 2 ? Promise.resolve() : Promise.race([(() => { const F = m.cepheAnlik(['z-kaldirim', 'z-parke']); return Promise.all([F['z-kaldirim'].r, F['z-kaldirim'].n, F['z-parke'].r, F['z-parke'].n, T.asfalt[1], T.asfalt[2]].map(t => t.yuk)).then(L => { if (L.every(Boolean)) this.zd = m.zeminDizi(T.asfalt); }); })(), new Promise(f => setTimeout(f, 2000))]); this.hazir.then(() => { this.ok = 1; }); }
+  cephe(fl, A, sanayi, r) { const q = r(); if (fl > 18) return q < .62 ? 'glass' : 'office'; if (fl > 11) return q < .4 ? 'iz3' : q < .7 ? 'office' : 'iz2'; if (sanayi) return 'office'; if (fl <= 2.5) return A < 260 ? q < .5 ? 'iz5' : q < .85 ? 'rural' : 'haus' : q < .5 ? 'iz1' : 'office'; if (fl <= 4) return q < .30 ? 'iz5' : q < .62 ? 'iz1' : q < .88 ? 'iz4' : 'iz3'; return q < .32 ? 'iz1' : q < .60 ? 'iz4' : q < .82 ? 'iz2' : 'iz3'; }
+  basla() { if (this.bas9) return; this.bas9 = 1; kitap().then(() => { if (this.w.dead) return; this.mobilya(); for (const m of [...[].concat(this.bank), ...[].concat(this.cop)]) this.w.group.remove(m); for (const m of this.balk.flat()) m.layers.set(3); if (this.tr && BL.gunes) { this.w.catiM = new Cati(this.w); } this.hz = 1; }).catch(e => console.warn('kent', e)); }
+  update(x, z) {
+    if (!this.hz) return; const w = this.w, S = w.sahne; if (!S?.walk) return; for (const k of [this.kisi, this.hay]) if (k && !k.k3) { k.k3 = 1; for (const m of [...k.q.flat(), k.gol]) m.layers.set(3); } const yk = S.pl ? S.pl.y - w.h(x, z) : 0, uz = !!S.walk.uc && yk > 80; if (uz !== this.uz) { this.uz = uz; for (const k of [this.kisi, this.hay]) if (k) { for (const L of k.q) for (const m of L) m.visible = !uz; k.gol.visible = !uz; } } if (!uz) { this.kisi?.update(x, z); this.hay?.update(x, z); } this.marti?.update(x, z);
+    if (this.bis && adim(this.bis, w.low ? 1 : 1.6)) this.bis = null; if (Math.hypot(x - this.x, z - this.z) < (yk > 70 ? 60 : 16)) return; this.x = x; this.z = z; this.bis = this.balkon(x, z);
+  }
+}
+for (const k of ['mobilya', 'balkon']) Kent.prototype[k] = Izmir.prototype[k];

@@ -13,7 +13,7 @@ const aile = e => e.rail ? 1 : e.tr > 3 ? 2 : 0;
 /* köprünün yere indiği kot: yalnız ölçülmüş araziden ve köprünün kendi yönünden bulunur. Köprü de ona bağlanan yol da aynı değeri kullanır; ikisi ayrı karolarda ayrı zamanda kurulsa bile uç uca gelir */
 export function inisKot(w, x, z, bx, bz) { const l = Math.hypot(x - bx, z - bz) || 1, ux = (x - bx) / l, uz = (z - bz) / l, h = d => w.fix(x + ux * d, z + uz * d, 12), a = h(0), b = (h(10) + h(20) + h(30)) / 3; return Math.max(a, Math.min(b, a + 1.4), w.sea + 2); }
 export async function kopruler(w, T, oz, parca, bek) {
-  const o = T.o, KR = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { let q = w.vec.get('14/' + (T.x + a) + '/' + (T.y + b)); if (!q?.ok) q = await Promise.race([w.needVec(14, T.x + a, T.y + b).catch(() => null), new Promise(f => setTimeout(f, 2500))]); if (q?.ok) KR.push(q); } if (w.dead) return null;
+  const o = T.o, KR = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { let q = w.vec.get('14/' + (T.x + a) + '/' + (T.y + b)); if (!q?.ok) q = await Promise.race([w.needD(14, T.x + a, T.y + b).catch(() => null), new Promise(f => setTimeout(f, 2500))]); if (q?.d) KR.push(q); } if (w.dead) return null;
   const X0 = o.x - PAY, X1 = o.x + o.s + PAY, Z0 = o.z - PAY, Z1 = o.z + o.s + PAY, BR = [], YK = []; for (const q of KR) { const k = topla(w, q, oz, parca); YK.push(k); for (const e of k.B) if (e.P.some(p => p[0] > X0 && p[0] < X1 && p[1] > Z0 && p[1] < Z1) && !(e.tr > 3 && w.iz?.hava?.saha(e.P[0][0], e.P[0][1]))) BR.push(e); if (await bek()) return null; }
   if (!BR.length) return { D: [], S: [] };
   const S0 = w.sea, gy = (x, z) => { const h = w.yol.h(x, z) ?? w.fix(x, z, 12); return h < S0 + 1 ? S0 + 2 : h; };
