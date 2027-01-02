@@ -1,0 +1,17 @@
+gdelt 2026-11-29 olay 56566 çift 778
+gdelt 2026-11-30 olay 96259 çift 1190
+gdelt 2027-01-01 olay 62819 çift 780
+ilk 40: RU-UA 86(5080), IL-PS 82(2245), FI-RU 80(1200), CU-US 79(13590), ET-SD 75(1185), IL-LB 71(1152), IL-IR 70(1485), SA-YE 69(447), IR-US 67(2679), US-VE 60(693), CU-VE 59(588), CU-IR 57(1292), CU-GB 57(615), CN-US 55(3079), PL-RU 54(207), IQ-KW 54(69), GB-RU 54(214), QA-SD 53(136), RU-US 52(1690), EG-ET 51(98), SD-TR 50(35), CO-CU 50(323), CU-DE 49(136), HN-US 49(85), PL-UA 48(78), SO-US 48(459), TW-US 47(408), IL-SY 47(752), CU-FR 47(409), NG-TD 47(155), CM-TD 47(77), CN-CU 46(1003), AF-PK 46(475), CU-MX 46(580), MX-US 46(832), CU-RU 46(1190), AE-IL 45(259), EG-SD 45(113), CU-ES 44(282), CN-TW 44(1043)
+haber FI-RU HTTP Error 429: Too Many Requests
+haber CU-US HTTP Error 429: Too Many Requests
+haber ET-SD HTTP Error 429: Too Many Requests
+haber IL-LB HTTP Error 429: Too Many Requests
+haber IL-IR HTTP Error 429: Too Many Requests
+haber IR-US HTTP Error 429: Too Many Requests
+haber US-VE HTTP Error 429: Too Many Requests
+haber CU-VE HTTP Error 429: Too Many Requests
+haber CU-IR HTTP Error 429: Too Many Requests
+haber CU-GB HTTP Error 429: Too Many Requests
+haber CN-US HTTP Error 429: Too Many Requests
+haberli çift 36 / 37
+jeo.json 60329
