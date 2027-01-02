@@ -21,6 +21,11 @@
     if (sayYol && !artir) return; sayYol++;
     try { const r = await fetch(SY, { method: 'POST', keepalive: true, headers: { apikey: SK, 'content-type': 'application/json' }, body: JSON.stringify({ artir: artir === true }) }); const n = r.ok ? await r.json() : null; if (typeof n === 'number') { bilgi.n = Math.max(n, bilgi.g || 0, artir ? bilgi.n || 0 : 0); yaz(KB, bilgi); indirYaz(); } } catch (_) {} finally { sayYol--; }
   }
+  /* hangi telefonlara iniyor: yalnız model ve Android sürümü toplu sayılır, kişiye ait bir bilgi gönderilmez */
+  async function cihazYaz(t) {
+    const ua = navigator.userAgent; if (!/Android/.test(ua)) return; let m = '', s = ''; try { const h = await navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion']); m = h.model || ''; s = (h.platformVersion || '').split('.')[0]; } catch (_) {} const u = /Android ([\d.]+);(?: [a-z]{2}[-_][a-z]{2};)? ([^;)]+?)(?: Build|;|\))/i.exec(ua); if (!m && u && u[2] !== 'K') m = u[2]; if (!s && u) s = u[1];
+    try { const r = await fetch(SY.replace('gk_indir', 'gk_cihaz_yaz'), { method: 'POST', keepalive: true, headers: { apikey: SK, 'content-type': 'application/json' }, body: JSON.stringify({ t, m, s }) }); return r.ok; } catch (_) { return false; }
+  }
   const acikMi = () => { const k = q('#gkIn'); return !!(k && k.classList.contains('on')); };
   function sayDongu() { clearTimeout(sayT); sayT = setTimeout(async () => { if (!document.hidden) { await indirmeSay(); surumBak(); } sayDongu(); }, acikMi() ? 4000 : 15000); }
   /* yalnız son sürümün adresi, boyutu ve numarası */
@@ -48,13 +53,13 @@
         <div class="kr">${QR}<span>Telefonuna indirmek için kamerayı bu koda tut.</span></div></div>`);
       document.body.appendChild(k); const kapa = () => k.classList.remove('on');
       k.addEventListener('mousedown', e => { if (e.target === k) kapa(); }); q('.x', k).onclick = kapa; document.addEventListener('keydown', e => { if (e.key === 'Escape') kapa(); });
-      q('.bt', k).addEventListener('click', () => { const e = q('[data-s=n]', k); e.classList.remove('art'); void e.offsetWidth; e.classList.add('art'); bilgi.g = (bilgi.g || bilgi.n || 0) + 1; bilgi.n = Math.max(bilgi.n || 0, bilgi.g); indirYaz(); surT = 0; indirmeSay(true); sayDongu(); });
+      q('.bt', k).addEventListener('click', () => { const e = q('[data-s=n]', k); e.classList.remove('art'); void e.offsetWidth; e.classList.add('art'); bilgi.g = (bilgi.g || bilgi.n || 0) + 1; bilgi.n = Math.max(bilgi.n || 0, bilgi.g); indirYaz(); surT = 0; indirmeSay(true); cihazYaz('indirme'); sayDongu(); });
     }
     indirYaz(); k.classList.add('on'); indirmeSay(); surumBak(); sayDongu();
   }
   window.gkIndirAc = indirAc;
   function indirKur() {
-    if (uygulamada()) { document.documentElement.classList.add('gk-uyg'); return; }
+    if (uygulamada()) { document.documentElement.classList.add('gk-uyg'); if (!oku('gk_cihaz1')) setTimeout(() => cihazYaz('uygulama').then(r => r && yaz('gk_cihaz1', 1)), 4000); return; }
     const t = q('#topbar'); if (!t || q('#gkIndir')) return;
     const b = el('button', 'gkIndir', `${ik('android-logo')}<span><b>İndir</b><small></small></span>`); b.type = 'button'; b.setAttribute('aria-label', 'GakMaps Android uygulamasını indir'); b.onclick = indirAc;
     const s = q('#searchWrap'); s.after(b); indirYaz(); setTimeout(() => { indirmeSay(); surumBak(); sayDongu(); }, 1200); document.addEventListener('visibilitychange', () => { if (!document.hidden) indirmeSay(); });
