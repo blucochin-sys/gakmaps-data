@@ -5679,7 +5679,7 @@ async function updateScalePointer(latlng, pick) {
 }
 /* seçilen yerin 3B sahnesi (dosyalar ve harita karoları) sayfaya geçilmeden iner: açılışta beklenmez. Veri tasarrufunda ve yavaş bağlantıda çalışmaz */
 let gk3bT = 0; const gk3bY = new Set();
-function gk3bHazir(lat, lon) { try { const c = navigator.connection, k = lat.toFixed(3) + ',' + lon.toFixed(3); if (c && (c.saveData || /2g|3g/.test(c.effectiveType || '')) || gk3bY.has(k) || gk3bY.size > 5 || !(lat > -80 && lat < 80)) return; gk3bY.add(k); window.GK3B = { lat: +lat.toFixed(3), lon: +lon.toFixed(3) }; const s = document.createElement('script'); s.src = '/assets/s3-on.js?v=10'; s.onload = () => s.remove(); document.head.appendChild(s); } catch (_) {} }
+function gk3bHazir(lat, lon) { try { const c = navigator.connection, k = lat.toFixed(3) + ',' + lon.toFixed(3); if (c && (c.saveData || /2g|3g/.test(c.effectiveType || '')) || gk3bY.has(k) || gk3bY.size > 5 || !(lat > -80 && lat < 80)) return; gk3bY.add(k); window.GK3B = { lat: +lat.toFixed(3), lon: +lon.toFixed(3) }; const s = document.createElement('script'); s.src = '/assets/s3-on.js?v=11'; s.onload = () => s.remove(); document.head.appendChild(s); } catch (_) {} }
 document.addEventListener('pointerover', e => { const a = e.target && e.target.closest && e.target.closest('a[href*="gunluk-hava-durumu/?lat="]'); if (!a) return; const q = new URLSearchParams(a.getAttribute('href').split('?')[1]); gk3bHazir(+q.get('lat'), +q.get('lon')); }, { passive: true });
 /* ================= v11n: Windy tarzı seçim iğnesi =================
    Dokunulan noktada nokta + ince çizgi + küçük değer kutusu; kutuda kapatma çarpısı var.

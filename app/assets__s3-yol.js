@@ -148,9 +148,9 @@ export class Zemin {
   }
   /* köprünün yere indiği yer: tabliye ile yol arasında kalan fark, yol boyunca yedirilir; araba köprüden inerken basamağa düşmez. u: uç noktası, kotu, köprüden dışa yön, yarı en */
   kv = new Map();
-  kavus(u) { const k = Math.round(u.x) + ',' + Math.round(u.z); if (this.kv.has(k)) return; this.kv.set(k, u); this.kvU(u); }
+  kavus(u) { const k = Math.round(u.x) + ',' + Math.round(u.z); const o = this.kv.get(k); if (o) { if (Math.abs(o.y - u.y) < .03) return; o.y = u.y; this.kvU(o); return; } this.kv.set(k, u); this.kvU(u); }
   kvU(u) {
-    const h0 = this.h(u.x + u.dx * .4, u.z + u.dz * .4); if (h0 == null) return; u.e = 0; if (Math.abs(u.y - h0) > 3.2) return; const T = []; for (let tur = 0; tur < 3; tur++) { const E = []; let m = 0;
+    const h0 = this.h(u.x + u.dx * .4, u.z + u.dz * .4); if (h0 == null) return; if (Math.abs(u.y - h0) > 3.2) { u.e ??= 0; return; } u.e ??= 0; const T = u.e ? [...u.E] : []; for (let tur = 0; tur < 3; tur++) { const E = []; let m = 0;
     /* ilk 5 m tabliye kotunda, sonrası en çok %7,5 eğimle araziye kavuşur */ for (let s = 0; s < 64; s++) { const h = this.h(u.x + u.dx * s, u.z + u.dz * s); if (h == null) break; const g = .075 * Math.max(0, s - 5), e = clamp(h, u.y - g, u.y + g) - h; if (s > 5 && Math.abs(e) < .01) break; E.push(clamp(e, -4, 4)); m = Math.max(m, Math.abs(e)); }
     if (m < .05) break; while (E.length < 8) E.push(0); for (let k = 0; k < 6; k++) E.push(0); const F = E.map((v, i) => { if (i < 3) return v; let t = 0, n = 0; for (let k = -2; k <= 2; k++) if (E[i + k] !== undefined) { t += E[i + k]; n++; } return t / n; }); u.E = F; for (const q of this.K.values()) this.kvT(q, u); F.forEach((v, i) => { T[i] = (T[i] || 0) + v; }); } if (T.length) { u.E = T; u.e = 1; }
   }
