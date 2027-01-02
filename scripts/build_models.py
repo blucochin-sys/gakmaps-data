@@ -129,12 +129,44 @@ def build_hr(out):
 
 
 # ------------------------------------------------------------------ akıntı ve kar kalınlığı
+def ic_akinti(run, steps, lat, lon):
+    """Küresel modelin çözmediği kapalı denizlerin (Hazar, Azak) yüzey akıntısı; hata olursa boş kalır, diğer denizler etkilenmez."""
+    try:
+        import ic_deniz as icd
+        table = {("10u", "sfc", ""): "u", ("10v", "sfc", ""): "v"}
+
+        def work(s):
+            try:
+                m = {k: be.decode_message(b) for k, b in ba.ec_fetch(SOURCES, run, s, {"u", "v"}, table=table).items()}
+                la, lo, r = m["u"]["lats"], m["u"]["lons"], {}
+                for ad, d in icd.DENIZ.items():
+                    a0, a1, b0, b1 = d["kutu"]
+                    iy, ix = np.where((la >= a0 - .6) & (la <= a1 + .6))[0], np.where((lo >= b0 - .6) & (lo <= b1 + .6))[0]
+                    r[ad] = (la[iy], lo[ix], m["u"]["values"][np.ix_(iy, ix)].astype(np.float64), m["v"]["values"][np.ix_(iy, ix)].astype(np.float64))
+                return r, None
+            except Exception as e:      # noqa: BLE001
+                return None, e
+
+        R = {}
+        for s, (r, err) in be.prefetch(work, list(range(0, 145, 3)) + list(range(150, 361, 6)), 6, 8):
+            if err is None:
+                R[s] = r
+        if len(R) < 60:
+            raise RuntimeError(f"rüzgâr adımı eksik: {len(R)}")
+        return icd.hesapla(bg.http_get, R, steps, lat, lon, log)
+    except Exception as e:      # noqa: BLE001
+        log(f"  iç deniz akıntısı yapılamadı: {e}")
+        traceback.print_exc()
+        return {}
+
+
 def build_cur(out):
-    run = pick_ec(240, "0p25")
+    run = pick_ec(360, "0p25")
     log(f"ECMWF akıntı / kar kalınlığı: {iso(run)}")
     table = {("sve", "sfc", ""): "u", ("svn", "sfc", ""): "v", ("sd", "sfc", ""): "sd", ("rsn", "sfc", ""): "rsn"}
-    steps = list(range(0, 241, 12))
+    steps = list(range(0, 361, 12))
     lat, lon = bg.target_axes(.25)
+    ic = ic_akinti(run, steps, lat, lon)
 
     def work(s):
         try:
@@ -162,6 +194,8 @@ def build_cur(out):
                 uv.append(bg.regrid(v, m["lats"], m["lons"], lat, lon))
             fin = np.isfinite(uv[0]) & (np.hypot(uv[0], uv[1]) > 0)
             uv = [np.where(fin, a, np.nan) for a in uv]                     # kara = tam sıfır ya da boş
+            if s in ic:                                                     # Hazar ve Azak: kendi modelimiz
+                uv = [np.where(np.isfinite(b), b, a) for a, b in zip(uv, ic[s])]
             tot += put(out / "cur" / f"s{s:03d}.bin.gz", pack(uv[0], 100) + pack(uv[1], 100))
             man["cur"][str(s)] = f"s{s:03d}.bin.gz"
             if s == 0:
@@ -173,7 +207,7 @@ def build_cur(out):
             cm = np.where(np.nan_to_num(r["sd"]) >= 9.9, np.nan, cm)        # kalıcı buzul (Grönland, Antarktika) 10 m sabittir: kar kalınlığı değil
             tot += put(out / "cur" / f"d{s:03d}.bin.gz", pack(np.clip(cm, 0, 3000), 10))
             man["snow"][str(s)] = f"d{s:03d}.bin.gz"
-    if len(man["cur"]) < 10:
+    if len(man["cur"]) < 20:
         raise SystemExit("akıntı: yeterli adım yok")
     write_json(out / "cur" / "manifest.json", man)
     log(f"akıntı tamam: {tot / 1e6:.0f} MB")

@@ -44,6 +44,7 @@ GFS_ROOTS = [("aws", "https://noaa-gfs-bdp-pds.s3.amazonaws.com")]
 GEFS_ROOT = "https://noaa-gefs-pds.s3.amazonaws.com"
 
 EC_STEPS = list(range(0, 145, 3)) + list(range(150, 241, 6))       # 65 adım: 0-144 sa her 3 sa, 150-240 sa her 6 sa
+EC_UZAK = list(range(252, 361, 12))                                # 10-15. gün: yalnız basınç, 850 hPa (diğerleri hd-data dalından gelir)
 EC_PTYPE_MAX = 144
 EC_SST_STEPS = list(range(0, 241, 24))                             # deniz sıcaklığı yavaş değişir: günde bir
 GFS_STEPS = EC_STEPS
@@ -232,6 +233,8 @@ EC_WANT = {
 
 
 def ec_keys_for(step):
+    if step > EC_STEPS[-1]:
+        return {"msl", "z850", "t850"}
     k = {"t2m", "d2m", "u10", "v10", "msl", "t850", "z850", "u500", "v500", "tcc", "cape", "tp", "sf"}
     if step <= EC_PTYPE_MAX:
         k.add("ptype")
@@ -410,7 +413,7 @@ def sst_from_skt(skt, swh_msg, sea):
 
 
 def build_ecmwf(run, sources, workers, now):
-    steps = EC_STEPS
+    steps = EC_STEPS + [s for s in EC_UZAK if s > EC_STEPS[-1] and EC_STEPS[-1] >= 240]
     log(f"ECMWF aux: {iso(run)}, {len(steps)} adım, kaynaklar {','.join(sources)}")
     swh = None
     try:

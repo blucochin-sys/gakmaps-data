@@ -7,6 +7,7 @@ GakMaps canlı takip verisi (live-data dalı).
   covid.json  : WHO COVID-19 haftalık vaka/ölüm (ülke başına son dönem)
   health.json : ECDC halk sağlığı olayları (ülke başına vaka/ölüm) ve Avrupa solunum virüsü gözetimi (ERVISS)
   yagis/      : NOAA/NESDIS birleşik uydu yağış şiddeti (GOES, Himawari, Meteosat; 10 dk), 45 derecelik küçük parçalar
+  gol.json    : Köyceğiz Gölü su sıcaklığı (NASA VIIRS / MODIS yüzey sıcaklığı)
   ships.json  : NOAA NDBC gönüllü gözlem gemileri; AISSTREAM_KEY tanımlıysa aisstream.io küresel AIS konumları
 Bir kaynak hata verirse önceki dosya korunur.
 """
@@ -465,6 +466,47 @@ def yagis():
     save("yagis/i.json", {"t": sorted(var)})
 
 
+GIBS = "https://gibs.earthdata.nasa.gov/"
+GOL = {"koycegiz": (36.93, 28.66)}
+
+
+def gol():
+    """Küçük göllerin su yüzeyi sıcaklığı: NASA VIIRS / MODIS yüzey sıcaklığı (1 km), son 12 günün bulutsuz geçişleri. 6 saatte bir."""
+    f, simdi = OUT / "gol.json", int(time.time())
+    if f.exists() and simdi - json.loads(f.read_text()).get("t", 0) < 21000:
+        return
+    kutuphane()
+    from PIL import Image
+    R = {}
+    for e in re.findall(r"<ColorMapEntry([^>]*)>", get(GIBS + "colormaps/v1.3/MODIS_Land_Surface_Temp.xml").decode("utf-8")):
+        c, v = re.search(r'rgb="(\d+),(\d+),(\d+)"', e), re.search(r' value="[\[(]?([\d.]+)', e)
+        if c and v:
+            R[tuple(map(int, c.groups()))] = float(v.group(1)) - 273.15
+    out = {}
+    for ad, (la, lo) in GOL.items():
+        X = (lo + 180) / 360 * 128 * 256
+        Y = (1 - math.log(math.tan(math.pi / 4 + math.radians(la) / 2)) / math.pi) / 2 * 128 * 256
+        D = []
+        for g in range(13):
+            gun = time.strftime("%Y-%m-%d", time.gmtime(simdi - g * 86400))
+            for k in ("VIIRS_NOAA20_Land_Surface_Temp_Day", "VIIRS_NOAA20_Land_Surface_Temp_Night", "VIIRS_NOAA21_Land_Surface_Temp_Night", "MODIS_Aqua_Land_Surface_Temp_Night"):
+                try:
+                    im = Image.open(io.BytesIO(get(GIBS + "wmts/epsg3857/best/%s/default/%s/GoogleMapsCompatible_Level7/7/%d/%d.png" % (k, gun, Y // 256, X // 256), 20))).convert("RGBA")
+                except Exception:
+                    continue
+                p = im.getpixel((int(X) % 256, int(Y) % 256))
+                if p[3] and p[:3] in R:
+                    D.append(R[p[:3]])
+        if len(D) >= 4:
+            D.sort()
+            ust = D[int(len(D) * .9)]
+            D = [v for v in D if v > ust - 4]                       # bulut karışan geçişler soğuk çıkar
+            out[ad] = {"su": round(D[len(D) // 2], 1), "n": len(D)}
+            print("gol", ad, out[ad])
+    if out:
+        save("gol.json", {"t": simdi, **out})
+
+
 def gkw_tazele():
     """GitHub zamanlayıcısı gözlem toplamayı günde birkaç kez çalıştırıyor; gözlem verisi 50 dakikadan eskiyse iş buradan başlatılır."""
     R = os.environ.get("GITHUB_REPOSITORY")
@@ -496,7 +538,7 @@ def yap(*fs):
 # Uçaklar kendi kolunda toplanır; başka bir kaynağın yavaşlığı uçakların 10 dakikalık yenilenmesini geciktiremez.
 A = threading.Thread(target=yap, args=(planes,), daemon=True)
 B = threading.Thread(target=yap, args=(ships, buoys, health, covid), daemon=True)
-C = threading.Thread(target=yap, args=(gkw_tazele, yagis), daemon=True)
+C = threading.Thread(target=yap, args=(gkw_tazele, yagis, gol), daemon=True)
 A.start()
 B.start()
 C.start()

@@ -31,9 +31,9 @@ import build_aux as ba     # noqa: E402
 log, iso, write_json = bg.log, bg.iso, bg.write_json
 NOW = dt.datetime.now(dt.timezone.utc)
 SOURCES = ["aws", "google", "ecmwf"]
-S9 = list(range(0, 73, 3)) + list(range(78, 145, 6)) + list(range(156, 241, 12))      # 9 km dosyaları büyük: uzak günlerde seyrek
-S25 = list(range(0, 145, 3)) + list(range(150, 241, 6))
-SST = list(range(0, 241, 24))
+S9 = list(range(0, 73, 3)) + list(range(78, 145, 6)) + list(range(156, 361, 12))      # 9 km dosyaları büyük: uzak günlerde seyrek
+S25 = list(range(0, 145, 3)) + list(range(150, 361, 6))                               # 15 gün
+SST = list(range(0, 361, 24))
 NAN = 255
 F = {
     "tcc": dict(scale=2.0, off=0.0), "rh": dict(scale=1.0, off=0.0), "dew": dict(scale=.5, off=-75.0), "feels": dict(scale=.5, off=-75.0),
@@ -150,7 +150,7 @@ def ec1(out):
                 o.put("feels", s, fl, A9)
 
     ec_loop(S9, lambda s: table.values(), table, "0p1", fn)
-    o.close({"*": 36})
+    o.close({"*": 44})
 
 
 def ec2(out):
@@ -162,8 +162,7 @@ def ec2(out):
         w = {"cape"}
         if s:
             w |= {"tp", "sf"}
-            if s <= 144:
-                w.add("ptype")
+            w.add("ptype")
         if s in SST:
             w.add("skt")
         if s == 0:
@@ -198,7 +197,7 @@ def ec2(out):
             o.put("sst", s, np.where(st["sea"] & (v > -2.4) & (v < 42), v, np.nan), A9)
 
     ec_loop(S9, want, table, "0p1", fn)
-    o.close({"*": 36, "ptype": 28, "sst": 8})
+    o.close({"*": 44, "ptype": 40, "sst": 12})
 
 
 def ec3(out):
@@ -213,7 +212,7 @@ def ec3(out):
             o.put("shear", s, np.hypot(r["u5"] - r["u"], r["v5"] - r["v"]), A25)
 
     ec_loop(S25, lambda s: table.values(), table, "0p25", fn, 5)
-    o.close({"*": 50})
+    o.close({"*": 68})
 
 
 # ------------------------------------------------------------------ DWD dalga modeli
@@ -291,6 +290,83 @@ def dwd_olu(runs, valid):
     return G[0], np.where(np.isfinite(G[0]) & ~np.isfinite(G[1]), 0, G[1])
 
 
+# ------------------------------------------------------------------ partikül madde, 5. günden sonrası
+# GEFS-Aerosols 120 saatte biter; NASA GEOS-FP yüzey PM2.5 / PM10 tahmini 10 güne kadar sürer. 10. günden sonra tahmin ortalamasına yumuşakça yaklaşır.
+GDS = "https://opendap.nccs.nasa.gov/dods/GEOS-5/fp/0.25_deg/fcast/inst1_2d_hwl_Nx/inst1_2d_hwl_Nx."
+
+
+def geos_al(run, h, var):
+    """GrADS Data Server ikili altkümesi -> 721x1440, µg/m³. Dosya çalıştırmadan 2 saat önce başlar, saatliktir."""
+    b = bg.http_get(f"{GDS}{run:%Y%m%d_%H}.dods?{var}%5B{h + 2}%5D%5B0:720%5D%5B0:1151%5D")
+    i = b.find(b"Data:\n")
+    if i < 0:
+        raise ValueError(b[:160].decode("utf-8", "replace"))
+    n = int.from_bytes(b[i + 6:i + 10], "big")
+    if n != 721 * 1152:
+        raise ValueError(f"GEOS boyut {n}")
+    a = np.frombuffer(b, ">f4", n, i + 14).reshape(721, 1152).astype(np.float32)
+    a = np.where((a >= 0) & (a < 1), a, np.nan)
+    x = np.arange(1440) * .25 / .3125
+    j = x.astype(int)
+    w = (x - j).astype(np.float32)
+    return (a[:, j % 1152] * (1 - w) + a[:, (j + 1) % 1152] * w) * 1e9
+
+
+def kutu(a, r):
+    """NaN'sız kutu ortalaması (boylamda sarar)"""
+    for ax in (0, 1):
+        p = np.pad(a, [(r + 1, r) if i == ax else (0, 0) for i in (0, 1)], mode="edge" if ax == 0 else "wrap").astype(np.float64)
+        c = np.cumsum(p, axis=ax)
+        a = ((c[2 * r + 1:] - c[:-2 * r - 1]) if ax == 0 else (c[:, 2 * r + 1:] - c[:, :-2 * r - 1])) / (2 * r + 1)
+    return a
+
+
+def pm_uzat(o, rg, pm):
+    son = 120
+    gr = None
+    for k in range(3):                                                                         # yalnız 00 UTC çalıştırması 10 güne uzanır
+        r = NOW.replace(hour=0, minute=0, second=0, microsecond=0) - dt.timedelta(days=k)
+        try:
+            geos_al(r, 24, "pm25")
+            gr = r
+            break
+        except Exception as e:      # noqa: BLE001
+            log(f"  GEOS-FP {iso(r)}: {e}")
+    kay = None if gr is None else int((rg - gr).total_seconds() // 3600)                        # GEFS saatine eklenir
+    log(f"GEOS-FP: {iso(gr) if gr else 'yok'}")
+    for var, key in (("pm25", "pm25"), ("pm", "pm10")):
+        G, uc = pm[key], son
+        if len(G) < 15:
+            continue
+        if gr is not None:
+            top = 240 - kay
+            ort = [s for s in (102, 108, 114, 120) if s in G]
+            try:
+                ge = np.mean([np.nan_to_num(geos_al(gr, s + kay, var)) for s in ort], axis=0)
+                gf = np.mean([np.nan_to_num(G[s]) for s in ort], axis=0)
+                oran = np.clip((kutu(gf, 8) + 1) / (kutu(ge, 8) + 1), .2, 5)                    # iki modelin düzey farkı geçişte sıçrama yapmasın
+                for s in range(126, top + 1, 6):
+                    try:
+                        v = np.nan_to_num(geos_al(gr, s + kay, var)) * oran ** np.exp(-(s - 120) / 60.0)
+                    except Exception as e:      # noqa: BLE001
+                        log(f"  GEOS {var} +{s}: {e}")
+                        continue
+                    G[s] = v.astype(np.float32)
+                    uc = s
+                    o.put(key, s, v, ba.ATTRIB["gefs"], rg)
+            except Exception as e:      # noqa: BLE001
+                log(f"  GEOS {var}: {e}")
+        M = np.mean([np.nan_to_num(v) for v in G.values()], axis=0)
+        for s in range(uc + 6, 361, 6):
+            onc = max((t for t in G if t <= uc and (s - t) % 24 == 0), default=None)
+            if onc is None:
+                continue
+            o.put(key, s, M + (np.nan_to_num(G[onc]) - M) * np.exp(-(s - uc) / 36.0), ba.ATTRIB["gefs"], rg)
+        if key in o.man:
+            o.man[key]["pk"] = [[son, "NOAA GEFS"]] + ([[uc, "NASA GEOS-FP"]] if uc > son else []) + [[360, "GakMaps uzun vade"]]
+        log(f"  {key}: GEOS {uc} saate kadar, toplam {len(o.man[key]['steps'])} adım, ort {float(M.mean()):.1f}")
+
+
 def pick_deniz(recs):
     """ölü dalga sistemleri + toplam dalga (yalnız deniz hücresini tanımak için)"""
     out = ba.pick_wave(recs)
@@ -303,7 +379,7 @@ def pick_deniz(recs):
 def noaa(out):
     o = Out(out, "noaa", None)
     root = ba.GFS_ROOTS[0][1]
-    run = ba.pick_run6(NOW, lambda r: bg.http_ok(ba.gfs_wave_url(root, r, 240) + ".idx") and bg.http_ok(ba.gfs_atmos_url(root, r, 240) + ".idx"))
+    run = ba.pick_run6(NOW, lambda r: bg.http_ok(ba.gfs_wave_url(root, r, S25[-1]) + ".idx") and bg.http_ok(ba.gfs_atmos_url(root, r, S25[-1]) + ".idx"))
     if run:
         log(f"GFS: {iso(run)}")
         dr = {m: dwd_run(m, n) for m, n in (("gwam", 174), ("ewam", 78))}
@@ -336,7 +412,7 @@ def noaa(out):
                 if "sw1p" in p:
                     o.put("sw1p", s, np.where(ok & ~np.isfinite(p["sw1p"]), 0, p["sw1p"]), OLU, run)
             for k in ("sw1h", "sw2h", "ozone", "vis"):
-                if k in p and not (k == "vis" and s > 144):
+                if k in p:
                     o.put(k, s, p[k], ba.ATTRIB["gfs"], run)
     for k in ("swth", "sw1p"):
         if k in o.man:
@@ -350,10 +426,18 @@ def noaa(out):
                 log(f"  gefs f{s:03d}: {e}")
                 return {}
 
+        pm = {"pm25": {}, "pm10": {}}
         for s, p in be.prefetch(work2, ba.GEFS_STEPS, 5, 8):
             for k, v in p.items():
-                o.put(k, s, np.clip(ba.to_ug(v), 0, None), ba.ATTRIB["gefs"], rg)
-    o.close({"*": 50, "vis": 40, "pm25": 30, "pm10": 30})
+                v = np.clip(ba.to_ug(v), 0, None)
+                o.put(k, s, v, ba.ATTRIB["gefs"], rg)
+                if s % 6 == 0:
+                    pm[k][s] = v.astype(np.float32)
+        try:
+            pm_uzat(o, rg, pm)
+        except Exception as e:      # noqa: BLE001
+            log(f"  toz uzun vade: {e}")
+    o.close({"*": 68, "pm25": 30, "pm10": 30})
 
 
 if __name__ == "__main__":
