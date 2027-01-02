@@ -14,15 +14,18 @@ Fizik cekirdegi (iki boyutlu):
   4) Dogrulama: gecmis saatlerde ayni yontem calistirilir, gercek olcumle ve "kalicilik" (degisim yok)
      ile karsilastirilir.
   5) Yagis: METAR havadurumu kodlari (yagan / yagmayan) + uydunun soguk bulut derinligi. Uydu bagintisi her calismada
-     o gunun istasyonlariyla yeniden ayarlanir, istasyon cevresinde gozlem esas alinir, alan bulut akisiyla ilerletilir.
+     o gunun istasyonlariyla yeniden ayarlanir, NOAA uydu yagis olcumuyle birlestirilir, istasyon cevresinde gozlem esas alinir, alan bulut akisiyla ilerletilir.
 Termodinamik ve gunluk dongu yok.
 """
 import datetime as dt
 import glob
+import io
 import json
 import os
 import re
 import sys
+import time
+import urllib.request
 
 import cv2
 import numpy as np
@@ -318,12 +321,57 @@ def yay(la, lo, v, lat, lon, L):
     return [cv2.resize(x.astype(np.float32), sz, interpolation=cv2.INTER_LINEAR) for x in (T, W)]
 
 
-def yagis_cozumle(rows, dk, lat, lon, P, S, t0):
+NOAA_URL = "https://raw.githubusercontent.com/blucochin-sys/gakmaps-data/live-data/yagis/"
+W0 = np.array([-1.5, .4, 1.25, 2.0])                                   # on bilgi: sabit, soguk bulut, yagis siddeti, yakin cevrede yagisli pay
+
+
+def noaa_yagis(t0, lat, lon):
+    """NOAA birlesik uydu yagis olcumu (live_collect.py parcalari) -> uydu izgarasinda karekok(mm/sa); yoksa None"""
+    from PIL import Image
+    try:
+        al = lambda f: urllib.request.urlopen(urllib.request.Request(NOAA_URL + f, headers={"User-Agent": "gakmaps-data/1.0"}), timeout=30).read()
+        T = [t for t in json.loads(al("i.json?%d" % time.time()))["t"] if t0 - 5400 <= t <= t0 + 900]
+        if not T:
+            return None
+        t, G = max(T), np.full((2166, 6000), 255, np.uint8)
+        for a in range(2):
+            for b in range(8):
+                if 70 - a * 65 > lat.min() and 5 - a * 65 < lat.max() and b * 45 - 180 < lon.max() and b * 45 - 135 > lon.min():
+                    G[a * 1083:(a + 1) * 1083, b * 750:(b + 1) * 750] = np.array(Image.open(io.BytesIO(al("%d/%d_%d.png" % (t, b, a)))))
+        xx, yy = np.meshgrid(((lon + 180) / .06 - .17).astype(np.float32), ((70 - lat) / .06 - .17).astype(np.float32))
+        print("noaa yagis", dt.datetime.fromtimestamp(t, UTC).strftime("%H:%M"))
+        return cv2.remap(np.where(G == 255, 0, G / 16.0).astype(np.float32), xx, yy, cv2.INTER_LINEAR, borderValue=0)
+    except Exception as e:  # noqa: BLE001
+        print("noaa yagis yok", repr(e))
+        return None
+
+
+def olasilik(p, g, rw, lat, lon):
+    """soguk bulut olasiligi + NOAA yagisi -> birlesik olasilik; agirliklar o saatin istasyonlariyla ayarlanir (az istasyonda on bilgi)"""
+    lg = np.log(p.clip(.01, .99) / (1 - p.clip(.01, .99)))
+    g1, g2 = cv2.GaussianBlur(g, (0, 0), 2).clip(0, 2), cv2.GaussianBlur((g > .3).astype(np.float32), (0, 0), 4)
+    w = W0.copy()
+    if len(rw) >= 60:
+        la, lo = np.array([r[2] for r in rw], float), np.array([r[3] for r in rw], float)
+        X = np.stack([np.ones(len(rw))] + [nokta(f.astype(np.float32), lat, lon, la, lo) for f in (lg, g1, g2)], 1)
+        y, lam = np.array([wx_oran(r[9])[0] > 0 for r in rw], float), np.array([1.0, 8, 8, 8])
+        for _ in range(25):
+            q = 1 / (1 + np.exp(-X @ w))
+            d = np.linalg.solve((X.T * (q * (1 - q))) @ X + np.diag(lam), X.T @ (y - q) - lam * (w - W0))
+            w = w + d
+            if np.abs(d).max() < 1e-4:
+                break
+    return (1 / (1 + np.exp(-(w[0] + w[1] * lg + w[2] * g1 + w[3] * g2)))).astype(np.float32), g2
+
+
+def yagis_cozumle(rows, dk, lat, lon, P, S, t0, g=None):
     """uydu + istasyon -> (yagis mm/sa, gok gurultusu 0..1) uydu izgarasinda"""
     p = np.interp(dk, BK, P).astype(np.float32)
     s = np.interp(dk, BK, S).astype(np.float32)
     rw = [r for r in collect_stations([r for r in rows if len(r) > 9], t0, 2700) if lat.min() < r[2] < lat.max() and lon.min() < r[3] < lon.max()]
-    ts = np.zeros_like(p)
+    ts, yakin = np.zeros_like(p), 0
+    if g is not None:
+        p, yakin = olasilik(p, g, rw, lat, lon)
     if rw:
         la, lo = np.array([r[2] for r in rw], float), np.array([r[3] for r in rw], float)
         o = [wx_oran(r[9]) for r in rw]
@@ -339,7 +387,7 @@ def yagis_cozumle(rows, dk, lat, lon, P, S, t0):
             T, W = yay(la[g > 0], lo[g > 0], g[g > 0], lat, lon, 55.0)
             ts = np.clip(T * 1.2, 0, 1) * basamak(dk, 15, 35)
     bulut = basamak(dk, 2, 9)                                             # aciksa yagmaz
-    r = s * basamak(p, .27, .62) * np.maximum(bulut, basamak(p, .6, .85))
+    r = s * basamak(p, .27, .62) * np.maximum(np.maximum(bulut, basamak(p, .6, .85)), basamak(yakin, .25, .6))
     r = cv2.GaussianBlur(np.where(r < .05, 0, r).astype(np.float32), (0, 0), 1.6)
     return r, np.minimum(ts, basamak(r, .05, .5)).astype(np.float32), len(rw)
 
@@ -458,7 +506,7 @@ def operational(region, bbox, rows, tags, glat, glon):
         k0 = int(np.clip(round((base - tag_dt(pair[1]).timestamp()) / 3600.0), 0, HMAX + 1))
         sicak, pay = sicak_yuzey(region, tags), col_payi(lat, lon)
         P, S, n = baginti(region, rows, tags, sicak, pay, tag_dt(pair[1]))
-        R, TS, m = yagis_cozumle(rows, derinlik(np.clip(seq[k0], 0, 255), sicak, pay), lat, lon, P, S, base)
+        R, TS, m = yagis_cozumle(rows, derinlik(np.clip(seq[k0], 0, 255), sicak, pay), lat, lon, P, S, base, noaa_yagis(base, lat, lon))
         print(region, "yagis: cift %d, istasyon %d, P %s, S %s, alan %%%.1f" % (n, m, np.round(P, 2).tolist(), np.round(S, 1).tolist(), (R >= .1).mean() * 100))
         if m >= 30:
             yag = {"rain": np.stack(warp(R, fl, HMAX)), "ts": np.stack(warp(TS, fl, HMAX))}
