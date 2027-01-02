@@ -1751,7 +1751,7 @@ function syncRelief() {
 function reliefOpacity() { try { if (reliefLayer && map) reliefLayer.setOpacity(.3 * smooth01(4, 6.2, map.getZoom())); } catch (_) {} }
 
 /* ---------------- Canlı yağış (Radar sekmesi) ----------------
-   Avrupa, Türkiye, Afrika, Orta Doğu: EUMETSAT H SAF H40B (Meteosat-12, 10 dk); Hint Okyanusu çevresi: H63 (15 dk); ABD: NOAA radar birleşimi (10 dk).
+   Avrupa, Türkiye, Afrika, Orta Doğu: EUMETSAT H SAF H40B (Meteosat-12, 10 dk); Hint Okyanusu çevresi: H63 (15 dk); ABD: NOAA radar birleşimi (10 dk); kalan yerler: NOAA birleşik uydu yağış ölçümü (10 dk).
    Görüntüdeki renk mm/sa değerine geri çevrilir, yumuşatılır ve Yağış katmanının kendi renkleriyle çizilir. Anahtar gerekmez. */
 const RD = (() => {
   const U = 'https://view.eumetsat.int/geoserver/wms?service=WMS&version=1.3.0&request=GetMap&styles=&crs=EPSG:3857&format=image/png&transparent=true', M = 20037508.342789244, P = 12, N = 256 + 2 * P, C = new Map();
@@ -1772,12 +1772,25 @@ const RD = (() => {
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let t = 0; for (let i = -r; i <= r; i++) t += a[y * N + Math.max(0, Math.min(N - 1, x + i))] * w[i + r]; b[y * N + x] = t / q; }
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let t = 0; for (let i = -r; i <= r; i++) t += b[Math.max(0, Math.min(N - 1, y + i)) * N + x] * w[i + r]; a[y * N + x] = t / q; } return a;
   }
+  /* Amerika, Doğu Asya, Avustralya, Büyük Okyanus: NOAA birleşik uydu yağış ölçümü; kendi hattımızda küçültülmüş 45 x 65 derecelik parçalar (live-data/yagis) */
+  const GU = 'https://raw.githubusercontent.com/blucochin-sys/gakmaps-data/live-data/yagis/', GP = new Map(), GK = Float32Array.from({ length: 256 }, (_, i) => i === 255 ? 0 : i / 16); let gI = null, gA = 0;
+  const gDizin = () => { if (!gI || Date.now() - gA > 240000) { gA = Date.now(); const eski = gI; gI = fetch(GU + 'i.json?' + Math.floor(Date.now() / 240000)).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(j => j.t || []).catch(() => eski || []); } return gI; };
+  const gParca = (t, c, r) => { const k = t + '/' + c + '_' + r; let p = GP.get(k); if (!p) { p = resim(GU + k + '.png').then(im => { if (!im) { GP.delete(k); return null; } const v = document.createElement('canvas'); v.width = 750; v.height = 1083; const q = v.getContext('2d', { willReadFrequently: true }); q.drawImage(im, 0, 0); const d = q.getImageData(0, 0, 750, 1083).data, o = new Uint8Array(750 * 1083); for (let i = 0; i < o.length; i++) o[i] = d[i * 4]; return o; }); GP.set(k, p); while (GP.size > 90) GP.delete(GP.keys().next().value); } return p; };
+  async function dunya(t, x, y, n) {                                    // karo -> karekök uzayında mm/sa
+    const T = (await gDizin()).filter(v => v <= t && v > t - 2700), g = T.length ? Math.max(...T) : 0; if (!g) return null;
+    const X = new Float64Array(N), Y = new Float64Array(N), I = new Map(); for (let i = 0; i < N; i++) { X[i] = (((x + (i - P + .5) / 256) / n * 6000) % 6000 + 6000) % 6000 - .5; Y[i] = (70 - Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + (i - P + .5) / 256) / n))) * 180 / Math.PI) / .06 - .5; }
+    for (let j = 0; j < N; j += 3) for (let i = 0; i < N; i += 3) { const r = Math.floor(Y[j] / 1083), c = Math.floor((X[i] + 6000) % 6000 / 750); if (r >= 0 && r < 2) I.set(c + '_' + r, [c, r]); } for (const i of [0, N - 1]) for (const j of [0, N - 1]) { const r = Math.floor(Y[j] / 1083), c = Math.floor((X[i] + 6000) % 6000 / 750); if (r >= 0 && r < 2) I.set(c + '_' + r, [c, r]); }
+    const Q = []; await Promise.all([...I.values()].map(async ([c, r]) => { Q[r * 8 + c] = await gParca(g, c, r); })); const px = (a, b) => { if (b < 0 || b > 2165) return 0; a = (a + 6000) % 6000; const q = Q[(b / 1083 | 0) * 8 + (a / 750 | 0)]; return q ? GK[q[(b % 1083) * 750 + a % 750]] : 0; };
+    const o = new Float32Array(N * N); let v_ = 0; for (let j = 0; j < N; j++) { const b = Math.floor(Y[j]), v = Y[j] - b; if (b < -1 || b > 2165) continue; for (let i = 0; i < N; i++) { const a = Math.floor(X[i]), u = X[i] - a, w = (px(a, b) * (1 - u) + px(a + 1, b) * u) * (1 - v) + (px(a, b + 1) * (1 - u) + px(a + 1, b + 1) * u) * v; if (w) { o[j * N + i] = w; v_ = 1; } } } o.dolu = v_; return o;
+  }
   async function yap(t, z, x, y) {
     const n = 1 << z; x = ((x % n) + n) % n; const c = document.createElement('canvas'); c.width = c.height = 256; if (y < 0 || y >= n) return c; const k = c.getContext('2d', { willReadFrequently: true }), b0 = x / n * 360 - 180, b1 = (x + 1) / n * 360 - 180, en = q => Math.atan(Math.sinh(Math.PI * (1 - 2 * q / n))) * 180 / Math.PI, e1 = en(y), e0 = en(y + 1), I = [];
     if (b1 > -68 && b0 < 56) I.push(alan('mtg_fd:h40b', t, z, x, y, D40)); else I.push(null);
     const t15 = Math.floor((t - 300) / 900) * 900; if (b1 > 48 && b0 < 118) I.push(alan('msg_iodc:h63', t15, z, x, y, D63)); else I.push(null);
     if (b1 > -130 && b0 < -60 && e1 > 20 && e0 < 55) I.push(alan('conus_bref_qcd', t, z, x, y, DUS, ABD));
+    const GD = b0 < -56 || b1 > 108 ? dunya(t, x, y, n) : null;
     const [A, B, C2] = await Promise.all(I); let F = A || B; if (A && B) { F = A; for (let q = 0; q < N; q++) { const bo = b0 + (q - P + .5) / 256 * (b1 - b0), w = Math.max(0, Math.min(1, (bo - 48) / 8)); if (w) for (let j = 0; j < N; j++) { const i = j * N + q; F[i] = F[i] * (1 - w) + B[i] * w; } } F.dolu = A.dolu || B.dolu; }
+    const G = GD && await GD; if (G) { /* diğer uyduların görmediği yerde tam, sınırlarında yumuşak geçiş; ABD'de radar geçerli */ F ||= new Float32Array(N * N); const ar = v => Math.max(0, Math.min(1, v)); for (let j = 0; j < N; j++) { const en2 = en(y + (j - P + .5) / 256), ue = ar(Math.min(en2 - 24, 50 - en2)); for (let i = 0; i < N; i++) { const bo = b0 + (i - P + .5) / 256 * (b1 - b0), w = bo < 0 ? ar((-56 - bo) / 8) : ar((bo - 108) / 8); if (!w) continue; const k2 = j * N + i, us = C2 ? ue * ar(Math.min(bo + 126, -66 - bo)) : 0; F[k2] = F[k2] * (1 - w) + G[k2] * w * (1 - us); } } F.dolu = F.dolu || G.dolu; }
     if (C2) { if (F) { for (let i = 0; i < F.length; i++) if (C2[i] > F[i]) F[i] = C2[i]; F.dolu = F.dolu || C2.dolu; } else F = C2; }
     if (F && F.dolu) { yumusat(F, z >= 6 ? 2.4 : z >= 4 ? 1.5 : .9); const L = getLayerLut('rain', 5), m = Math.sqrt(L.range), im = k.createImageData(256, 256), d = im.data, l = L.bytes; for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) { const v = F[(j + P) * N + i + P]; if (v < .34) continue; const q = Math.min(LUT_N - 1, v / m * (LUT_N - 1) | 0) * 4, o = (j * 256 + i) * 4; d[o] = l[q]; d[o + 1] = l[q + 1]; d[o + 2] = l[q + 2]; d[o + 3] = Math.min(235, 60 + l[q + 3]) * Math.min(1, (v - .34) / .3); } k.putImageData(im, 0, 0); }
     return c;
@@ -1788,6 +1801,8 @@ const RD = (() => {
   const Katman = L.GridLayer.extend({ createTile: function (q, done) { const c = document.createElement('canvas'); c.width = c.height = 256; karo(this.options.t, q.z, q.x, q.y).then(k => { try { c.getContext('2d').drawImage(k, 0, 0); } catch (_) {} done(null, c); }, e => done(e, c)); return c; } });
   return { karo, son, Katman };
 })();
+/* haritaya dönünce arkada bekleyen 3B kent sahneleri bellekten silinir */
+setTimeout(() => { try { const k = new BroadcastChannel('gk3b-bos'); k.postMessage(1); k.close(); } catch (_) {} }, 1500);
 async function loadRadar() {
   try {
     const t = await RD.son(); radarFrames = Array.from({ length: 13 }, (_, i) => ({ time: t - (12 - i) * 600 })); radarAt = Date.now();
@@ -9405,7 +9420,7 @@ function renderSourcesView() {
     ${row('Deniz suyu sıcaklığı', 'ECMWF IFS deniz yüzeyi sıcaklığı (günlük).')}
     ${row('Partikül madde (PM2.5, PM10) ve hava kalitesi', 'NOAA GEFS-Aerosols (toplam aerosol) tahmini. Windy gibi Copernicus CAMS kullanmıyoruz çünkü CAMS verisi hesap ve anahtar gerektiriyor; bu yüzden değerler farklı olabilir. Hava kalitesi indeksi (AKI), ABD EPA kırılma noktalarıyla bu PM değerlerinden hesaplanır.')}
     ${row('Ozon tabakası, sis (görüş)', 'ECMWF IFS toplam ozon kolonu ve yüzey görüş mesafesi.')}
-    ${row('Radar', 'EUMETSAT H SAF uydu yağış ölçümü (Avrupa, Türkiye, Afrika, Orta Doğu, Güney Asya) ve NOAA yağış radarı (ABD).')}
+    ${row('Radar', 'EUMETSAT H SAF uydu yağış ölçümü (Avrupa, Türkiye, Afrika, Orta Doğu, Güney Asya), NOAA yağış radarı (ABD) ve NOAA uydu yağış ölçümü (Amerika kıtaları, Doğu Asya, Avustralya).')}
     ${row('Harita altlığı ve sınırlar', 'OpenFreeMap, OpenMapTiles, OpenStreetMap katkıcıları, Natural Earth.')}
     ${row('Yer arama', 'Photon (OpenStreetMap). Bayraklar: flag-icons (MIT).')}`;
 }

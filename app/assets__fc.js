@@ -62,6 +62,10 @@ async function loadScene() {
       scene = new m3.Scene3D($('#fcCanvas')); scene.onFail = w => { console.warn('3B sahne kapatıldı:', w); tour?.exit(); flat(); };
       tour = new ui.Tour(scene, { toast, restore: applyScene, night: h => { const p = cur?.place, r = cur?.rows[sel]; return p && r ? isNightAt(p.lat, p.lon, r.key, cur.tz, h) : h < 6 || h > 19; } });
       document.body.classList.add('sahne3b');
+      /* gezilen her kentin sahnesi geri tuşu için bellekte canlı kalıyordu; birkaç kentten sonra ekran kartı belleği doluyordu: sayfadan çıkınca sahne bırakılır, geri gelince yeniden kurulur; kanaldan gelen ileti bekleyen eski sayfayı tümüyle sildirir */
+      try { const k = window.gk3bK = new BroadcastChannel('gk3b-bos'); k.onmessage = () => {}; k.postMessage(1); } catch (_) { /* önemsiz */ }
+      addEventListener('pagehide', e => { const S = scene; if (!e.persisted || !S?.r) return; S.dead = true; S.stop?.(); window.gk3bBos = 1; try { S.r.forceContextLoss(); } catch (_) { /* önemsiz */ } });
+      addEventListener('pageshow', e => { if (e.persisted && window.gk3bBos) location.reload(); });
     } catch (e) { console.warn('3B sahne açılamadı, çizim arka plana geçildi', e); scene = null; flat(); }
     nuf.then(() => { if (cur) applyScene(); });
     document.body.classList.add('scene-ok');
