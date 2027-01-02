@@ -6,11 +6,13 @@ GakMaps canlı takip verisi (live-data dalı).
   buoys.json  : NOAA NDBC şamandıra ve kıyı istasyonları (son gözlem)
   covid.json  : WHO COVID-19 haftalık vaka/ölüm (ülke başına son dönem)
   health.json : ECDC halk sağlığı olayları (ülke başına vaka/ölüm) ve Avrupa solunum virüsü gözetimi (ERVISS)
+  yagis/      : NOAA/NESDIS birleşik uydu yağış şiddeti (GOES, Himawari, Meteosat; 10 dk), 45 derecelik küçük parçalar
   ships.json  : NOAA NDBC gönüllü gözlem gemileri; AISSTREAM_KEY tanımlıysa aisstream.io küresel AIS konumları
 Bir kaynak hata verirse önceki dosya korunur.
 """
 import asyncio
 import csv
+import datetime
 import gzip
 import html
 import http.client
@@ -19,6 +21,8 @@ import json
 import math
 import os
 import re
+import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -392,6 +396,90 @@ def health():
         save("health.json", new)
 
 
+YB = "https://noaa-enterprise-rainrate-pds.s3.amazonaws.com/"
+
+
+def kutuphane():
+    try:
+        import h5py, numpy, PIL  # noqa: F401,E401
+    except ImportError:
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--break-system-packages", "numpy", "h5py", "pillow"], check=True, timeout=200)
+        import site
+        sys.path.append(site.getusersitepackages())
+
+
+def yagis_parcala(ham, dz):
+    """Dünya ızgarası (0,02 derece, 70K..60G) -> 0,06 derece, 45 x 65 derecelik 8 bit PNG parçaları: piksel = 16*kök(mm/sa), 255 = ölçüm yok."""
+    import h5py
+    import numpy as np
+    from PIL import Image
+    with h5py.File(io.BytesIO(ham), "r") as f:
+        a = f["RRQPE"][:6498, :18000]
+    if a.shape != (6498, 18000):
+        raise RuntimeError("yağış ızgarası değişmiş: %s" % (a.shape,))
+    b = a.reshape(2166, 3, 6000, 3).transpose(0, 2, 1, 3).reshape(2166, 6000, 9)
+    var = b >= 0
+    n = var.sum(2)
+    v = np.where(var, b, 0).sum(2, dtype=np.int32) * .1 / np.maximum(n, 1)
+    q = np.where(n > 3, np.clip(np.rint(16 * np.sqrt(v)), 0, 254), 255).astype(np.uint8)
+    dz.mkdir(parents=True, exist_ok=True)
+    for r in range(2):
+        for c in range(8):
+            Image.fromarray(q[r * 1083:(r + 1) * 1083, c * 750:(c + 1) * 750]).save(dz / ("%d_%d.png" % (c, r)), optimize=True)
+    return float((q == 255).mean()), float(((q > 5) & (q < 255)).mean())
+
+
+def yagis():
+    """Son 2 saatin kareleri; her turda yalnız yeni kareler indirilir."""
+    bas, D, simdi = time.time(), OUT / "yagis", int(time.time())
+    D.mkdir(parents=True, exist_ok=True)
+    aday = {}
+    for g in range(3):
+        t = time.gmtime(simdi - g * 3600)
+        x = get(YB + "?list-type=2&prefix=BLEND/RainRate-Blend-INST/" + time.strftime("%Y/%m/%d/%H/", t)).decode("utf-8")
+        for k, u, y, n in re.findall(r"<Key>([^<]*INST-GLB-(\d)_[^<]*_s(\d{12})[^<]*\.nc)</Key>.*?<Size>(\d+)", x, re.S):
+            z = int(datetime.datetime.strptime(y, "%Y%m%d%H%M").replace(tzinfo=datetime.timezone.utc).timestamp())
+            if int(n) > 2e5 and (int(u) >= 5 or simdi - z > 2100) and int(u) > aday.get(z, (0,))[0]:
+                aday[z] = (int(u), k)
+    son = sorted(aday)[-13:]
+    if not son:
+        raise RuntimeError("yağış dosyası yok")
+    kutuphane()
+    for z in reversed(son):
+        if (D / str(z) / "7_1.png").exists():
+            continue
+        if time.time() - bas > 330:
+            break
+        try:
+            print("yagis", z, "uydu", aday[z][0], "bos/yagisli", yagis_parcala(get(YB + aday[z][1], 60), D / str(z)), flush=True)
+        except Exception as e:
+            print("HATA yagis", z, e, flush=True)
+            shutil.rmtree(D / str(z), ignore_errors=True)
+    var = []
+    for d in D.iterdir():
+        if d.is_dir():
+            if int(d.name) < simdi - 9600 or not (d / "7_1.png").exists():
+                shutil.rmtree(d, ignore_errors=True)
+            else:
+                var.append(int(d.name))
+    save("yagis/i.json", {"t": sorted(var)})
+
+
+def gkw_tazele():
+    """GitHub zamanlayıcısı gözlem toplamayı günde birkaç kez çalıştırıyor; gözlem verisi 50 dakikadan eskiyse iş buradan başlatılır."""
+    R = os.environ.get("GITHUB_REPOSITORY")
+    if not R or not os.environ.get("GH_TOKEN"):
+        return
+    f, simdi = OUT / "tetik.json", int(time.time())
+    son = json.loads(f.read_text()).get("gkw", 0) if f.exists() else 0
+    m = json.loads(get("https://raw.githubusercontent.com/%s/obs-data/cloud/meta.json?t=%d" % (R, simdi)))
+    yas = simdi - datetime.datetime.strptime(m["run"], "%Y-%m-%dT%H:%MZ").replace(tzinfo=datetime.timezone.utc).timestamp()
+    print("gozlem yasi", int(yas / 60), "dk")
+    if yas > 3000 and simdi - son > 1700:
+        subprocess.run(["gh", "workflow", "run", "obs-collect.yml", "--ref", "main", "-R", R], check=True, timeout=60)
+        save("tetik.json", {"gkw": simdi})
+
+
 OUT.mkdir(parents=True, exist_ok=True)
 OK = []
 
@@ -408,10 +496,13 @@ def yap(*fs):
 # Uçaklar kendi kolunda toplanır; başka bir kaynağın yavaşlığı uçakların 10 dakikalık yenilenmesini geciktiremez.
 A = threading.Thread(target=yap, args=(planes,), daemon=True)
 B = threading.Thread(target=yap, args=(ships, buoys, health, covid), daemon=True)
+C = threading.Thread(target=yap, args=(gkw_tazele, yagis), daemon=True)
 A.start()
 B.start()
+C.start()
 A.join(560)
 B.join(20 if "planes" in OK else 200)
-print("tamam", OK, "süren", [n for n, t in (("ucak", A), ("diger", B)) if t.is_alive()], flush=True)
+C.join(5)
+print("tamam", OK, "süren", [n for n, t in (("ucak", A), ("diger", B), ("yagis", C)) if t.is_alive()], flush=True)
 sys.stdout.flush()
 os._exit(0 if OK else 1)
