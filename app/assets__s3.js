@@ -8,7 +8,7 @@ import { Dalga, Serpinti } from './s3-deniz.js';
 import { Kit } from './s3-parts.js';
 import { city, land, family, CITY_PROFILES } from './s3-world.js';
 import { FcBg, WX } from './fc-bg.js';
-import { GeoWorld, cayir, SINIF } from './s3-geo.js';
+import { ayrintiUzak, GeoWorld, cayir, SINIF } from './s3-geo.js';
 import { kapsam } from './s3-ulke.js';
 import { carGeo, CARC } from './s3-parts.js';
 import { glbYukle, liste, parcala } from './s3-model.js';
@@ -49,7 +49,7 @@ const hemiC = S => { if (S.night > .7) return [.62, .74, 1]; const a = S.top.map
 export class Scene3D {
   constructor(cv, opt = {}) {
     this.cv = cv; this.o = null; const nav = navigator, small = Math.min(screen.width, screen.height) < 820 && matchMedia('(pointer:coarse)').matches, zayif = (nav.deviceMemory || 8) <= 3 || (nav.hardwareConcurrency || 8) <= 2; /* telefon sınıfı: 2 güçlü, 1 orta (ikisinde de bilgisayardaki doku, gölge ve keskinlik; güçlüde uzak mahalleler ve sık ağaç da var), 0 zayıf */ this.tel = opt.tel ?? (opt.low == null && small); this.sinif = opt.sinif ?? (this.tel ? zayif ? 0 : telSinif() : 3); this.low = opt.low ?? (this.tel || zayif); this.dok = this.tel ? this.sinif : 0;
-    if (this.tel) hafifGolge(); const r = this.r = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance', alpha: false }); r.debug.checkShaderErrors = /[?&]hata=1/.test(location.search); if (!r.capabilities.isWebGL2 || !(r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float'))) { r.dispose(); throw new Error('WebGL2 HDR yok'); }
+    if (this.tel) { hafifGolge(); ayrintiUzak([170, 220, 320][this.sinif], [380, 480, 650][this.sinif]); } const r = this.r = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance', alpha: false }); r.debug.checkShaderErrors = /[?&]hata=1/.test(location.search); if (!r.capabilities.isWebGL2 || !(r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float'))) { r.dispose(); throw new Error('WebGL2 HDR yok'); }
     /* ton eşleme yalnız ekrana yazan son geçişte uygulanır: ara hedefler doğrusal ışık taşır */ r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .6; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.info.autoReset = true;
     this.scene = new THREE.Scene(); this.scene.fog = new THREE.FogExp2(0x888888, .0003); this.cam = new THREE.PerspectiveCamera(42, 1, .15, 9000);
     this.sun = new THREE.DirectionalLight(0xffffff, 3); this.sun.castShadow = true; const s = this.sun.shadow, q = this.low ? 85 : 165; s.mapSize.setScalar(this.dok > 1 ? 2048 : this.dok ? 1536 : this.low ? 1024 : 3072); Object.assign(s.camera, { left: -q, right: q, top: q, bottom: -q, near: 10, far: 1500 }); s.bias = -.00025; s.normalBias = this.low ? .5 : .22; this.scene.add(this.sun, this.sun.target); if (!this.low && !this.tel) { /* yakın gölge basamağı: yalnız oyuncunun çevresi, sık yenilenir */ const y = this.sunY = new THREE.DirectionalLight(0xffffff, 0); y.castShadow = true; y.shadow.mapSize.setScalar(2048); Object.assign(y.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 10, far: 900 }); y.shadow.bias = -.00012; y.shadow.normalBias = .05; y.shadow.autoUpdate = false; this.scene.add(y, y.target); }
@@ -82,13 +82,13 @@ export class Scene3D {
       const rt = this.isRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: false }), c = new THREE.PerspectiveCamera(90, 1, .1, 100), s = new THREE.Scene(), g = new THREE.PlaneGeometry(1, 1); r.setRenderTarget(rt);
       P.push(r.compileAsync(this.sky.envS, c), r.compileAsync(this.sky.qs, this.sky.qc)); const d = new THREE.DataTexture(new Uint8Array(4), 1, 1); d.needsUpdate = true; this.isM = new THREE.MeshBasicMaterial({ map: d, alphaTest: .35, side: THREE.DoubleSide, fog: false }); s.add(new THREE.Mesh(g, this.isM)); P.push(r.compileAsync(s, c)); P.push(this.pmKal());
       const pm = this.pm; if (pm._setSize && pm._allocateTargets && pm._compileMaterial) { pm._setSize(256); pm._allocateTargets().dispose(); pm._compileMaterial(pm._blurMaterial); }
-    } catch (e) { console.warn('ön derleme', e); } finally { r.setRenderTarget(t0); } this.haz = Promise.race([Promise.all([...P, n3Bek, this.post.temel(r)]).catch(() => {}), new Promise(f => setTimeout(f, 9000))]);
+    } catch (e) { console.warn('ön derleme', e); } finally { r.setRenderTarget(t0); } this.isP = Promise.all(P); this.haz = Promise.race([Promise.all([...P, n3Bek, this.post.temel(r)]).catch(() => {}), new Promise(f => setTimeout(f, 9000))]);
   }
   /* hava tahmini inerken gerçek konumun kurulumu başlar; tahmin gelince yalnız hava değişir */
   erken(p) { if (this.o || this.noGeo || p?.lat == null || !kapsam(p.lat, p.lon, p.cc)) return; this.set({ kind: 'parcali', night: false, settle: 'kent', big: null, name: p.name || '', lat: p.lat, lon: p.lon, cc: p.cc || '', region: '', wind: 10, gust: 16, tempC: 14, snowCm: 0, tz: 3, hour: 14, doy: Math.floor((Date.now() - Date.UTC(new Date().getUTCFullYear(), 0, 0)) / 864e5), robot: false, bekle: 1 }); }
   /* sahnenin gölgelendiricileri karolar inerken derlenir: aynı ışık, sis ve yansıma düzeniyle, sahne kurulunca hazır bulunur */
   async onDerle(g) {
-    await Promise.race([Promise.resolve(this.pmKal()).catch(() => {}), new Promise(f => setTimeout(f, 1500))]); await new Promise(f => setTimeout(f, 0)); if (this.dead || this.world || g.dead) return; if (!this.scene.environment) this.env();
+    await Promise.race([Promise.resolve(this.isP).catch(() => {}), new Promise(f => setTimeout(f, 1500))]); await new Promise(f => setTimeout(f, 0)); if (this.dead || this.world || g.dead) return; if (!this.scene.environment) this.env();
     const M = this.mats, G = new THREE.Group(), e = new THREE.PlaneGeometry(1, 1), S = THREE.MeshStandardMaterial, im = k => ({ value: M.img(k) }), bos = { value: null }, v3 = () => ({ value: new THREE.Vector3() }), v4 = () => ({ value: new THREE.Vector4() }); e.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12).fill(1), 3)); const rs = g.fam === 'tr' || g.iz || g.kt ? ['f_iz1', 'f_zemin'] : ['f_haus', 'f_shop'];
     for (const k of [...rs, 'plaster', 'stone', 'gravel', 'metal', 'glass', 'steel', 'g_cizgi', 'g_yol1', 'g_ray', 'glowL', 'paint']) { const m = new THREE.Mesh(e, M.get(k)); m.receiveShadow = m.castShadow = true; G.add(m); }
     for (const k of ['paint', 'glass', 'steel', 'glowL']) { const m = new THREE.InstancedMesh(e, M.get(k), 1); m.setColorAt(0, new THREE.Color(1, 1, 1)); if (k !== 'paint') m.instanceColor = null; m.receiveShadow = true; G.add(m); }

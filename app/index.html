@@ -3626,6 +3626,7 @@ function glFragSrc() {
 precision highp float;
 precision highp int;
 precision highp sampler2D;
+precision highp sampler2DArray;
 uniform sampler2D uData, uLut;
 uniform vec2 uView;        // tuval boyutu (CSS px)
 uniform float uDpr, uDpp;  // cihaz oranı, piksel başına derece
@@ -3652,6 +3653,27 @@ uniform float uHRBase, uSqrtT, uNeon;
 uniform int uHRon;
 out vec4 oc;
 uniform float uRK;
+uniform highp sampler2DArray uWt;  // FFT deniz benzetimi: 16 kare, rg eğim, b yükseklik (JONSWAP dalgası)
+uniform sampler2D uWd;      // dalganın gittiği yön (doğu, kuzey)
+uniform vec4 uWo;           // ızgara kayması (px), göz boyu (px), yakınlık oranı
+uniform vec2 uWT;           // süre (sn), güç
+vec4 dgVeri(vec2 p) {       // p: ekran pikseli -> dalga boyu (m), yön
+  float y = uMy0 - p.y * uDpp; y = (uSize.z & 2) != 0 ? (y - uGrid.z) / uGrid.y : (degrees(atan(sinh(radians(y)))) - uGrid.z) / uGrid.y;
+  float x = mod(uGrid.w + p.x * uDpp, 360.) / uGrid.x; int r = clamp(int(y + .5), 0, uSize.y - 1), c = int(x + .5); c = (uSize.z & 1) != 0 ? c % uSize.x : clamp(c, 0, uSize.x - 1);
+  vec4 a = texelFetch(uData, ivec2(c, r), 0), d = texelFetch(uWd, ivec2(c, r), 0); return vec4(a.g > .01 ? a.r * a.r / (a.g * a.g) : -1., d.xy, 0.);
+}
+/* kabarık deniz: her göz kendi dalga boyu ve yönüyle benzetimden okunur, gözler birbirine yumuşak geçer */
+vec3 dgYuzey(vec2 css, float hs, out float ust) {
+  vec2 q = (css + uWo.xy) / uWo.z - .5, b = floor(q), f = q - b; f = f * f * (3. - 2. * f); vec2 e = vec2(0.); float t2 = 0., tw = 0.; ust = 0.;
+  for (int i = 0; i < 4; i++) {
+    vec2 o = vec2(float(i & 1), float(i >> 1)), id = b + o; float w = (o.x > .5 ? f.x : 1. - f.x) * (o.y > .5 ? f.y : 1. - f.y); if (w < .004) continue;
+    vec2 m = (id + .5) * uWo.z - uWo.xy; vec4 v = dgVeri(m); float h = v.x < 0. ? hs : v.x; vec2 d = vec2(v.y, -v.z); float l = length(d); d = l > .05 ? d / l : vec2(.8, .6);
+    vec2 im = mod(id, 64.); float h1 = fract(sin(dot(im, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 97.13), L = 4. * clamp(20. + h * 9., 20., 76.) * uWo.w, k = fract(h2 + uWT.x / (4.2 * sqrt(L / uWo.w / 96.))) * 16., l0 = floor(k);
+    vec2 p = css - m; vec2 uv = vec2(dot(p, d), dot(p, vec2(-d.y, d.x))) / L + vec2(h1, h2); float y = texture(uWt, vec3(uv, l0)).b - .47; p.y += y * L * .045; uv = vec2(dot(p, d), dot(p, vec2(-d.y, d.x))) / L + vec2(h1, h2);
+    vec3 s = mix(texture(uWt, vec3(uv, l0), .9).rgb, texture(uWt, vec3(uv, mod(l0 + 1., 16.)), .9).rgb, k - l0); vec2 g = (s.rg * 2. - 1.); g /= 1.2 - abs(g) * .45; e += w * (g.x * d + g.y * vec2(-d.y, d.x)); ust += w * (s.b - .47); t2 += w * w; tw += w;
+  }
+  float n = 1. / max(sqrt(t2), .3); ust *= n; return vec3(e * n, tw);
+}
 uniform float uKB, uKC;    // v30: yeniden örnekleme çekirdeği (Mitchell B=C=1/3 yumuşak; Catmull-Rom B=0, C=.5 keskin)
 float mk(float x) {
   x = abs(x);
@@ -3908,6 +3930,12 @@ void main() {
   }
   float msk = 1.;
   if (uUseMask != 0) { vec4 mt = texture(uMask, (vec2(gl_FragCoord.x / uDpr, uView.y - gl_FragCoord.y / uDpr) * uMaskK + uMaskOff) / uMaskSz); msk = (uUseMask == 2 ? 1. - mt.r : mt.r) * mt.a; if (msk < .004) { oc = vec4(0.); return; } }
+  if (uMode == 5 && uWT.y > .01 && uUseMask != 0) {
+    float hs = s * s, us; vec3 e = dgYuzey(css, hs, us); float g = uWT.y * clamp(.24 + hs * .075, .24, .78) * smoothstep(.02, .25, hs);
+    vec3 N = normalize(vec3(-e.xy * g, 1.)), Li = normalize(vec3(-.52, -.62, .70)); float df = dot(N, Li) / Li.z;
+    col.rgb *= mix(1., clamp(df, .68, 1.45), .9) * (1. + us * .35 * g); vec3 Hv = normalize(Li + vec3(0., .25, 1.)); col.rgb += vec3(.95, .98, 1.) * pow(max(dot(N, Hv), 0.), 40.) * .30 * g;
+    float kp = smoothstep(.10, .26, us) * smoothstep(1.6, 5., hs); col.rgb = mix(col.rgb, vec3(.93, .97, 1.), kp * .62); col.rgb = clamp(col.rgb, 0., 1.);
+  }
   col.a *= uAlpha;
   if (uMode == 9) col.a *= smoothstep(.3, .75, acc.b);
   vec3 base = col.rgb * col.a;
@@ -4011,7 +4039,7 @@ const GLForecastLayer = L.Layer.extend({
     this._prog = glMakeProgram(gl);
     gl.useProgram(this._prog);
     const U = this._u = {};
-    ['uData', 'uLut', 'uView', 'uDpr', 'uDpp', 'uLon0', 'uMy0', 'uInvSq', 'uAlpha', 'uGrid', 'uSize', 'uPO', 'uPC', 'uPW', 'uHi', 'uHiG', 'uHiS', 'uMode', 'uHRdirect', 'uMin', 'uInvR', 'uRK', 'uMask', 'uUseMask', 'uMaskOff', 'uMaskSz', 'uMaskK', 'uHRtex', 'uHR', 'uHRBase', 'uHRon', 'uSqrtT', 'uNeon', 'uKB', 'uKC'].forEach(n => { U[n] = gl.getUniformLocation(this._prog, n); });
+    ['uData', 'uLut', 'uView', 'uDpr', 'uDpp', 'uLon0', 'uMy0', 'uInvSq', 'uAlpha', 'uGrid', 'uSize', 'uPO', 'uPC', 'uPW', 'uHi', 'uHiG', 'uHiS', 'uMode', 'uHRdirect', 'uMin', 'uInvR', 'uRK', 'uMask', 'uUseMask', 'uMaskOff', 'uMaskSz', 'uMaskK', 'uHRtex', 'uHR', 'uHRBase', 'uHRon', 'uSqrtT', 'uNeon', 'uKB', 'uKC', 'uWt', 'uWd', 'uWo', 'uWT'].forEach(n => { U[n] = gl.getUniformLocation(this._prog, n); });
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(this._prog, 'aPos');
@@ -4027,6 +4055,8 @@ const GLForecastLayer = L.Layer.extend({
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1, 1, 0, gl.RGBA, gl.FLOAT, new Float32Array(4));
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(U.uWt, 5); gl.uniform1i(U.uWd, 6); this._texWt = gl.createTexture(); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this._texWt); gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 120, 255])); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    this._texWd = gl.createTexture(); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this._texWd); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, 1, 1, 0, gl.RG, gl.FLOAT, new Float32Array(2)); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); this._wtOk = false; this._wdRef = null;
     this._texMask = gl.createTexture();
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this._texMask);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
@@ -4394,7 +4424,26 @@ const GLForecastLayer = L.Layer.extend({
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this._texMask); gl.uniform1i(U.uUseMask, useMask ? (mkind === 'sea' ? 2 : 1) : 0);
     if (useMask && this._mr) { gl.uniform2f(U.uMaskOff, mOrg.x - this._mr.x0, mOrg.y - this._mr.y0); gl.uniform1f(U.uMaskK, mK); gl.uniform2f(U.uMaskSz, this._mr.w, this._mr.h); }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    if (mode === 5) this._kabarik(grid, T, zoom, org, useMask); else { gl.uniform2f(U.uWT, 0, 0); this._kbr = false; }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  },
+  /* dalga katmanında kabarık, hareketli deniz: FFT benzetimi, modelin dalga yüksekliği ve yönüyle */
+  _kabarik: function (grid, T, zoom, org, useMask) {
+    const gl = this._gl, U = this._u; if (!this._wtOk) { this._dalgaDoku(); gl.uniform2f(U.uWT, 0, 0); this._kbr = false; return; }
+    if (this._wdRef !== T.wave) { const n = grid.rows * grid.cols, d = new Float32Array(n * 2), a = T.wavU || T.u, b = T.wavV || T.v; for (let i = 0; i < n; i++) { const u = a ? a[i] : NaN, v = b ? b[i] : NaN, l = Math.hypot(u, v); if (l > .01) { d[i * 2] = u / l; d[i * 2 + 1] = v / l; } } gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this._texWd); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, grid.cols, grid.rows, 0, gl.RG, gl.FLOAT, d); this._wdRef = T.wave; }
+    const f = zoom - Math.round(zoom), k = Math.pow(2, f), C = 168 * k, P = C * 64; gl.uniform4f(U.uWo, ((org.x % P) + P) % P, ((org.y % P) + P) % P, C, k); this._kg = useMask ? 1 - smooth01(.36, .5, Math.abs(f)) * .75 : 0; gl.uniform2f(U.uWT, this._kt || 0, this._kg); this._kbr = this._kg > 0; if (this._kbr) this._dalgaDon();
+  },
+  _dalgaDoku: function () {
+    if (this._wtB) return; this._wtB = 1; const im = new Image(); im.onload = () => { try { const gl = this._gl; if (!gl || gl.isContextLost()) return; const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' }); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this._texWt); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, 256, 256, 16, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (let i = 0; i < 16; i++) { x.drawImage(im, (i & 3) * 256, (i >> 2) * 256, 256, 256, 0, 0, 256, 256); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 256, 256, 1, gl.RGBA, gl.UNSIGNED_BYTE, x.getImageData(0, 0, 256, 256).data); } gl.generateMipmap(gl.TEXTURE_2D_ARRAY); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, a, b); this._wtOk = true; if (this._map) this._draw(); } catch (e) { console.warn('dalga dokusu', e); } }; im.onerror = () => { this._wtB = 0; }; im.src = '/assets/gk-dalga.webp';
+  },
+  /* yalnız süre değişir: veri, maske ve renkler yeniden hazırlanmaz. Yetişemeyen aygıtta kare hızı düşer, gerekirse deniz durur ama kabarık kalır */
+  _dalgaDon: function () {
+    if (this._dr) return; const tel = window.innerWidth <= 760; let son = 0, t0 = 0, n = 0, yv = 0; const ad = now => {
+      this._dr = requestAnimationFrame(ad); const gl = this._gl; if (!this._map || !this._kbr || state.layer !== 'wave' || !gl || gl.isContextLost() || (this._ka || 0) > 2) { cancelAnimationFrame(this._dr); this._dr = 0; return; }
+      const d = now - t0; t0 = now; if (d > 0 && d < 400) { if (d > 42) yv++; if (++n >= 90) { if (yv > 45 && !map.__mv) this._ka = (this._ka || 0) + 1; n = yv = 0; } }
+      if (now - son < [tel ? 31 : 15, 48, 80, 80][this._ka || 0]) return; this._kt = ((this._kt || 0) + Math.min(.1, (now - (son || now)) / 1000)) % 86400; son = now; if (map.__mv || this._zc) return;
+      gl.uniform2f(this._u.uWT, this._kt, this._kg); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }; this._dr = requestAnimationFrame(ad);
   }
 });
 
