@@ -70,7 +70,7 @@ TOPICS = [
                  "850 hPa: yaklaşık 1500 m yükseklikteki sıcaklık ve yükseklik çizgileri. Cephe ve hava kütlesi analizinde kullanılır.",
                  "Yağış Türü: yağmur, karla karışık yağmur, sulu kar, kar, dolu ve donan yağmur ayrımı.",
                  "Sis, Partikül (PM2.5 ve PM10), Hava Kalitesi, Ozon, Deniz Sıcaklığı, Ölü Dalga ve Rüzgâr Makası.",
-                 "Radar: gerçek yağış gözlemi (RainViewer)."])])],
+                 "Radar: canlı yağış ölçümü (EUMETSAT H SAF uydu, ABD'de NOAA radarı)."])])],
      [("Yağmur ve radar arasındaki fark nedir?", "Yağmur katmanı model tahminidir ve ileri günleri kapsar. Radar ise şu an ve yakın geçmişteki gerçek gözlemi gösterir."),
       ("Yağış türü ile yağmur katmanı birlikte nasıl okunur?", "Yağmur katmanı ne kadar yağacağını, yağış türü katmanı ise yağışın hangi biçimde (yağmur, kar, dolu) düşeceğini söyler. Sıcaklık 6,5 °C'nin üstündeyse yağışın kar ya da sulu kar olarak gösterilmesi beklenmez.")]),
 
@@ -141,13 +141,13 @@ TOPICS = [
          "Adres çubuğundaki linki kopyalayıp mesajla ya da e-postayla gönderebilirsin. Link açıldığında aynı katman, zaman ve konum kurulur. Tahmin verisi güncellendikçe aynı link yeni veriyi gösterir."])],
      [("Geçmiş bir tarihi link olarak paylaşabilir miyim?", "Bugünden önceki tarihler desteklenmez; link bugünden başlayan tahmin penceresi içinde çalışır.")]),
 
-    ("veri-kaynaklari", "Veri kaynakları", "GakMaps Verisi Nereden Geliyor? ECMWF, NOAA GFS, DWD ICON, RainViewer | GakMaps Yardım",
+    ("veri-kaynaklari", "Veri kaynakları", "GakMaps Verisi Nereden Geliyor? ECMWF, NOAA GFS, DWD ICON, EUMETSAT | GakMaps Yardım",
      "GakMaps'in kullandığı hava verisi kaynakları, güncelleme düzeni ve lisans bilgisi.",
      [("Kaynaklar", [
          ("ul", ["ECMWF IFS 0,25 derece açık veri (CC BY 4.0).",
                  "NOAA/NCEP GFS ve GFS-Wave, GEFS-Aerosols (kamu malı).",
                  "DWD ICON küresel model verisi.",
-                 "RainViewer: gerçek zamanlı radar görüntüleri."]),
+                 "EUMETSAT H SAF ve NOAA: canlı yağış ölçümü."]),
          "GakMaps ham model dosyalarını (GRIB2) kendi sunucusunda işleyip haritaya uygun hafif dosyalara çevirir."]),
       ("Güncelleme", [
          "Yeni model çalıştırması yayımlandığında veri otomatik yenilenir. Haritanın altındaki veri satırında modelin çalıştırma zamanı yazar."]),
@@ -160,7 +160,7 @@ TOPICS = [
      [("Genel", ["Aşağıdaki sorular GakMaps'in nasıl çalıştığını kısaca yanıtlar. Ayrıntı için ilgili yardım sayfalarına bak."])],
      [("GakMaps ücretsiz mi?", "Haritanın temel özellikleri ücretsizdir. Premium olarak işaretlenen özellikler ayrıca belirtilir."),
       ("Tahminler ne kadar doğru?", "Yakın günlerde model tahminleri genelde iyidir; ileri günlerde belirsizlik artar. Bu yüzden uzak günlerde yağış ve rüzgârın tam saatinden çok genel eğilime bakmak gerekir."),
-      ("Hangi modelleri kullanıyor?", "ECMWF IFS, NOAA GFS ve DWD ICON. Radar için RainViewer."),
+      ("Hangi modelleri kullanıyor?", "ECMWF IFS, NOAA GFS ve DWD ICON. Canlı yağış için EUMETSAT H SAF ve NOAA."),
       ("Telefonda çalışır mı?", "Evet. Harita tarayıcıda çalışır; telefonda dokunarak ve iki parmakla yakınlaşarak kullanılır."),
       ("Resmî uyarı mıdır?", "Hayır. Can ve mal güvenliği için ulusal meteoroloji servislerinin uyarılarını izle."),
       ("Bir noktanın değerini nasıl görürüm?", "Haritaya tıkla ya da dokun; seçili katmanın o noktadaki değeri görünür.")]),

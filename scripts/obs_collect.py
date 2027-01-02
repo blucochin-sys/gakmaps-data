@@ -84,7 +84,7 @@ def collect_metar():
             _ws *= 1.94384
         hist.append([k, t, num(r.get("lat")), num(r.get("lon")), num(r.get("elev")), num(r.get("temp")),
                      None if isinstance(_wd, str) else num(_wd),
-                     None if _ws is None else round(_ws * KT, 2), num(r.get("altim"))])
+                     None if _ws is None else round(_ws * KT, 2), num(r.get("altim")), r.get("wxString") or ""])
         if k not in latest or t > latest[k]["t"]:
             ws = num(r.get("wspd"))
             gs = num(r.get("wgst"))
@@ -105,7 +105,7 @@ def collect_metar():
             }
     out = [v for v in latest.values() if v["lat"] is not None and v["lon"] is not None]
     json.dump(out, open(os.path.join(OUT, "metar.json"), "w"), separators=(",", ":"))
-    # gecmis raporlar: [id, t, lat, lon, elev, temp, wdir, ws_ms, slp]
+    # gecmis raporlar: [id, t, lat, lon, elev, temp, wdir, ws_ms, slp, hava]  (hava: METAR havadurumu kodu, bos = yagis yok)
     hp = os.path.join(OUT, "metar_hist.json")
     prev = []
     if os.path.exists(hp):

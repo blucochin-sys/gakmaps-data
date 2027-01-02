@@ -6,7 +6,7 @@ GakMaps yüksek çözünürlüklü ek katmanlar (hd-data dalı). Ana yayından b
   ec1 : ECMWF IFS 0,1° (9 km) bulut, bağıl nem, çiy noktası, hissedilen sıcaklık
   ec2 : ECMWF IFS 0,1° (9 km) CAPE, yağış türü, toplam yağış, toplam kar, deniz yüzeyi sıcaklığı
   ec3 : ECMWF IFS 0,25° 850 hPa sıcaklık, rüzgâr makası
-  noaa: GFS-Wave, GFS, GEFS-Aerosols 0,25° ölü dalga, görüş, ozon, partikül
+  noaa: DWD GWAM/EWAM ve GFS-Wave ölü dalga, GFS görüş ve ozon, GEFS-Aerosols partikül (0,25°)
 
 Çıktı: <out>/<alan>/sNNN.bin.gz ve <out>/man-<grup>.json. Her adım ayrı dosyadır; uygulama yalnız ekrandaki saatin dosyasını indirir.
 Biçim: uint8 kod, MED kestirimi, gzip (9 km rüzgâr dosyalarıyla aynı). değer = off + kod*scale ; sq ise değer = (kod*scale)^2 ; 255 = veri yok.
@@ -14,7 +14,9 @@ Biçim: uint8 kod, MED kestirimi, gzip (9 km rüzgâr dosyalarıyla aynı). değ
 from __future__ import annotations
 
 import argparse
+import bz2
 import datetime as dt
+import re
 import sys
 import time
 from pathlib import Path
@@ -122,6 +124,7 @@ def pick(res, last):
     raise SystemExit(f"ECMWF {res}: tam çalıştırma yok")
 
 
+OLU = "DWD GWAM/EWAM (CC BY 4.0) ve NOAA GFS-Wave (kamu malı)"
 A9, A25 = "ECMWF IFS 9 km (CC BY 4.0)", "ECMWF IFS 0.25° (CC BY 4.0)"
 
 
@@ -213,16 +216,105 @@ def ec3(out):
     o.close({"*": 50})
 
 
+# ------------------------------------------------------------------ DWD dalga modeli
+# GFS-Wave ölü dalgayı ayrı sistemlere böler; sistem bulamadığı denizi boş bırakır, Karadeniz ve Hazar'ı hiç içermez.
+# GWAM (küre, 0,25°, 174 saat) toplam ölü dalgayı her deniz hücresinde verir; kapalı denizlerdeki eksikleri EWAM (Avrupa, 78 saat) tamamlar.
+DWD = "https://opendata.dwd.de/weather/maritime/wave_models"
+
+
+def dwd_url(mod, run, var, h):
+    return f"{DWD}/{mod}/grib/{run:%H}/{var}/{mod.upper()}_{var.upper()}_{run:%Y%m%d%H}_{h:03d}.grib2.bz2"
+
+
+_LST = {}
+
+
+def dwd_get(mod, run, var, h):
+    try:
+        b = bg.http_get(dwd_url(mod, run, var, h))
+    except Exception:      # noqa: BLE001   ad biçimi değiştiyse klasör listesinden bulunur
+        d = f"{DWD}/{mod}/grib/{run:%H}/{var}/"
+        if d not in _LST:
+            _LST[d] = re.findall(r'href="([^"?/]+)"', bg.http_get(d).decode("utf-8", "replace"))
+        ad = [x for x in _LST[d] if f"{run:%Y%m%d%H}" in x and re.search(rf"_0*{h}\.grib", x)]
+        if not ad:
+            raise
+        b = bg.http_get(d + ad[0])
+    return bz2.decompress(b) if b[:3] == b"BZh" else b
+
+
+def kure(m):
+    """Bölgesel ya da eksik enlemli ızgara -> 721x1440 (0,25°) hücre ortalaması; veri olmayan hücre NaN."""
+    v = np.where(np.abs(m["values"]) < 1e3, m["values"], np.nan)
+    iy = np.rint((m["lats"] + 90) * 4).astype(int)
+    ix = np.rint((m["lons"] + 180) * 4).astype(int) % 1440
+    k = (iy[:, None] * 1440 + ix[None, :]).ravel()
+    x = v.ravel()
+    ok = np.isfinite(x)
+    n = np.bincount(k[ok], minlength=721 * 1440)
+    t = np.bincount(k[ok], weights=x[ok], minlength=721 * 1440)
+    with np.errstate(all="ignore"):
+        return np.where(n > 0, t / n, np.nan).reshape(721, 1440).astype(np.float32)
+
+
+def dwd_run(mod, last):
+    for run in bg.candidate_runs(NOW, 6):
+        if run.hour % 12:
+            continue
+        try:
+            dwd_get(mod, run, "mpts", last)
+            log(f"DWD {mod}: {iso(run)}")
+            return run
+        except Exception as e:      # noqa: BLE001
+            log(f"DWD {mod} {iso(run)}: {e}")
+    return None
+
+
+def dwd_olu(runs, valid):
+    """(ölü dalga yüksekliği, periyodu) ya da None. valid: geçerlilik saati."""
+    G = None
+    for mod, last in (("gwam", 174), ("ewam", 78)):
+        run = runs.get(mod)
+        h = None if run is None else int((valid - run).total_seconds() // 3600)
+        if h is None or h < 0 or h > last or (mod == "gwam" and h % 3):
+            if mod == "gwam":
+                return None
+            continue
+        try:
+            r = [kure(be.decode_message(dwd_get(mod, run, v, h))) for v in ("shts", "mpts")]
+        except Exception as e:      # noqa: BLE001
+            log(f"  {mod} +{h}: {e}")
+            if mod == "gwam":
+                return None
+            continue
+        G = r if G is None else [np.where(np.isfinite(a), a, b) for a, b in zip(G, r)]
+    return G[0], np.where(np.isfinite(G[0]) & ~np.isfinite(G[1]), 0, G[1])
+
+
+def pick_deniz(recs):
+    """ölü dalga sistemleri + toplam dalga (yalnız deniz hücresini tanımak için)"""
+    out = ba.pick_wave(recs)
+    for r in recs:
+        if r["var"] == "HTSGW" and r["level"] == "surface":
+            out.setdefault("hts", r)
+    return out
+
+
 def noaa(out):
     o = Out(out, "noaa", None)
     root = ba.GFS_ROOTS[0][1]
     run = ba.pick_run6(NOW, lambda r: bg.http_ok(ba.gfs_wave_url(root, r, 240) + ".idx") and bg.http_ok(ba.gfs_atmos_url(root, r, 240) + ".idx"))
     if run:
         log(f"GFS: {iso(run)}")
+        dr = {m: dwd_run(m, n) for m, n in (("gwam", 174), ("ewam", 78))}
+        gws = -1
 
         def work(s):
             p = {}
-            for url, pk in ((ba.gfs_wave_url(root, run, s), ba.pick_wave), (ba.gfs_atmos_url(root, run, s), ba.pick_atmos)):
+            g = dwd_olu(dr, run + dt.timedelta(hours=s))
+            if g:
+                p["gw"] = g
+            for url, pk in ((ba.gfs_wave_url(root, run, s), pick_deniz), (ba.gfs_atmos_url(root, run, s), ba.pick_atmos)):
                 try:
                     p.update({k: grid_of(be.decode_message(b)) for k, b in ba.noaa_fetch(url, pk, s).items()})
                 except Exception as e:      # noqa: BLE001
@@ -231,12 +323,24 @@ def noaa(out):
 
         for s, p in be.prefetch(work, S25, 5, 8):
             hs = [p[f"sw{n}h"] for n in (1, 2, 3) if f"sw{n}h" in p]
-            if hs:
-                ok = np.any([np.isfinite(h) for h in hs], axis=0)
-                o.put("swth", s, np.where(ok, np.sqrt(np.sum([np.where(np.isfinite(h), h, 0.0) ** 2 for h in hs], axis=0)), np.nan), ba.ATTRIB["gfs"], run)
-            for k in ("sw1h", "sw2h", "sw1p", "ozone", "vis"):
+            if "gw" in p:
+                o.put("swth", s, p["gw"][0], OLU, run)
+                o.put("sw1p", s, p["gw"][1], OLU, run)
+                gws = s
+                if s in (0, 24):
+                    kd = p["gw"][0][(41 + 90) * 4:(47 + 90) * 4, (28 + 180) * 4:(41 + 180) * 4]
+                    log(f"  ölü dalga +{s}: dolu %{np.isfinite(p['gw'][0]).mean() * 100:.0f}, ort {np.nanmean(p['gw'][0]):.2f} m, Karadeniz dolu {int(np.isfinite(kd).sum())} hücre")
+            elif hs:
+                ok = np.any([np.isfinite(h) for h in hs + ([p["hts"]] if "hts" in p else [])], axis=0)      # sistem yok ama deniz: ölü dalga 0
+                o.put("swth", s, np.where(ok, np.sqrt(np.sum([np.where(np.isfinite(h), h, 0.0) ** 2 for h in hs], axis=0)), np.nan), OLU, run)
+                if "sw1p" in p:
+                    o.put("sw1p", s, np.where(ok & ~np.isfinite(p["sw1p"]), 0, p["sw1p"]), OLU, run)
+            for k in ("sw1h", "sw2h", "ozone", "vis"):
                 if k in p and not (k == "vis" and s > 144):
                     o.put(k, s, p[k], ba.ATTRIB["gfs"], run)
+    for k in ("swth", "sw1p"):
+        if k in o.man:
+            o.man[k]["gw"] = gws             # bu adıma kadar DWD GWAM, sonrası NOAA GFS-Wave
     rg = ba.pick_run6(NOW, lambda r: bg.http_ok(ba.gefs_url(r, ba.GEFS_STEPS[-1]) + ".idx"))
     if rg:
         def work2(s):

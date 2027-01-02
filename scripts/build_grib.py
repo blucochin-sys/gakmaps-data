@@ -75,6 +75,7 @@ FIELDS = {
     "snow": (100, "cm/h",   0.0,  300.0),   # 10:1 oranıyla kar yüksekliği (1 mm su eşdeğeri = 1 cm kar)
     "snowacc": (10, "cm",   0.0, 3000.0),   # başlangıçtan beri TOPLAM kar (10:1); uygulama "şimdi -> seçilen zaman" farkını alır
     "cape": (1,   "J/kg",   0.0, 30000.0),  # en kararsız CAPE (mucape)
+    "ts":   (100, "0-1",    0.0,     1.0),   # gözlenen gök gürültüsü etkisi (yalnız GKW)
     "swh":  (100, "m",      0.0,   30.0),   # anlamlı dalga yüksekliği
     "mwp":  (100, "s",      0.0,   40.0),   # ortalama dalga periyodu
     "mwd":  (10,  "°",      0.0,  360.0),   # ortalama dalga yönü
@@ -269,7 +270,7 @@ def layers_for(keys):
     if "gust" in k: L.append("gust")
     if "rain" in k: L.append("rain")
     if "snow" in k: L.append("snow")
-    if "cape" in k and "rain" in k: L += ["storm", "lightning"]
+    if ("cape" in k or "ts" in k) and "rain" in k: L += ["storm", "lightning"]
     if "swh" in k: L.append("wave")
     return L
 

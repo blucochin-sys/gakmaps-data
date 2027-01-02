@@ -8,8 +8,9 @@ Bu betik ECMWF, ICON veya GFS'e DOKUNMAZ. Girdisi yalnızca obs_model.py çıkt�
 Çıktı: build_grib.py ile aynı v3 şeması (global=False, 0,08° bölgesel ızgara):
   <out>/gkw/manifest.json, <out>/gkw/steps/sNNN.json
   <out>/gkwme/manifest.json, <out>/gkwme/steps/sNNN.json
-Adımlar: analiz saatinden T+0 ... T+6 saat (saatlik). Katmanlar: sıcaklık, rüzgâr (yağış, ani rüzgâr, dalga YOK:
-bunları gözlemlerden bağımsız üretemiyoruz, üretilmiş gibi göstermiyoruz).
+Adımlar: analiz saatinden T+0 ... T+6 saat (saatlik). Katmanlar: sıcaklık, rüzgâr, yağış, kar, fırtına (dalga YOK).
+Yağış: istasyonların bildirdiği yağış ve uydunun soğuk bulut derinliği (obs_model.py); kar/yağmur ayrımı 9 km sıcaklıktan; fırtına,
+istasyonların bildirdiği gök gürültüsünden.
 Sıcaklık: analiz deniz seviyesine indirgenmiştir; gerçek arazi yüksekliğiyle (AWS Terrain Tiles) -6,5 °C/km geri uygulanır.
 Rüzgâr: sırtlarda hafif artış, vadilerde azalış (±%25).
 İstasyonsuz bölgeler (kapsama düşük) boş (NaN) bırakılır.
@@ -25,6 +26,7 @@ import sys
 import traceback
 from pathlib import Path
 
+import cv2
 import numpy as np
 
 GRID = 0.08
@@ -91,7 +93,13 @@ def build_region(key, obs, out_root, bg, G, now):
     (out / "steps").mkdir(parents=True, exist_ok=True)
     src = dict(minLat=float(glat[0]), minLon=float(glon[0]), latStep=float(glat[1] - glat[0]),
                lonStep=float(glon[1] - glon[0]), rows=len(glat), cols=len(glon), glob=False)
-    entries, total, used = [], 0, set()
+    entries, total, used, yag, kum = [], 0, set(), None, None
+    if "rain" in z and "ts" in z:
+        sla, slo = z["sat_lat"].astype(np.float64), z["sat_lon"].astype(np.float64)
+        yy = np.interp(lat2[:, 0], sla[::-1], np.arange(len(sla))[::-1]) if sla[0] > sla[-1] else np.interp(lat2[:, 0], sla, np.arange(len(sla)))
+        xx = np.interp(lon2[0], slo, np.arange(len(slo)))
+        mx, my = np.meshgrid(xx.astype(np.float32), yy.astype(np.float32))
+        yag = (z["rain"], z["ts"], mx, my)
     for k in range(nfr):
         valid = base + dt.timedelta(hours=k)
         s = dict(src, fields={"t2m": T[k], "u10": U[k], "v10": V[k]})
@@ -99,6 +107,15 @@ def build_region(key, obs, out_root, bg, G, now):
         f["t2m"] = (f["t2m"] + LAPSE * z_fine).astype(np.float32)
         f["u10"] = (f["u10"] * fac).astype(np.float32)
         f["v10"] = (f["v10"] * fac).astype(np.float32)
+        if yag is not None and k < yag[0].shape[0]:
+            r = cv2.remap(yag[0][k].astype(np.float32) / 100.0, yag[2], yag[3], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+            r = np.where(np.isfinite(f["t2m"]), np.where(r < .03, 0, r), np.nan).astype(np.float32)
+            kar = 1.0 - np.clip((f["t2m"] - .3) / 2.2, 0, 1)
+            f["rain"] = r
+            f["snow"] = (r * np.nan_to_num(kar)).astype(np.float32)
+            kum = np.zeros_like(r) if kum is None else kum + np.nan_to_num(f["snow"])
+            f["snowacc"] = np.where(np.isfinite(r), kum, np.nan).astype(np.float32)
+            f["ts"] = np.where(np.isfinite(r), cv2.remap(yag[1][k].astype(np.float32) / 250.0, yag[2], yag[3], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE), np.nan).astype(np.float32)
         ok = {n: float(np.isfinite(a).mean()) for n, a in f.items()}
         if max(ok.values()) < 0.05:
             log(f"  {key} T+{k}: kapsama çok düşük, atlandı")
@@ -112,7 +129,7 @@ def build_region(key, obs, out_root, bg, G, now):
             "minLat": reg["lat"][0], "minLon": reg["lon"][0], "latStep": GRID, "lonStep": GRID,
             "rows": rows, "cols": cols, "encoding": "int16-le-base64",
             "scale": {n: bg.FIELDS[n][0] for n in f}, "units": {n: bg.FIELDS[n][1] for n in f},
-            "supports": [x for x in layers if x in ("temp", "wind")], "layers": layers,
+            "supports": [x for x in layers if x in ("temp", "wind", "rain", "snow", "storm", "lightning")], "layers": layers,
             "models": [],
             "fields": {n: bg.encode(a, n) for n, a in f.items()},
         }
@@ -129,7 +146,7 @@ def build_region(key, obs, out_root, bg, G, now):
     ver = {}
     try:
         v = json.loads((obs / "model" / "verify.json").read_text(encoding="utf-8")).get(key, {})
-        ver = {"cloud": v.get("cloud"), "surface": v.get("surface")}
+        ver = {"cloud": v.get("cloud"), "surface": v.get("surface"), "rain": v.get("yagis")}
     except Exception:
         pass
     manifest = {

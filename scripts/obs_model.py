@@ -13,7 +13,9 @@ Fizik cekirdegi (iki boyutlu):
      akisiyla ilerletilir.
   4) Dogrulama: gecmis saatlerde ayni yontem calistirilir, gercek olcumle ve "kalicilik" (degisim yok)
      ile karsilastirilir.
-Termodinamik, gunluk dongu ve yagis yok: bunlar eklenmedi.
+  5) Yagis: METAR havadurumu kodlari (yagan / yagmayan) + uydunun soguk bulut derinligi. Uydu bagintisi her calismada
+     o gunun istasyonlariyla yeniden ayarlanir, istasyon cevresinde gozlem esas alinir, alan bulut akisiyla ilerletilir.
+Termodinamik ve gunluk dongu yok.
 """
 import datetime as dt
 import glob
@@ -149,7 +151,7 @@ def collect_stations(rows, t0, tol_s=1800):
 def qc(rows):
     out = {"temp": [], "slp": [], "u": [], "v": []}
     for r in rows:
-        k, t, la, lo, el, T, wd, ws, slp = r
+        k, t, la, lo, el, T, wd, ws, slp = r[:9]
         if T is not None and -60 < T < 55:
             out["temp"].append((la, lo, T + LAPSE * (el or 0.0)))
         if slp is not None and 940 < slp < 1070:
@@ -214,6 +216,144 @@ def sample(F, glat, glon, la, lo):
     return np.where(ok, v, np.nan)
 
 
+# ---------------------------------------------------------------- yagis
+COUNT_PER_K = 1.6
+ORAN = {"DZ": (.15, .4, .9), "RA": (.9, 3.5, 10.0), "SHRA": (1.4, 5.0, 15.0), "SN": (.5, 1.5, 3.5), "SHSN": (.7, 2.0, 5.0), "SG": (.15, .3, .6),
+        "PL": (.6, 1.5, 3.0), "GS": (1.0, 3.0, 6.0), "GR": (3.0, 8.0, 15.0), "UP": (.6, 1.5, 3.0)}
+BK = np.array([0, 8, 16, 24, 32, 40, 50, 62, 80], np.float32)          # soguk bulut derinligi siniflari (K)
+ON_P = np.array([.02, .05, .10, .17, .24, .31, .40, .50, .55])         # istasyon azsa kullanilan on bilgi
+ON_R = np.array([.3, .5, .8, 1.1, 1.4, 1.8, 2.4, 3.2, 4.0])
+
+
+def wx_oran(wx):
+    """METAR havadurumu -> (mm/sa su esdegeri, gok gurultusu 0/1). Cevredeki (VC) ve gecmis olaylar sayilmaz."""
+    r, ts = 0.0, 0
+    for t in str(wx or "").upper().split():
+        if t.startswith("VC") or t.startswith("RE"):
+            ts = ts or (.5 if "TS" in t else 0)
+            continue
+        s = 0 if t[0] == "-" else 2 if t[0] == "+" else 1
+        t = t.lstrip("+-")
+        if "TS" in t:
+            ts = 1
+        sh = "SH" in t or "TS" in t
+        v = [ORAN[("SH" + k) if sh and ("SH" + k) in ORAN else k][s] for k in ("DZ", "RA", "SN", "SG", "PL", "GS", "GR", "UP") if k in t and "DR" + k not in t and "BL" + k not in t]
+        if v:
+            r = max(r, max(v))
+    return r, ts
+
+
+def basamak(x, a, b):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def col_payi(lat, lon):
+    """gunduz-gece cok isinan col yuzeyi buluta benzer: esik orada yukseltilir (build_cloud ile ayni kutular)"""
+    la, lo = lat[:, None], lon[None, :]
+    k = lambda x, a, b, c, d: basamak(x, a, b) * (1 - basamak(x, c, d))
+    return 20.0 * np.clip(k(la, 13, 17, 30, 34) * k(lo, -18, -14, 56, 62) + k(la, 21, 25, 33, 37) * k(lo, 50, 55, 70, 75), 0, 1)
+
+
+def derinlik(d, sicak, pay):
+    dk = np.maximum(np.maximum(d.astype(np.float32) - sicak, 0) / COUNT_PER_K - pay, 0).astype(np.float32)
+    for q in (np.s_[:14], np.s_[-14:], np.s_[:, :14], np.s_[:, -14:]):           # ilerletmede bolge kenarindan tasan cizgiler
+        dk[q] = 0
+    return dk
+
+
+def sicak_yuzey(region, tags):
+    st = np.stack([load_sat(region, t)[0] for t in tags[-12:]]).astype(np.float32)
+    st[st >= 250] = np.nan
+    with np.errstate(all="ignore"):
+        return np.nan_to_num(np.nanmin(st, axis=0), nan=255.0)
+
+
+def nokta(F, lat, lon, la, lo):
+    """lat azalan / artan olabilir; en yakin 3x3 ortalama"""
+    y = np.rint(np.interp(la, lat[::-1], np.arange(len(lat))[::-1]) if lat[0] > lat[-1] else np.interp(la, lat, np.arange(len(lat)))).astype(int)
+    x = np.rint(np.interp(lo, lon, np.arange(len(lon)))).astype(int)
+    return cv2.blur(F, (3, 3))[y, x]
+
+
+def baginti(region, hist, tags, sicak, pay, t_son):
+    """soguk bulut derinligi -> yagis olasiligi ve yagarken siddet; son saatlerin istasyon-uydu ciftlerinden."""
+    D_, R_ = [], []
+    for t in [x for x in tags[-7:] if tag_dt(x) <= t_son]:
+        rw = [r for r in collect_stations([r for r in hist if len(r) > 9], tag_dt(t).timestamp()) ]
+        if len(rw) < 30:
+            continue
+        d, lat, lon = load_sat(region, t)
+        la, lo = np.array([r[2] for r in rw], float), np.array([r[3] for r in rw], float)
+        ic = (la > lat.min()) & (la < lat.max()) & (lo > lon.min()) & (lo < lon.max())
+        D_.append(nokta(derinlik(d, sicak, pay), lat, lon, la[ic], lo[ic]))
+        R_.append(np.array([wx_oran(r[9])[0] for r, i in zip(rw, ic) if i]))
+    P, S, n = ON_P.copy(), ON_R.copy(), 0
+    if D_:
+        d, r = np.concatenate(D_), np.concatenate(R_)
+        n = len(d)
+        for i, b in enumerate(BK):
+            w = np.exp(-((d - b) / 7.0) ** 2)
+            P[i] = (ON_P[i] * 25 + (w * (r > 0)).sum()) / (25 + w.sum())
+            wr = w * (r > 0)
+            S[i] = (ON_R[i] * 12 + (wr * r).sum()) / (12 + wr.sum())
+        P, S = np.maximum.accumulate(P), np.maximum.accumulate(S)
+    return P, S, n
+
+
+def yay(la, lo, v, lat, lon, L):
+    """istasyon degerlerini Gauss agirligiyla kaba izgaraya yayar -> (agirlikli toplam, agirlik toplami)"""
+    st = 6
+    gy, gx = lat[::st], lon[::st]
+    yy, xx = np.meshgrid(gy, gx, indexing="ij")
+    T, W = np.zeros(yy.shape), np.zeros(yy.shape)
+    for a, o, q in zip(la, lo, v):
+        m = (np.abs(yy - a) < 3.2 * L / KM) & (np.abs(xx - o) * np.cos(np.radians(a)) < 3.2 * L / KM)
+        if not m.any():
+            continue
+        w = np.exp(-(((yy[m] - a) * KM) ** 2 + ((xx[m] - o) * KM * np.cos(np.radians(a))) ** 2) / (2 * L * L))
+        T[m] += w * q
+        W[m] += w
+    sz = (len(lon), len(lat))
+    return [cv2.resize(x.astype(np.float32), sz, interpolation=cv2.INTER_LINEAR) for x in (T, W)]
+
+
+def yagis_cozumle(rows, dk, lat, lon, P, S, t0):
+    """uydu + istasyon -> (yagis mm/sa, gok gurultusu 0..1) uydu izgarasinda"""
+    p = np.interp(dk, BK, P).astype(np.float32)
+    s = np.interp(dk, BK, S).astype(np.float32)
+    rw = [r for r in collect_stations([r for r in rows if len(r) > 9], t0, 2700) if lat.min() < r[2] < lat.max() and lon.min() < r[3] < lon.max()]
+    ts = np.zeros_like(p)
+    if rw:
+        la, lo = np.array([r[2] for r in rw], float), np.array([r[3] for r in rw], float)
+        o = [wx_oran(r[9]) for r in rw]
+        var = np.array([1.0 if q[0] > 0 else 0.0 for q in o])
+        T, W = yay(la, lo, var - nokta(p, lat, lon, la, lo), lat, lon, 75.0)
+        p = np.clip(p + T / (W + .35), 0, 1)
+        i = var > 0
+        if i.any():
+            T, W = yay(la[i], lo[i], np.log(np.array([q[0] for q in o])[i] / nokta(s, lat, lon, la[i], lo[i]).clip(.1)), lat, lon, 90.0)
+            s = s * np.exp(np.clip(T / (W + .5), -1.6, 1.6))
+        g = np.array([float(q[1]) for q in o])
+        if (g > 0).any():
+            T, W = yay(la[g > 0], lo[g > 0], g[g > 0], lat, lon, 55.0)
+            ts = np.clip(T * 1.2, 0, 1) * basamak(dk, 15, 35)
+    bulut = basamak(dk, 2, 9)                                             # aciksa yagmaz
+    r = s * basamak(p, .27, .62) * np.maximum(bulut, basamak(p, .6, .85))
+    r = cv2.GaussianBlur(np.where(r < .05, 0, r).astype(np.float32), (0, 0), 1.6)
+    return r, np.minimum(ts, basamak(r, .05, .5)).astype(np.float32), len(rw)
+
+
+def yagis_puan(F, lat, lon, rows, t0):
+    rw = [r for r in collect_stations([r for r in rows if len(r) > 9], t0, 1500) if lat.min() < r[2] < lat.max() and lon.min() < r[3] < lon.max()]
+    if len(rw) < 30:
+        return None
+    o = np.array([wx_oran(r[9])[0] > 0 for r in rw])
+    f = nokta(F, lat, lon, np.array([r[2] for r in rw], float), np.array([r[3] for r in rw], float)) >= .1
+    a, b, c = int((o & f).sum()), int((~o & f).sum()), int((o & ~f).sum())
+    return {"n": len(rw), "yagan": int(o.sum()), "isabet": round(a / max(1, a + c), 2), "yanlis": round(b / max(1, a + b), 2), "csi": round(a / max(1, a + b + c), 2)}
+
+
 # ---------------------------------------------------------------- dogrulama
 def verify(region, hist, tags, glat, glon):
     """T0 = son uydu saati - 4 saat. Uydu ve gozlem T0+1..T0+4 ile karsilastirilir."""
@@ -271,6 +411,16 @@ def verify(region, hist, tags, glat, glon):
                      "rmse_advect": round(float(np.sqrt(np.mean((m[ok] - obs[ok]) ** 2))), 3)}
         res[str(h)] = rh
     out["surface"] = res
+    try:
+        ta = [t for t in tags if tag_dt(t) <= t0]
+        sicak, pay = sicak_yuzey(region, ta if len(ta) > 5 else tags), col_payi(lat, lon)
+        P, S, n = baginti(region, hist, ta, sicak, pay, t0)
+        R, _, m = yagis_cozumle(hist, derinlik(b, sicak, pay), lat, lon, P, S, t0e)
+        if m >= 30:
+            sq = warp(R, fl, H)
+            out["yagis"] = {str(h): {"kalicilik": yagis_puan(R, lat, lon, hist, t0e + 3600 * h), "ilerletme": yagis_puan(sq[h], lat, lon, hist, t0e + 3600 * h)} for h in range(1, H + 1)}
+    except Exception as e:  # noqa: BLE001
+        out["yagis"] = {"error": repr(e)}
     out["t0"] = t0.strftime("%Y-%m-%dT%HZ")
     return out
 
@@ -303,7 +453,18 @@ def operational(region, bbox, rows, tags, glat, glon):
     for k, F in an.items():
         if F is not None:
             surf[k] = np.stack(advect_surface(F, su, sv, glat, HMAX))
-    return {"cloud": cloud, "lat": lat, "lon": lon, "surf": surf, "su": su, "sv": sv, "base": base,
+    yag = None
+    try:
+        k0 = int(np.clip(round((base - tag_dt(pair[1]).timestamp()) / 3600.0), 0, HMAX + 1))
+        sicak, pay = sicak_yuzey(region, tags), col_payi(lat, lon)
+        P, S, n = baginti(region, rows, tags, sicak, pay, tag_dt(pair[1]))
+        R, TS, m = yagis_cozumle(rows, derinlik(np.clip(seq[k0], 0, 255), sicak, pay), lat, lon, P, S, base)
+        print(region, "yagis: cift %d, istasyon %d, P %s, S %s, alan %%%.1f" % (n, m, np.round(P, 2).tolist(), np.round(S, 1).tolist(), (R >= .1).mean() * 100))
+        if m >= 30:
+            yag = {"rain": np.stack(warp(R, fl, HMAX)), "ts": np.stack(warp(TS, fl, HMAX))}
+    except Exception as e:  # noqa: BLE001
+        print(region, "yagis hatasi", repr(e))
+    return {"yag": yag, "cloud": cloud, "lat": lat, "lon": lon, "surf": surf, "su": su, "sv": sv, "base": base,
             "sat_last": pair[1], "flow_px_med": float(np.median(np.hypot(fl[..., 0], fl[..., 1]))),
             "n_obs": {k: len(v_) for k, v_ in q.items()}}, None
 
@@ -347,6 +508,9 @@ def main():
                 "steer_u": res["su"].astype(np.float16), "steer_v": res["sv"].astype(np.float16)}
         for k, v in res["surf"].items():
             arrs[{"temp": "temp_sl", "slp": "slp", "u": "u10", "v": "v10"}[k]] = v.astype(np.float16)
+        if res["yag"]:
+            arrs["rain"] = np.clip(res["yag"]["rain"] * 100, 0, 65000).astype(np.uint16)       # mm/sa x100, uydu izgarasi
+            arrs["ts"] = np.clip(res["yag"]["ts"] * 250, 0, 250).astype(np.uint8)              # gok gurultusu 0..1 x250
         np.savez_compressed(os.path.join(MD, region + ".npz"), **arrs)
         preview(region, res, os.path.join(MD, "preview_%s.png" % region))
         meta["regions"][region] = {
@@ -355,7 +519,7 @@ def main():
             "cloud_frames": int(res["cloud"].shape[0]), "surface_frames": HMAX + 1, "grid_deg": DG,
             "flow_px_per_h_median": round(res["flow_px_med"], 2), "n_obs": res["n_obs"]}
     meta["note"] = ("Yalniz kisa vade (0-6 sa). Sicaklik deniz seviyesine indirgenmis (arazi yuksekligi yok). "
-                    "Termodinamik, gunluk dongu ve yagis yok.")
+                    "Yagis METAR havadurumu kodlari ve uydudan; termodinamik ve gunluk dongu yok.")
     json.dump(meta, open(os.path.join(MD, "meta.json"), "w"), indent=1)
     json.dump(ver, open(os.path.join(MD, "verify.json"), "w"), indent=1)
     print(json.dumps(meta, indent=1))
